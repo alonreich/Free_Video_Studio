@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -61,7 +61,7 @@ public sealed partial class ProjectSafetyQaTests
             Call(main, "ApplyMainSpeedPreset", 1.0);
             bool corner = mode == MemePresentationMode.CornerOverlay;
             if (corner) main.FindControl<ToggleSwitch>("PortraitModeCheckbox")!.IsChecked = false;
-            Click(main.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "Add meme")));
+            Click(main.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "ADD MEME")));
             await Wait(() => main.OwnedWindows.OfType<MemePickerWindow>().Any(), "main Add meme picker");
             var add = main.OwnedWindows.OfType<MemePickerWindow>().Single();
             var gallery = add.FindControl<ListBox>("MemeList")!;

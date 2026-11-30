@@ -17,6 +17,7 @@ using System.Threading;
 using System.Threading.Tasks;
 
 using static FreeVideoStudio.App.Infrastructure.GranularEditorVisuals;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -56,7 +57,7 @@ public partial class GranularSpeedEditorWindow : Window
             _musicBed.Result = _previewLayers.Music;
             if (_previewLayers.VoiceOver != null && !ReferenceEquals(_previewLayers.VoiceOver, _voiceOverPlayer.Result))
                 _voiceOverPlayer.Result = _previewLayers.VoiceOver;
-            _ = RefreshFinalLayoutPreviewAsync();
+            RefreshFinalLayoutPreviewAsync().Forget();
         }
     }
 
@@ -71,7 +72,7 @@ public partial class GranularSpeedEditorWindow : Window
             _videoHost?.IpcClient is { } ipc
                 ? new Infrastructure.HudPlayerState(_edit.VideoPath, ipc.CurrentTime, ipc.Duration, ipc.IsPaused, ipc.VideoWidth, ipc.VideoHeight)
                 : null);
-        System.Action<Infrastructure.AppSettings> onCommit = committed => Dispatcher.UIThread.Post(() => _ = RefreshFinalLayoutPreviewAsync());
+        System.Action<Infrastructure.AppSettings> onCommit = committed => Dispatcher.UIThread.Post(() => RefreshFinalLayoutPreviewAsync().Forget());
         Infrastructure.SettingsManager.Committed += onCommit;
         Closed += (_, _) =>
         {
@@ -317,8 +318,6 @@ public partial class GranularSpeedEditorWindow : Window
     private double _playheadMs;
 
     private double? _holdCaretOutSec;
-
-
 
     private void DecorateFrozenSpan(Avalonia.Controls.Canvas host, double x, double spanW, double h,
                                     bool withLabel, bool withGrips = false)
@@ -617,9 +616,9 @@ public partial class GranularSpeedEditorWindow : Window
         FreeVideoStudio.App.WindowBoundsHelper.Track(this, "GranularBounds", seedFromKey: "MainWindowBounds", fitDisplayOnFirstRun: true);
         AttachResizeGrip();
         StartUiWatchdog();
-        FreeVideoStudio.Core.Media.MpvIpcClient.GlobalMasterVolumeChanged += OnGlobalMasterVolumeChanged;
-        _ = FreeVideoStudio.Core.Media.VideoLoudnessCache.EnsureAsync(
-            FreeVideoStudio.Core.Infrastructure.BinaryPathResolver.Resolve("ffmpeg.exe", "backend", "binaries"), FreezeLoudnessPath);
+        Opened += (_, _) => { FreeVideoStudio.Core.Media.MpvIpcClient.GlobalMasterVolumeChanged -= OnGlobalMasterVolumeChanged; FreeVideoStudio.Core.Media.MpvIpcClient.GlobalMasterVolumeChanged += OnGlobalMasterVolumeChanged; };
+        FreeVideoStudio.Core.Media.VideoLoudnessCache.EnsureAsync(
+            FreeVideoStudio.Core.Infrastructure.BinaryPathResolver.Resolve("ffmpeg.exe", "backend", "binaries"), FreezeLoudnessPath).Forget();
 
         _edit.PendingSpeed = _edit.BaseSpeed;
         _previewSpeed.Invalidate();
@@ -640,7 +639,7 @@ public partial class GranularSpeedEditorWindow : Window
         this.Loaded += (s, e) =>
         {
             _ = InitializeMpv();
-            _ = BuildFrameLaneAsync();
+            BuildFrameLaneAsync().Forget();
             UpdateCaret();
             RedrawTimeline();
         };
@@ -746,7 +745,7 @@ public partial class GranularSpeedEditorWindow : Window
                 RedrawTimeline();
                 if (_thumbBitmap == null)
                 {
-                    _ = BuildFrameLaneAsync();
+                    BuildFrameLaneAsync().Forget();
                 }
             }
             else
@@ -829,10 +828,10 @@ public partial class GranularSpeedEditorWindow : Window
             _isCurrentlyFrozen = false;
             _freezeSound.Stop();
             _holdCaretOutSec = null;
-            if (_videoHost?.IpcClient != null) _ = _videoHost.IpcClient.SetPropertyAsync("pause", "no");
+            if (_videoHost?.IpcClient != null) _videoHost.IpcClient.SetPropertyAsync("pause", "no").Forget();
             return;
         }
-        if (_videoHost?.IpcClient != null) _ = _videoHost.IpcClient.SetPropertyAsync("pause", _videoHost.IpcClient.IsPaused ? "no" : "yes");
+        if (_videoHost?.IpcClient != null) _videoHost.IpcClient.SetPropertyAsync("pause", _videoHost.IpcClient.IsPaused ? "no" : "yes").Forget();
     }
 
     private void ExecuteMarkStart()
@@ -869,7 +868,7 @@ public partial class GranularSpeedEditorWindow : Window
 
         if (_videoHost?.IpcClient != null)
         {
-            _ = _videoHost?.IpcClient?.SetPropertyAsync("pause", "yes");
+            _videoHost?.IpcClient?.SetPropertyAsync("pause", "yes").Forget();
 
             var playIcon = this.FindControl<Avalonia.Controls.Shapes.Path>("PlayIcon");
             var pauseIcon = this.FindControl<Avalonia.Controls.Shapes.Path>("PauseIcon");
@@ -950,7 +949,7 @@ public partial class GranularSpeedEditorWindow : Window
             }
             if (e.Key == Avalonia.Input.Key.Enter)
             {
-                _ = EditMemeAsync(_edit.SelectedMemeId);
+                EditMemeAsync(_edit.SelectedMemeId).Forget();
                 e.Handled = true;
                 return;
             }
@@ -1005,12 +1004,12 @@ public partial class GranularSpeedEditorWindow : Window
         }
         else if (fineSeekFwdCtrl.Matches(e) || fineSeekFwdShift.Matches(e))
         {
-            _ = _videoHost?.IpcClient?.SendCommandAsync("frame-step");
+            _videoHost?.IpcClient?.SendCommandAsync("frame-step").Forget();
             e.Handled = true;
         }
         else if (fineSeekBackCtrl.Matches(e) || fineSeekBackShift.Matches(e))
         {
-            _ = _videoHost?.IpcClient?.SendCommandAsync("frame-back-step");
+            _videoHost?.IpcClient?.SendCommandAsync("frame-back-step").Forget();
             e.Handled = true;
         }
         else if (seekFwd.Matches(e))
@@ -1316,7 +1315,6 @@ public partial class GranularSpeedEditorWindow : Window
                     e.Handled = true;
                     return;
                 }
-
 
                 if (_draggingSegmentIndex < 0 || _draggingSegmentIndex >= _edit.Segments.Count || _segDragMode == SegDragMode.None)
                     return;
@@ -1708,7 +1706,7 @@ public partial class GranularSpeedEditorWindow : Window
 
                     double currentAbsMs = (_videoHost?.IpcClient?.CurrentTime ?? 0) * 1000.0;
                     if (_videoHost != null && _videoHost.IpcClient != null) {
-                        _ = _videoHost.IpcClient.SetPropertyAsync("pause", "yes");
+                        _videoHost.IpcClient.SetPropertyAsync("pause", "yes").Forget();
                     }
                     _edit.SetFreezeAt(currentAbsMs,
                         promptPreset ? Infrastructure.SettingsManager.Instance.Defaults.DefaultFreezeDurationS : _edit.SelectedFreezePresetS);
@@ -2080,7 +2078,7 @@ public partial class GranularSpeedEditorWindow : Window
         try
         {
             var ipc = _videoHost?.IpcClient;
-            if (ipc != null && !ipc.IsPaused) _ = ipc.SetPropertyAsync("pause", "yes");
+            if (ipc != null && !ipc.IsPaused) ipc.SetPropertyAsync("pause", "yes").Forget();
 
             var seg = _edit.Segments[index];
             double relMs = Math.Max(0, (toStart ? seg.StartMs : seg.EndMs));
@@ -2117,11 +2115,11 @@ public partial class GranularSpeedEditorWindow : Window
         _freezeSound.Stop();
         _holdCaretOutSec = null;
         _freezeArmed = true;
-        _ = _videoHost.IpcClient.SetPropertyAsync("pause", "yes");
-        _ = _videoHost.IpcClient.SendCommandAsync(
+        _videoHost.IpcClient.SetPropertyAsync("pause", "yes").Forget();
+        _videoHost.IpcClient.SendCommandAsync(
             "seek",
             (_edit.FreezeTimeMs / 1000.0).ToString(System.Globalization.CultureInfo.InvariantCulture),
-            "absolute");
+            "absolute").Forget();
     }
 
     private bool _redrawQueued;
@@ -2880,7 +2878,7 @@ public partial class GranularSpeedEditorWindow : Window
                 : (seg.ZoomEndMs ?? seg.EndMs);
 
             var ipc = _videoHost?.IpcClient;
-            if (ipc != null && !ipc.IsPaused) _ = ipc.SetPropertyAsync("pause", "yes");
+            if (ipc != null && !ipc.IsPaused) ipc.SetPropertyAsync("pause", "yes").Forget();
 
             SetPlayheadFromScrub(Math.Max(0, ms));
         }
@@ -3147,7 +3145,7 @@ public partial class GranularSpeedEditorWindow : Window
 
         var portraitGrid = this.FindControl<Avalonia.Controls.Grid>("GranularPortraitDimmingGrid");
         if (portraitGrid != null) portraitGrid.IsVisible = _edit.IsMobileFormat;
-        _ = RefreshFinalLayoutPreviewAsync();
+        RefreshFinalLayoutPreviewAsync().Forget();
     }
 
     private void UpdateDragReadout(double startMs, double endMs)
@@ -3179,7 +3177,7 @@ public partial class GranularSpeedEditorWindow : Window
         if (badge != null) badge.IsVisible = false;
     }
 
-    private void RequestDeleteSegment(int index) => _ = RequestDeleteSegmentAsync(index);
+    private void RequestDeleteSegment(int index) => RequestDeleteSegmentAsync(index).Forget();
 
     private async System.Threading.Tasks.Task RequestDeleteSegmentAsync(int index)
     {
@@ -3343,7 +3341,7 @@ public partial class GranularSpeedEditorWindow : Window
         try
         {
             if (!differs(Infrastructure.SettingsManager.Instance.Defaults)) return;
-            Infrastructure.SettingsManager.Update(s => write(s.Defaults));
+            Infrastructure.SettingsManager.UpdateOrReport(s => write(s.Defaults), "Your remembered editor choice");
         }
         catch (Exception ex) { FreeVideoStudio.App.RuntimeLog.Swallowed(ex); }
     }
@@ -3577,7 +3575,7 @@ public partial class GranularSpeedEditorWindow : Window
     {
         if (!_gpuLiveZoomPreview || _lastLiveCrop.Length == 0) return;
         _lastLiveCrop = "";
-        _ = _videoHost?.IpcClient?.SetPropertyAsync("video-crop", "");
+        _videoHost?.IpcClient?.SetPropertyAsync("video-crop", "").Forget();
     }
 
     private void UpdateLiveZoomCrop()
@@ -3606,7 +3604,7 @@ public partial class GranularSpeedEditorWindow : Window
         if (!result.HasCrop) { ClearLiveZoomCrop(); return; }
         if (result.Crop == _lastLiveCrop) return;
         _lastLiveCrop = result.Crop;
-        _ = _videoHost.IpcClient.SetPropertyAsync("video-crop", result.Crop);
+        _videoHost.IpcClient.SetPropertyAsync("video-crop", result.Crop).Forget();
     }
 
     private void EnterZoomMode()
@@ -4130,7 +4128,7 @@ public partial class GranularSpeedEditorWindow : Window
             RenderZoomBox();
         }
 
-        _ = CommitZoomAndPrimePreviewAsync();
+        CommitZoomAndPrimePreviewAsync().Forget();
 
         e.Handled = true;
     }
@@ -4294,8 +4292,8 @@ public partial class GranularSpeedEditorWindow : Window
                 double trimEndMs = _edit.TrimEndMs > 0 ? _edit.TrimEndMs : absEndMs;
                 double toSec = Math.Min(absEndMs, trimEndMs) / 1000.0;
 
-                _ = ipc.SetPropertyAsync("time-pos",
-                    toSec.ToString("F3", System.Globalization.CultureInfo.InvariantCulture));
+                ipc.SetPropertyAsync("time-pos",
+                    toSec.ToString("F3", System.Globalization.CultureInfo.InvariantCulture)).Forget();
                 _memePreview?.NotifySeek();
                 return true;
             }
@@ -4384,8 +4382,8 @@ public partial class GranularSpeedEditorWindow : Window
         double trimEndSec = (_edit.TrimEndMs > 0) ? _edit.TrimEndMs / 1000.0 : fullDur;
         if (t >= trimEndSec && !_videoHost.IpcClient.IsPaused)
         {
-            _ = _videoHost.IpcClient.SetPropertyAsync("pause", "yes");
-            _ = _videoHost.IpcClient.SetPropertyAsync("time-pos", trimEndSec.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            _videoHost.IpcClient.SetPropertyAsync("pause", "yes").Forget();
+            _videoHost.IpcClient.SetPropertyAsync("time-pos", trimEndSec.ToString(System.Globalization.CultureInfo.InvariantCulture)).Forget();
         }
 
         double trimStartSec = _edit.TrimStartMs / 1000.0;
@@ -4419,8 +4417,8 @@ public partial class GranularSpeedEditorWindow : Window
                 _freezeArmed = false;
                 _freezeStartTime = DateTime.UtcNow;
                 _freezeSound.PlayHold(_edit.FreezeDurationS, FreezeLoudnessPath, SpeedEditorGameBalance, FreezeTailRoomSec());
-                _ = _videoHost.IpcClient.SetPropertyAsync("pause", "yes");
-                _ = _videoHost.IpcClient.SetPropertyAsync("time-pos", (_edit.FreezeTimeMs / 1000.0).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                _videoHost.IpcClient.SetPropertyAsync("pause", "yes").Forget();
+                _videoHost.IpcClient.SetPropertyAsync("time-pos", (_edit.FreezeTimeMs / 1000.0).ToString(System.Globalization.CultureInfo.InvariantCulture)).Forget();
                 _memePreview?.NotifySeek();
                 return;
             }
@@ -4432,7 +4430,7 @@ public partial class GranularSpeedEditorWindow : Window
             {
                 _isCurrentlyFrozen = false;
                 _holdCaretOutSec = null;
-                _ = _videoHost.IpcClient.SetPropertyAsync("pause", "no");
+                _videoHost.IpcClient.SetPropertyAsync("pause", "no").Forget();
             }
             else
             {
@@ -4807,7 +4805,7 @@ public partial class GranularSpeedEditorWindow : Window
         InvalidateMemeTimelines();
         RedrawTimeline();
         UpdateMemeButtonsState();
-        _ = RefreshMemePreviewAsync("Re-timing your video without that meme...");
+        RefreshMemePreviewAsync("Re-timing your video without that meme...").Forget();
         Notify("Meme removed");
     }
 
@@ -4863,7 +4861,7 @@ public partial class GranularSpeedEditorWindow : Window
     private FreeVideoStudio.Core.Media.OutputTimeline BaseTimeline()
         => _baseTimelineCache.Get(Math.Max(0.001, GetDuration()) * 1000, _edit.Segments, _edit.Cuts, [], EditorBaseSpeed);
 
-    private double EditorBaseSpeed => _edit.BaseSpeed > 0.001 && double.IsFinite(_edit.BaseSpeed) ? _edit.BaseSpeed : 1.0;
+    private double EditorBaseSpeed => PlaybackSpeed.UsableOrNormal(_edit.BaseSpeed);
 
     private double OutXToBaseOutSec(double x, double w)
     {
@@ -5059,7 +5057,7 @@ public partial class GranularSpeedEditorWindow : Window
             {
                 RuntimeLog.Info("MEME", $"DELETE PARTS removed {droppedMemes.Count} meme(s) inside the scene: {string.Join(", ", droppedMemes)}.");
                 UpdateMemeButtonsState();
-                _ = RefreshMemePreviewAsync("Re-timing your video...", stall: false);
+                RefreshMemePreviewAsync("Re-timing your video...", stall: false).Forget();
             }
 
             double removedSec = _edit.TotalCutSeconds();
@@ -5189,6 +5187,7 @@ public partial class GranularSpeedEditorWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        FreeVideoStudio.Core.Media.MpvIpcClient.GlobalMasterVolumeChanged -= OnGlobalMasterVolumeChanged;
         _freezeSound.Dispose();
         CancelAiTracking();
         CancelAiCommentary();
@@ -5199,7 +5198,6 @@ public partial class GranularSpeedEditorWindow : Window
 
         Controls.CoachOverlay.Cancel(this);
         Controls.FloatingNotice.Clear(this);
-        FreeVideoStudio.Core.Media.MpvIpcClient.GlobalMasterVolumeChanged -= OnGlobalMasterVolumeChanged;
         RuntimeLog.Info("Granular", "Granular Speed Editor closed. Disposing resources.");
 
         _isSeeking = false;
@@ -5231,7 +5229,7 @@ public partial class GranularSpeedEditorWindow : Window
         _freezeSound.SetGameBalance(SpeedEditorGameBalance);
         if (_videoHost?.IpcClient != null)
         {
-            _ = _videoHost.IpcClient.ApplyPreviewGainAsync();
+            _videoHost.IpcClient.ApplyPreviewGainAsync().Forget();
         }
     }
 

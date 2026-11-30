@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using FreeVideoStudio.App.Services;
 using FreeVideoStudio.App.ViewModels;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App.Controls;
 
@@ -29,7 +30,7 @@ public partial class FinishedDialogWindow
     private void OnViralTurnOffClicked(object? sender, RoutedEventArgs e)
     {
         _viral?.Cancel();
-        Infrastructure.SettingsManager.Update(s => s.AiViralPostHelperEnabled = false);
+        Infrastructure.SettingsManager.UpdateOrReport(s => s.AiViralPostHelperEnabled = false, "Turning off the post helper");
         if (FindViral<Border>("ViralPostCard") is { } card) card.IsVisible = false;
         FloatingNotice.Info(this, "Viral Post Helper turned off. You can turn it back on anytime in Settings › AI.");
     }
@@ -53,7 +54,7 @@ public partial class FinishedDialogWindow
         }
 
         card.IsVisible = true;
-        _ = _viral.StartAsync(videoPath);
+        _viral.StartAsync(videoPath).Forget();
     }
 
     private void RenderViral(ViralPostView view)
@@ -86,10 +87,10 @@ public partial class FinishedDialogWindow
 
     private void OnViralRegenerateClicked(object? sender, RoutedEventArgs e)
     {
-        if (_viral != null) _ = _viral.RegenerateAsync();
+        if (_viral != null) _viral.RegenerateAsync().Forget();
     }
 
-    private void OnViralSetupAiClicked(object? sender, RoutedEventArgs e) => _ = SetupAiAndRetryAsync();
+    private void OnViralSetupAiClicked(object? sender, RoutedEventArgs e) => SetupAiAndRetryAsync().Forget();
 
     private async Task SetupAiAndRetryAsync()
     {
@@ -123,7 +124,7 @@ public partial class FinishedDialogWindow
         try
         {
             if (!string.IsNullOrWhiteSpace(text) && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
-                _ = clipboard.SetTextAsync(text);
+                clipboard.SetTextAsync(text).Forget();
 
             if (FindViral<Button>(buttonName) is not { } btn) return;
             btn.Content = "✅ COPIED!";

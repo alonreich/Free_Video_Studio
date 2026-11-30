@@ -6,6 +6,7 @@ using FreeVideoStudio.App.Models;
 using FreeVideoStudio.Core;
 using FreeVideoStudio.Core.Infrastructure;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App.Services;
 
@@ -64,7 +65,7 @@ public class MainMediaController
 
             ApplyPayload(worker, payload);
 
-            _ = worker.RunAsync(ct).ContinueWith(t =>
+            worker.RunAsync(ct).ContinueWith(t =>
             {
                 if (t.IsFaulted && t.Exception != null)
                 {
@@ -93,7 +94,7 @@ public class MainMediaController
                         Failure = worker.LastFailure
                     });
                 }
-            }, TaskScheduler.Default);
+            }, TaskScheduler.Default).Forget();
 
             return await tcs.Task;
         }
@@ -174,10 +175,10 @@ public class MainMediaController
         var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         worker.Finished += (ok, _) => tcs.TrySetResult(ok);
         using var reg = ct.Register(() => { try { worker.Cancel(); } catch (Exception ex) { RuntimeLog.Swallowed(ex); } });
-        _ = worker.RunAsync(ct).ContinueWith(t =>
+        worker.RunAsync(ct).ContinueWith(t =>
         {
             if (t.IsFaulted) tcs.TrySetResult(false);
-        }, TaskScheduler.Default);
+        }, TaskScheduler.Default).Forget();
         bool success = await tcs.Task.ConfigureAwait(false);
         return success && !ct.IsCancellationRequested ? worker.AudioPreviewMap : null;
     }

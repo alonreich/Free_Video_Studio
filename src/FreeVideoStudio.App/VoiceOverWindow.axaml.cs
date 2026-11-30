@@ -17,6 +17,7 @@ using System.Threading;
 using System.Threading.Tasks;
 
 using static FreeVideoStudio.App.Infrastructure.VoiceOverAudioTools;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -121,14 +122,14 @@ public partial class VoiceOverWindow : Window
         if (!result.HasCrop) { ClearLiveZoomCrop(); return; }
         if (result.Crop == _lastLiveCrop) return;
         _lastLiveCrop = result.Crop;
-        _ = ipc.SetPropertyAsync("video-crop", result.Crop);
+        ipc.SetPropertyAsync("video-crop", result.Crop).Forget();
     }
 
     private void ClearLiveZoomCrop()
     {
         if (_lastLiveCrop.Length == 0) return;
         _lastLiveCrop = "";
-        _ = _videoHost?.IpcClient?.SetPropertyAsync("video-crop", "");
+        _videoHost?.IpcClient?.SetPropertyAsync("video-crop", "").Forget();
     }
 
     private readonly List<FreeVideoStudio.Core.Media.CutRange> _cuts = new();
@@ -308,7 +309,7 @@ public partial class VoiceOverWindow : Window
         WireVoiceGain();
         FreeVideoStudio.App.WindowBoundsHelper.Track(this, BoundsKey, fitDisplayOnFirstRun: true);
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
-        MpvIpcClient.GlobalMasterVolumeChanged += OnMasterVolumeChanged;
+        Opened += (_, _) => { MpvIpcClient.GlobalMasterVolumeChanged -= OnMasterVolumeChanged; MpvIpcClient.GlobalMasterVolumeChanged += OnMasterVolumeChanged; };
         Closing += OnWindowClosing;
         _capture.MonitorLevel += OnMonitorLevel;
         _capture.HealthChanged += OnCaptureHealthChanged;
@@ -329,7 +330,7 @@ public partial class VoiceOverWindow : Window
             return;
         }
         if (_isClosing) return;
-        _ = _videoHost?.IpcClient?.ApplyPreviewGainAsync(_voPreviewGameGain);
+        _videoHost?.IpcClient?.ApplyPreviewGainAsync(_voPreviewGameGain).Forget();
         _freezeSound.SetGameBalance(_voPreviewGameGain);
         foreach (var player in _previewPlayers)
             player.ApplyMasterVolume(volume);
@@ -411,7 +412,7 @@ public partial class VoiceOverWindow : Window
         _videoPath = videoPath;
         _trimStartSec = trimStartMs / 1000.0;
         _trimEndSec = trimEndMs / 1000.0;
-        _baseSpeed = Math.Clamp(baseSpeed, 0.1, 4.0);
+        _baseSpeed = PlaybackSpeed.Clamp(baseSpeed);
         _lastAppliedSpeed = double.NaN;
         if (speedSegments != null)
         {
@@ -549,12 +550,12 @@ public partial class VoiceOverWindow : Window
                 {
                     _lastApplyErrorMessage = null;
                     UpdateApplyState();
-                    _ = GenerateLanesAsync();
+                    GenerateLanesAsync().Forget();
                 }
             }
         };
 
-        _ = CheckAndOfferReopenRecoveryAsync();
+        CheckAndOfferReopenRecoveryAsync().Forget();
     }
 
     private int _previewPlayersBuiltForCount = -1;
@@ -866,13 +867,13 @@ public partial class VoiceOverWindow : Window
             return;
         }
 
-        _ = _capture.StartMonitorAsync(GetSelectedMicrophoneDeviceIndex());
+        _capture.StartMonitorAsync(GetSelectedMicrophoneDeviceIndex()).Forget();
         UpdateReadyLamp();
     }
 
     private void StopMicMonitor()
     {
-        _ = _capture.StopMonitorAsync();
+        _capture.StopMonitorAsync().Forget();
         UpdateReadyLamp();
     }
 
@@ -931,7 +932,7 @@ public partial class VoiceOverWindow : Window
 
             FinalizeCurrentTake();
 
-            _ = _videoHost?.IpcClient?.SetPropertyAsync("pause", "yes");
+            _videoHost?.IpcClient?.SetPropertyAsync("pause", "yes").Forget();
 
             _uiSoundMute?.Dispose();
             _uiSoundMute = null;
@@ -1144,7 +1145,7 @@ public partial class VoiceOverWindow : Window
         _isSeeking = true;
         try
         {
-            _ = _videoHost.IpcClient.SendCommandAsync("seek", PlayerSeekSeconds(seconds), "absolute+exact");
+            _videoHost.IpcClient.SendCommandAsync("seek", PlayerSeekSeconds(seconds), "absolute+exact").Forget();
         }
         catch (System.Exception swallowed3)
         {
@@ -1246,7 +1247,7 @@ public partial class VoiceOverWindow : Window
 
             _previewParkedAtEnd = true;
             RuntimeLog.Info("VoiceOver", $"Reached the end of the clip at {now:F2}s — pausing (no loop).");
-            _ = _videoHost?.IpcClient?.SetPropertyAsync("pause", "yes");
+            _videoHost?.IpcClient?.SetPropertyAsync("pause", "yes").Forget();
             UpdatePlayPauseIconUI();
         }
         catch (System.Exception ex) { RuntimeLog.SwallowedThrottled(ex); }
@@ -1267,8 +1268,8 @@ public partial class VoiceOverWindow : Window
                 if (nowMs <= cut.StartMs + 1 || nowMs >= cut.EndMs - 1) continue;
 
                 double toSec = Math.Min(cut.EndMs / 1000.0, GetEffectiveTimelineEnd());
-                _ = ipc.SetPropertyAsync("time-pos",
-                    toSec.ToString("F3", System.Globalization.CultureInfo.InvariantCulture));
+                ipc.SetPropertyAsync("time-pos",
+                    toSec.ToString("F3", System.Globalization.CultureInfo.InvariantCulture)).Forget();
                 _memePreview?.NotifySeek();
 
                 if (_isRecording && !_recordPaused)
@@ -1285,7 +1286,7 @@ public partial class VoiceOverWindow : Window
     {
         foreach (var seg in _speedSegments)
         {
-            if (Math.Abs(seg.Speed) < 0.001 &&
+            if (PlaybackSpeed.IsFreeze(seg.Speed) &&
                 positionMs >= seg.StartMs &&
                 positionMs < seg.EndMs)
             {
@@ -1302,7 +1303,7 @@ public partial class VoiceOverWindow : Window
         {
             if (positionMs >= seg.StartMs && positionMs < seg.EndMs)
             {
-                return Math.Abs(seg.Speed) < 0.001 ? _baseSpeed : Math.Clamp(seg.Speed, 0.1, 4.0);
+                return PlaybackSpeed.IsFreeze(seg.Speed) ? _baseSpeed : PlaybackSpeed.Clamp(seg.Speed);
             }
         }
 
@@ -1316,8 +1317,8 @@ public partial class VoiceOverWindow : Window
         if (Math.Abs(targetSpeed - _lastAppliedSpeed) <= 0.001) return;
 
         _lastAppliedSpeed = targetSpeed;
-        _ = _videoHost.IpcClient.SetPropertyAsync("speed",
-            targetSpeed.ToString("0.0###", System.Globalization.CultureInfo.InvariantCulture));
+        _videoHost.IpcClient.SetPropertyAsync("speed",
+            targetSpeed.ToString("0.0###", System.Globalization.CultureInfo.InvariantCulture)).Forget();
     }
 
     private void UpdatePreviewSpeedAndFreeze(double currentTimeSec)
@@ -1331,7 +1332,7 @@ public partial class VoiceOverWindow : Window
             if ((DateTime.UtcNow - _freezeStartTime).TotalSeconds >= Math.Max(0.05, (_currentFreezeDurationMs / 1000.0)))
             {
                 _isCurrentlyFrozen = false;
-                _ = _videoHost.IpcClient.SetPropertyAsync("pause", "no");
+                _videoHost.IpcClient.SetPropertyAsync("pause", "no").Forget();
             }
             return;
         }
@@ -1345,8 +1346,8 @@ public partial class VoiceOverWindow : Window
             _currentFreezeDurationMs = Math.Max(50.0, freeze.EndMs - freeze.StartMs);
             _isCurrentlyFrozen = true;
             _freezeStartTime = DateTime.UtcNow;
-            _ = _videoHost.IpcClient.SetPropertyAsync("time-pos", (freeze.StartMs / 1000.0).ToString(System.Globalization.CultureInfo.InvariantCulture));
-            _ = _videoHost.IpcClient.SetPropertyAsync("pause", "yes");
+            _videoHost.IpcClient.SetPropertyAsync("time-pos", (freeze.StartMs / 1000.0).ToString(System.Globalization.CultureInfo.InvariantCulture)).Forget();
+            _videoHost.IpcClient.SetPropertyAsync("pause", "yes").Forget();
             _freezeSound.PlayHold(_currentFreezeDurationMs / 1000.0, _videoPath, _voPreviewGameGain);
             return;
         }
@@ -2243,13 +2244,13 @@ public partial class VoiceOverWindow : Window
         else if (fineSeekFwdCtrl.Matches(e) || fineSeekFwdShift.Matches(e))
         {
             if (_isRecording && !_recordPaused) return;
-            _ = _videoHost?.IpcClient?.SendCommandAsync("frame-step");
+            _videoHost?.IpcClient?.SendCommandAsync("frame-step").Forget();
             e.Handled = true;
         }
         else if (fineSeekBackCtrl.Matches(e) || fineSeekBackShift.Matches(e))
         {
             if (_isRecording && !_recordPaused) return;
-            _ = _videoHost?.IpcClient?.SendCommandAsync("frame-back-step");
+            _videoHost?.IpcClient?.SendCommandAsync("frame-back-step").Forget();
             e.Handled = true;
         }
         else if (seekFwd.Matches(e))
@@ -2338,7 +2339,7 @@ public partial class VoiceOverWindow : Window
             $"Starting recording. previewTime={currentPreviewTime:0.###}s, normalisedStart={recordingStart:0.###}s, trim={_trimStartSec:0.###}s..{_trimEndSec:0.###}s, mpvPaused={_videoHost?.IpcClient?.IsPaused}, micIndex={GetSelectedMicrophoneDeviceIndex()}.");
         if (Math.Abs(recordingStart - currentPreviewTime) > 0.01)
         {
-            _ = _videoHost?.IpcClient?.SetPropertyAsync("time-pos", PlayerSeekSeconds(recordingStart).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            _videoHost?.IpcClient?.SetPropertyAsync("time-pos", PlayerSeekSeconds(recordingStart).ToString(System.Globalization.CultureInfo.InvariantCulture)).Forget();
         }
         _isCurrentlyFrozen = false;
         _lastFreezeTriggerMs = -1;
@@ -2377,7 +2378,7 @@ public partial class VoiceOverWindow : Window
             (TryReadPreviewClock(out double armClock, out _, out _) ? armClock : provisionalStartSec);
         _armDeadlineUtc = DateTime.UtcNow.AddSeconds(3);
 
-        _ = _videoHost?.IpcClient?.SetPropertyAsync("pause", "no");
+        _videoHost?.IpcClient?.SetPropertyAsync("pause", "no").Forget();
 
         UpdateTransportState();
         return true;
@@ -2448,7 +2449,7 @@ public partial class VoiceOverWindow : Window
 
             if (_isClosing || !_isRecording || _currentSession == null)
             {
-                if (result.Outcome == FreeVideoStudio.App.Services.RecordingOpenOutcome.Opened && !_capture.HasPendingFinalizations) _ = _capture.ReleaseRecorderAsync();
+                if (result.Outcome == FreeVideoStudio.App.Services.RecordingOpenOutcome.Opened && !_capture.HasPendingFinalizations) _capture.ReleaseRecorderAsync().Forget();
                 return;
             }
 
@@ -2476,8 +2477,8 @@ public partial class VoiceOverWindow : Window
             UpdateApplyState("Recording in progress. Apply will save the current take and close.");
             if (result.Failure != null) OnCaptureHealthChanged(_capture, FreeVideoStudio.App.Services.MicrophoneHealth.Faulted);
         }
-        _ = budget == null ? _capture.StartRecordingAsync(takePath, micIndex, OpenSettled)
-            : _capture.StartRecordingAsync(takePath, micIndex, OpenSettled, budget);
+        (budget == null ? _capture.StartRecordingAsync(takePath, micIndex, OpenSettled)
+            : _capture.StartRecordingAsync(takePath, micIndex, OpenSettled, budget)).Forget("Recording could not start. Check the microphone and press Record again.");
     }
 
     private void PauseRecordingSegment()
@@ -2486,7 +2487,7 @@ public partial class VoiceOverWindow : Window
 
         _recordArming = false;
         FinalizeCurrentTake();
-        _ = _videoHost?.IpcClient?.SetPropertyAsync("pause", "yes");
+        _videoHost?.IpcClient?.SetPropertyAsync("pause", "yes").Forget();
 
         _recordPaused = true;
         UpdateTransportState();
@@ -2525,14 +2526,14 @@ public partial class VoiceOverWindow : Window
         if (session == null)
         {
             RuntimeLog.Info("VoiceOver", "Finalise was called with no open take — nothing to keep or discard.");
-            _ = _capture.ReleaseRecorderAsync();
+            _capture.ReleaseRecorderAsync().Forget();
             return;
         }
 
         BankLiveSegment(session);
         if (_capture.FinalizeRecordingAsync(take => CompleteTake(session, true, take.Bytes, take.Buffers, take.Peak, take.EndpointReleased && take.IsSuccess, take)) is { } drain)
         {
-            _ = RefreshWhenCaptureSettledAsync(drain);
+            RefreshWhenCaptureSettledAsync(drain).Forget();
         }
         else
         {
@@ -2613,7 +2614,7 @@ public partial class VoiceOverWindow : Window
 
             if (isFinalizationFailure)
             {
-                _ = ObserveRecoveryStoreAsync(_recovery.RegisterFailedTakeAsync(session, takeOutcome, failureReason));
+                ObserveRecoveryStoreAsync(_recovery.RegisterFailedTakeAsync(session, takeOutcome, failureReason)).Forget();
                 _lastTakeFailedFinalization = true;
                 _lastTakeWasRejected = true;
                 _lastApplyErrorMessage = $"Microphone finalization failed: {takeOutcome?.Error?.Message ?? "device error"}. Your audio is preserved on disk.";
@@ -2669,7 +2670,7 @@ public partial class VoiceOverWindow : Window
         _uiSoundMute = null;
     }
 
-    private void ReleaseRecorder() => _ = _capture.ReleaseRecorderAsync();
+    private void ReleaseRecorder() => _capture.ReleaseRecorderAsync().Forget();
 
     private bool _lastTakeWasRejected;
 
@@ -2684,7 +2685,7 @@ public partial class VoiceOverWindow : Window
 
         FinalizeCurrentTake();
 
-        _ = _videoHost?.IpcClient?.SetPropertyAsync("pause", "yes");
+        _videoHost?.IpcClient?.SetPropertyAsync("pause", "yes").Forget();
 
         _uiSoundMute?.Dispose();
         _uiSoundMute = null;
@@ -2746,6 +2747,7 @@ public partial class VoiceOverWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        MpvIpcClient.GlobalMasterVolumeChanged -= OnMasterVolumeChanged;
         _freezeSound.Dispose();
         Controls.CoachOverlay.Cancel(this);
         Controls.FloatingNotice.Clear(this);
@@ -2755,7 +2757,6 @@ public partial class VoiceOverWindow : Window
         _previewPrepareCts.Cancel();
         _previewPrepareCts.Dispose();
         RefreshRecordingIndicator();
-        MpvIpcClient.GlobalMasterVolumeChanged -= OnMasterVolumeChanged;
         _generationCts?.Cancel();
         _timer.Stop();
         _timer.Tick -= Timer_Tick;

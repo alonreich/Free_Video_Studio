@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using FreeVideoStudio.App.ViewModels;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App.Services;
 
@@ -53,7 +54,7 @@ internal static class UpgradeBrokerHost
         _progress = progress;
 
         _work = Task.Run(() => UpgradeCoordinator.RunAsync(_args, progress));
-        _ = _work.ContinueWith(async finished =>
+        _work.ContinueWith(async finished =>
         {
             int code = 1;
             if (finished.IsCompletedSuccessfully) code = finished.Result;
@@ -74,7 +75,7 @@ internal static class UpgradeBrokerHost
                 catch (Exception ex) { RuntimeLog.Swallowed(ex); }
                 desktop.Shutdown(code);
             });
-        }, TaskScheduler.Default);
+        }, TaskScheduler.Default).Forget();
     }
 
     private sealed class WindowProgress : IUpgradeProgress
@@ -106,8 +107,8 @@ internal static class UpgradeBrokerHost
         {
             _native = true;
             if (_answer is { Task.IsCompleted: false } pending)
-                _ = HeadlessUpgradeProgress.Instance.AskToCloseRunningAppAsync(1, false)
-                    .ContinueWith(t => pending.TrySetResult(t.Result), TaskScheduler.Default);
+                HeadlessUpgradeProgress.Instance.AskToCloseRunningAppAsync(1, false)
+                    .ContinueWith(t => pending.TrySetResult(t.Result), TaskScheduler.Default).Forget();
             _dismissed?.TrySetResult();
         }
 

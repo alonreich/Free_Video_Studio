@@ -46,7 +46,7 @@ public partial class AiSubjectPickerWindow
     private readonly Slider?[] _zoomSliders = new Slider?[3];
     private readonly Button?[] _nextImageBtns = new Button?[3];
     private readonly bool[] _loadingNext = new bool[3];
-    private readonly List<string> _ownedFramePaths = new();
+    private readonly AiPickerFrameSource _frameSource = new();
     private readonly CancellationTokenSource _lifetime = new();
     private readonly Random _rng = new();
     private bool _portrait;
@@ -270,36 +270,23 @@ public partial class AiSubjectPickerWindow
         if (_nextImageBtns[i] is { } btn) btn.IsEnabled = false;
         if (_badges[i] is { } loadingBadge) loadingBadge.Text = "Loading another picture…";
         double t = NextImageTime(_frameTimes[i], _segmentStartSec, _segmentDurationSec, _rng);
-        string dir = !string.IsNullOrEmpty(_framePaths[i]) && Path.GetDirectoryName(_framePaths[i]) is { Length: > 0 } d
-            ? d
-            : ApplicationPaths.CreateDefault().TempDirectory;
-        string tmp = Path.Combine(dir, $"cand_next_{Guid.NewGuid():N}.jpg");
         try
         {
-            Directory.CreateDirectory(dir);
-            await GeminiTrackingService.ExtractStillAsync(_videoPath, t, tmp, _lifetime.Token);
-            var bmp = LoadFrameBitmap(tmp);
-            if (bmp == null)
+            PickerFrame? frame = await _frameSource.FetchAsync(_videoPath, t, string.IsNullOrEmpty(_framePaths[i]) ? null : _framePaths[i], _lifetime.Token);
+            if (frame == null)
             {
-                DeleteQuietly(tmp);
+                if (_lifetime.IsCancellationRequested) return;
                 UpdateFrameBadge(frameIndex);
                 if (_badges[i] is { } b) b.Text = "Could not load another picture. Try again.";
                 return;
             }
-            if (!string.IsNullOrEmpty(_framePaths[i]))
-            {
-                File.Copy(tmp, _framePaths[i], overwrite: true);
-                DeleteQuietly(tmp);
-            }
-            else
-            {
-                _framePaths[i] = tmp;
-                _ownedFramePaths.Add(tmp);
-            }
-            _fullBitmaps[i] = bmp;
+            _framePaths[i] = frame.Path;
+            Bitmap? previous = _fullBitmaps[i];
+            _fullBitmaps[i] = Own(frame.Bitmap);
             _frameTimes[i] = t;
-            if (_images[i] is { } img) img.Source = bmp;
+            if (_images[i] is { } img) img.Source = frame.Bitmap;
             DropFrameSubjects(frameIndex);
+            Release(previous);
             _frameStates[i] = FrameChoiceState.Unanswered;
             ResetFrameZoom(i);
             UpdateFrameBadge(frameIndex);
@@ -308,12 +295,11 @@ public partial class AiSubjectPickerWindow
         }
         catch (OperationCanceledException)
         {
-            DeleteQuietly(tmp);
+            RuntimeLog.Info("AI picker", "Loading another picture stopped because the picker closed.");
         }
         catch (Exception ex)
         {
             RuntimeLog.Swallowed(ex);
-            DeleteQuietly(tmp);
             if (_badges[i] is { } b) b.Text = "Could not load another picture. Try again.";
         }
         finally
@@ -323,40 +309,19 @@ public partial class AiSubjectPickerWindow
         }
     }
 
-    private static void DeleteQuietly(string path)
-    {
-        try
-        {
-            if (File.Exists(path)) File.Delete(path);
-        }
-        catch (Exception ex)
-        {
-            RuntimeLog.Swallowed(ex);
-        }
-    }
-
     private void OnPickerClosed()
     {
         _lifetime.Cancel();
-        foreach (var p in _ownedFramePaths) DeleteQuietly(p);
-        _ownedFramePaths.Clear();
+        ReleaseAllBitmaps();
+        _frameSource.DeleteOwned();
+        _lifetime.Dispose();
     }
+
+    public const string BoundsKey = "AiSubjectPickerBounds";
 
     public Task<bool> ShowOverAsync(Window owner)
     {
-        if (owner.WindowState is WindowState.Maximized or WindowState.FullScreen)
-        {
-            WindowState = WindowState.Maximized;
-        }
-        else if (owner.Bounds.Width > 0 && owner.Bounds.Height > 0)
-        {
-            WindowStartupLocation = WindowStartupLocation.Manual;
-            Position = owner.Position;
-            MinWidth = Math.Min(MinWidth, owner.Bounds.Width);
-            MinHeight = Math.Min(MinHeight, owner.Bounds.Height);
-            Width = owner.Bounds.Width;
-            Height = owner.Bounds.Height;
-        }
+        OwnerSizedDialog.Prepare(this, owner, BoundsKey);
         return ShowDialog<bool>(owner);
     }
 }

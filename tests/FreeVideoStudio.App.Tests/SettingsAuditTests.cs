@@ -84,7 +84,7 @@ public sealed class SettingsAuditTests
         mixed.Defaults.PortraitMode = false;
         var vm2 = NewVm(mixed);
         Assert.False(vm2.HasUnsavedChanges);
-        var saved = new AppSettings();
+        var saved = SettingsViewModel.Clone(mixed);
         vm2.WriteTo(saved);
         Assert.Equal(CheckboxDefaultBehavior.AlwaysOff, saved.Defaults.PortraitBehavior);
     }
@@ -214,6 +214,8 @@ public sealed class SettingsAuditTests
             ConfirmVideoMergerClearAll = false, ConfirmCropToolReset = false, ConfirmVoiceOverDeleteTake = false };
         var vm = NewVm(s);
         vm.RestoreSection(SettingsSection.General);
+        Assert.Equal(5, vm.P.UiSoundVolume);
+        vm.RestoreSection(SettingsSection.Sound);
         Assert.Equal(70, vm.P.UiSoundVolume);
         Assert.False(vm.AskBeforeRiskyActions);
         vm.RestoreSection(SettingsSection.Editing);
@@ -294,9 +296,6 @@ public sealed class SettingsAuditTests
             double fast = AiZoomTuning.MinScaleFor(strength);
             Assert.True(fast >= 1.1 && fast <= Math.Min(2.0, strength));
         }
-        var vm = NewVm();
-        vm.AiZoomBaseScale = 9;
-        Assert.Equal(AiZoomTuning.MaxStrength, vm.AiZoomBaseScale);
     }
 
     [Fact]
@@ -325,7 +324,7 @@ public sealed class SettingsAuditTests
         var slider = win.FindControl<Slider>("UiSoundVolumeSlider")!;
         win.Vm.UiSoundVolume = 9;
         Assert.Equal(9, slider.Value);
-        win.Vm.RestoreSection(SettingsSection.General);
+        win.Vm.RestoreSection(SettingsSection.Sound);
         Assert.Equal(70, slider.Value);
         Assert.Equal("70%", win.FindControl<TextBlock>("UiSoundVolumeLabel")!.Text);
         win.Close();
@@ -486,8 +485,152 @@ public sealed class SettingsAuditTests
         var win = new SettingsWindow(ApplicationPaths.CreateDefault(), new FreeVideoStudio.Core.Ipc.SessionStateWriter((_, _) => System.Threading.Tasks.Task.FromResult(true)));
         var theme = win.FindControl<ComboBox>("ThemeComboBox")!;
         Assert.Contains("Match Windows", Avalonia.Automation.AutomationProperties.GetHelpText(theme));
-        var slider = win.FindControl<Slider>("AiBaseZoomSlider")!;
-        Assert.False(string.IsNullOrEmpty(Avalonia.Automation.AutomationProperties.GetHelpText(slider)));
+        Assert.Contains("Church Bell", Avalonia.Automation.AutomationProperties.GetHelpText(win.FindControl<ComboBox>("FreezeSoundCombo")!));
+        Assert.Contains("Normal (recommended)", Avalonia.Automation.AutomationProperties.GetHelpText(win.FindControl<RadioButton>("ClearGentleRadio")!));
+        Assert.NotNull(ToolTip.GetTip(win.FindControl<RadioButton>("ClearGentleRadio")!));
+        Assert.NotNull(ToolTip.GetTip(win.FindControl<RadioButton>("UpdateNotifyRadio")!));
         win.Close();
+    }
+
+    private sealed class MemoryStore : ISettingsStore
+    {
+        public AppSettings Current { get; private set; } = new AppSettings();
+        public bool TryUpdate(Action<AppSettings> patch)
+        {
+            var draft = SettingsViewModel.Clone(Current);
+            patch(draft);
+            Current = draft;
+            return true;
+        }
+    }
+
+    private sealed class NullState : ISessionStateSink
+    {
+        public bool IsPrimed => true;
+        public JsonObject ReadSnapshot() => new();
+        public void Enqueue(JsonObject updates) { }
+    }
+
+    [Fact]
+    public void Quality_OutOfTheBox_FollowsTheLastVideo_AndAChosenQualitySurvivesExports()
+    {
+        var vm = NewVm();
+        Assert.True(vm.StartWithDefaults);
+        Assert.True(vm.QualitySameAsLast);
+        Assert.Equal(QualityLadder.DefaultIndex, vm.QualityIndex);
+        Assert.Contains("Good +", vm.QualityLabel);
+
+        vm.QualityIndex = 10;
+        Assert.False(vm.QualitySameAsLast);
+        var target = new AppSettings();
+        vm.WriteTo(target);
+        Assert.Equal(ValueDefaultBehavior.FixedValue, target.Defaults.QualityBehavior);
+        target.Defaults.RememberChoices(portrait: true, showTeammates: false, enableFade: true, speed: 1.1, qualityIndex: 3);
+        Assert.Equal(10, target.Defaults.StartQualityIndex);
+        target.Defaults.QualityBehavior = ValueDefaultBehavior.RememberLast;
+        Assert.Equal(3, target.Defaults.StartQualityIndex);
+
+        var again = NewVm();
+        again.StartLikeLast = true;
+        again.StartWithDefaults = true;
+        Assert.True(again.QualitySameAsLast);
+        again.QualitySameAsLast = false;
+        Assert.Equal(QualityLadder.DefaultIndex, again.QualityIndex);
+        Assert.Equal(ValueDefaultBehavior.FixedValue, again.P.Defaults.QualityBehavior);
+    }
+
+    [Fact]
+    public void Save_WritesOnlyWhatThisWindowChanged()
+    {
+        var source = new AppSettings { MainOutputDirectory = @"C:\A", MergerOutputDirectory = @"C:\A" };
+        var vm = NewVm(source);
+        vm.ThemeIndex = (int)ThemeMode.Light;
+        var disk = SettingsViewModel.Clone(source);
+        disk.MainOutputDirectory = @"C:\B";
+        disk.MergerOutputDirectory = @"C:\B";
+        disk.UiSoundVolume = 15;
+        disk.Defaults.LastQualityIndex = 12;
+        vm.WriteTo(disk);
+        Assert.Equal(ThemeMode.Light, disk.ThemeMode);
+        Assert.Equal(@"C:\B", disk.MainOutputDirectory);
+        Assert.Equal(@"C:\B", disk.MergerOutputDirectory);
+        Assert.Equal(15, disk.UiSoundVolume);
+        Assert.Equal(12, disk.Defaults.LastQualityIndex);
+    }
+
+    [Fact]
+    public void InstantKeySave_IsNotAnUnsavedChange_AndTheCompanyWaitsForSave()
+    {
+        var store = new MemoryStore();
+        var services = SettingsWindowServices.CreateDefault(new ApplicationPaths(Path.Combine(Path.GetTempPath(), "FvsSet4_" + Guid.NewGuid().ToString("N"))))
+            with { Store = store, State = new NullState() };
+        var vm = SettingsViewModel.Open(services, Array.Empty<string>());
+        Assert.Null(vm.AddKey("sk-ant-123456", out _));
+        Assert.True(vm.SaveKeysNow());
+        Assert.True(vm.SavedInstantly);
+        Assert.False(vm.HasUnsavedChanges);
+        Assert.Equal("sk-ant-123456", store.Current.ClaudeApiKey);
+        Assert.Equal(AiVendor.Anthropic, store.Current.AiDefaultUsage!.Vendor);
+
+        vm.SetDefaultAi(AiVendor.OpenAI, null);
+        Assert.True(vm.HasUnsavedChanges);
+        Assert.Equal(AiVendor.Anthropic, store.Current.AiDefaultUsage!.Vendor);
+        Assert.True(vm.Commit());
+        Assert.Equal(AiVendor.OpenAI, store.Current.AiDefaultUsage!.Vendor);
+    }
+
+    [Fact]
+    public void ShortcutCapture_RefusesCtrlOrAltOnAPlainKeyRow()
+    {
+        var vm = NewVm();
+        var play = vm.KeyBindRows.Single(r => r.Id == "PlayPause");
+        Assert.NotNull(vm.TryAssignKey(play, Key.V, KeyModifiers.Control));
+        Assert.NotNull(vm.TryAssignKey(play, Key.V, KeyModifiers.Alt));
+        Assert.Equal(Key.Space, play.Key);
+        var fine = vm.KeyBindRows.Single(r => r.Id == "FineSeekForward");
+        Assert.Null(vm.TryAssignKey(fine, Key.D, KeyModifiers.Control));
+        Assert.Equal(Key.D, fine.Key);
+        string window = File.ReadAllText(RepoRoot.SourcePath("src", "FreeVideoStudio.App", "Controls", "SettingsWindow.Behavior.cs"));
+        Assert.Contains("CancelKeyCapture();", window);
+    }
+
+    [Fact]
+    public void Import_PutsClashingOrReservedShortcutsBack()
+    {
+        var vm = NewVm();
+        vm.P.KeyBinds.PlayPause = Key.Escape;
+        vm.P.KeyBinds.MarkStart = Key.OemCloseBrackets;
+        string json = vm.ExportBackupJson();
+        var other = NewVm();
+        Assert.Null(other.ImportBackupJson(json, _ => true));
+        Assert.Equal(Key.Space, other.P.KeyBinds.PlayPause);
+        Assert.Equal(Key.OemOpenBrackets, other.P.KeyBinds.MarkStart);
+        Assert.Equal(Key.OemCloseBrackets, other.P.KeyBinds.MarkEnd);
+        Assert.Contains("Play / pause", other.LastImportNote);
+    }
+
+    [Fact]
+    public void Restore_KeepsAnAiCompanyYouHaveAKeyFor()
+    {
+        var vm = NewVm();
+        vm.ClaudeApiKey = "sk-ant-1";
+        vm.SetDefaultAi(AiVendor.Anthropic, null);
+        vm.RestoreAll();
+        Assert.Equal(AiVendor.Anthropic, vm.DefaultAi.Vendor);
+        Assert.Equal(AiVendor.Anthropic, vm.LastRestoreKeptCompany);
+        vm.RestoreSection(SettingsSection.General);
+        Assert.Null(vm.LastRestoreKeptCompany);
+    }
+
+    [Fact]
+    public void TextSize_ShowsPercentages_AndMaskFailureStopsTheSave()
+    {
+        Assert.Equal("Normal (100%)", SettingsViewModel.FontScaleNames[(int)FontScale.Normal]);
+        Assert.Equal("80%", SettingsViewModel.FontScaleNames[0]);
+        string save = File.ReadAllText(RepoRoot.SourcePath("src", "FreeVideoStudio.App", "Controls", "SettingsWindow.Save.cs"));
+        Assert.True(save.IndexOf("WriteProfileLayout", StringComparison.Ordinal) < save.IndexOf("Vm.Commit()", StringComparison.Ordinal));
+        string xaml = File.ReadAllText(RepoRoot.SourcePath("src", "FreeVideoStudio.App", "Controls", "SettingsWindow.axaml"));
+        Assert.Contains("Name=\"AiDefaultRefreshStatusText\"", xaml);
+        Assert.DoesNotContain("Foreground=\"{DynamicResource AppDangerBrush}\"", xaml);
     }
 }

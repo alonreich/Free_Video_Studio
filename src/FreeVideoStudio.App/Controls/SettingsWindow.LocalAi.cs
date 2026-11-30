@@ -28,21 +28,17 @@ public partial class SettingsWindow
         };
         return s.State switch
         {
-            LocalAiPackState.Ready when AiSetup.UsesPc(mode) => "Optional neural pack installed and in use. AI SMART ZOOM follows targets with SAM2 on this PC." + detSuffix,
-            LocalAiPackState.Ready => "Optional neural pack installed, but not in use: you chose 'Online only'. Press Change… above to use PC tracking." + detSuffix,
-            LocalAiPackState.Damaged => s.Message + detSuffix,
-            LocalAiPackState.NotPublished => AiSetup.UsesPc(mode)
-                ? "Built-in basic local Smart Zoom is active on this PC (100% free, zero cloud calls). Optional high-accuracy neural pack has not been published yet."
-                : "Built-in basic local Smart Zoom is available on this PC if needed. Optional neural pack has not been published yet.",
-            _ => "Not installed (built-in basic local Smart Zoom still works on this PC). Press Change… above to download" + (size.Length > 0 ? $" ({size} optional neural pack)." : "."),
+            LocalAiPackState.Ready => "Installed. AI SMART ZOOM follows targets on your graphics card, free, and the video never leaves this PC." + detSuffix,
+            LocalAiPackState.Damaged => s.Message + " Press Reinstall." + detSuffix,
+            LocalAiPackState.NotPublished => "The free PC AI is not available for download yet.",
+            _ => "Not installed. Press Download to follow targets free on your graphics card" + (size.Length > 0 ? $" ({size}, one time)." : "."),
         };
     }
 
-    internal static string LocalAiRemoveQuestion(AiMode saved, bool hasKey) => AiSetup.AfterPackRemoved(saved, hasKey) switch
+    internal static string LocalAiRemoveQuestion(AiMode saved, bool hasKey) => saved switch
     {
-        AiMode.Hybrid when saved == AiMode.Hybrid => "Remove the optional neural PC AI pack from this computer?\n\nBoth (PC + online) stays active using built-in basic local Smart Zoom.",
-        AiMode.LocalOnly when saved == AiMode.LocalOnly => "Remove the optional neural PC AI pack from this computer?\n\nOn this PC only stays active using built-in basic local Smart Zoom.",
-        _ => "Remove the optional neural PC AI pack from this computer? You can reinstall it later.",
+        AiMode.LocalOnly or AiMode.Hybrid => "Remove the free PC AI from this computer?\n\nSmart Zoom will ask to download it again the next time it needs it.",
+        _ => "Remove the free PC AI from this computer? You can download it again later.",
     };
 
     private void BuildLocalAiUi(INameScope scope)
@@ -61,16 +57,15 @@ public partial class SettingsWindow
             var det = LocalAiPack.CheckDetector(s.Folder, LocalAiPackManifest.IsPublished ? LocalAiPackManifest.Files : System.Array.Empty<LocalAiPackFile>(), s);
             bool busy = _localAiCts != null;
             if (expander != null)
-                expander.IsVisible = true;
+                expander.IsVisible = AiSetup.HasSuitableGpu;
             SetStatusText(status, LocalAiStatusLine(s, AiSetup.Current(), AiSetup.PackSizeText(), det), s.State switch
             {
                 LocalAiPackState.Damaged => StatusTone.Warning,
-                LocalAiPackState.Ready when AiSetup.UsesPc(AiSetup.Current()) => StatusTone.Success,
-                LocalAiPackState.Ready => StatusTone.Warning,
+                LocalAiPackState.Ready => StatusTone.Success,
                 _ => det.State == LocalDetectorState.Damaged ? StatusTone.Warning : StatusTone.Muted,
             });
-            install.Content = "Reinstall";
-            install.IsVisible = s.State == LocalAiPackState.Damaged;
+            install.Content = s.State == LocalAiPackState.Damaged ? "Reinstall" : "Download";
+            install.IsVisible = s.State is LocalAiPackState.Damaged or LocalAiPackState.NotInstalled;
             install.IsEnabled = !busy && LocalAiPackManifest.IsPublished;
             remove.IsVisible = s.State is LocalAiPackState.Ready or LocalAiPackState.Damaged;
             remove.IsEnabled = !busy;
@@ -95,6 +90,7 @@ public partial class SettingsWindow
                 }), _localAiCts.Token);
                 _localAiCts.Dispose();
                 _localAiCts = null;
+                Vm.MarkSavedInstantly();
                 Show();
             }
             catch (OperationCanceledException)
@@ -102,7 +98,7 @@ public partial class SettingsWindow
                 _localAiCts?.Dispose();
                 _localAiCts = null;
                 Show();
-                SetStatusText(status, "Download stopped. What was downloaded is kept, so Reinstall continues from there.", StatusTone.Muted);
+                SetStatusText(status, "Download stopped. What was downloaded is kept, so Download continues from there.", StatusTone.Muted);
             }
             catch (Exception ex) when (ex is System.IO.IOException or System.Net.Http.HttpRequestException or UnauthorizedAccessException)
             {
@@ -116,12 +112,16 @@ public partial class SettingsWindow
         if (cancel != null) cancel.Click += (_, _) => _localAiCts?.Cancel();
         remove.Click += async (_, _) =>
         {
-            var settings = SettingsManager.Instance;
+            var settings = Vm.Services.Store.Current;
             if (!await ConfirmDialogWindow.AskAsync(this,
-                    LocalAiRemoveQuestion(settings.AiMode, AiSetup.HasStoredKey(settings)),
+                    LocalAiRemoveQuestion(settings.AiMode, AiSetup.HasStoredKey(settings)) + "\n\nThis happens right away, even if you press CANCEL afterwards.",
                     "Remove PC AI", "Remove", "Keep", destructive: true)) return;
             bool gone = await LocalAiPackService.RemoveAsync();
-            if (gone) AiSetup.ApplyPackRemoved();
+            if (gone)
+            {
+                AiSetup.ApplyPackRemoved();
+                Vm.MarkSavedInstantly();
+            }
             Show();
             _showAiModeRow?.Invoke();
             if (!gone) SetStatusText(status, "Some files are in use. Restart Free Video Studio and press Remove again.", StatusTone.Warning);

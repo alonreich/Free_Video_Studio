@@ -27,6 +27,16 @@ internal static class ProtectedFolderGate
         return _answers.GetOrAdd(Path.TrimEndingDirectorySeparator(folder), Decide);
     }
 
+    public static bool Probe(string? folder) => CanWrite(folder);
+
+    public static bool TryGetKnownAnswer(string? folder, out bool canWrite)
+    {
+        canWrite = false;
+        if (string.IsNullOrWhiteSpace(folder)) return true;
+        if (!ControlledFolderAccess.MayBlock(folder)) { canWrite = true; return true; }
+        return _answers.TryGetValue(Path.TrimEndingDirectorySeparator(folder), out canWrite);
+    }
+
     public static bool CanWriteNow(string? folder)
     {
         if (string.IsNullOrWhiteSpace(folder)) return false;

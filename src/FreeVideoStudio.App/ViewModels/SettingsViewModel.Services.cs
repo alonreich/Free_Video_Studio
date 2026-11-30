@@ -75,7 +75,7 @@ public sealed partial class SettingsViewModel : IDisposable
     {
         bool committed = Services.Store.TryUpdate(s =>
         {
-            if (s.AutoUpdateChecks != AutoUpdateChecks) s.UpdateConsentAsked = true;
+            if (ChangedUpdateMode) s.UpdateConsentAsked = true;
             WriteTo(s);
         });
         if (!committed)
@@ -259,7 +259,8 @@ public sealed partial class SettingsViewModel : IDisposable
             if (json == null) return (false, "⚠ " + (error ?? "That file could not be read."));
             string? reason = ImportBackupJson(json);
             if (reason != null) return (false, "⚠ " + reason);
-            return (true, $"Loaded: {Path.GetFileName(path)}. Look it over, then press SAVE to keep it (or CANCEL to forget it).");
+            string loaded = $"Loaded: {Path.GetFileName(path)}. Look it over, then press SAVE to keep it (or CANCEL to forget it).";
+            return (true, LastImportNote.Length > 0 ? loaded + " " + LastImportNote : loaded);
         }
         catch (OperationCanceledException ex) { RuntimeLog.Swallowed(ex); return (false, ""); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)

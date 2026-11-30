@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Linq;
 using System.Collections.Generic;
 using System.Text;
@@ -9,6 +10,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Avalonia.Input;
 using FreeVideoStudio.App.Services;
+using FreeVideoStudio.Core.Media;
 
 namespace FreeVideoStudio.App.Infrastructure;
 
@@ -532,12 +534,20 @@ public static class MemeDirectory
             ? Path.Combine(FreeVideoStudio.Core.Infrastructure.DevelopmentEnvironment.DataRoot!, "media")
             : Environment.GetFolderPath(productionFolder);
 
+    private static string MusicCandidate() => FreeVideoStudio.Core.Infrastructure.DevelopmentEnvironment.ShareUserMedia
+        ? Environment.GetFolderPath(Environment.SpecialFolder.MyMusic)
+        : MediaRoot(Environment.SpecialFolder.MyMusic);
+
     public static string GetMusicRoot()
     {
-        string music = FreeVideoStudio.Core.Infrastructure.DevelopmentEnvironment.ShareUserMedia
-            ? Environment.GetFolderPath(Environment.SpecialFolder.MyMusic)
-            : MediaRoot(Environment.SpecialFolder.MyMusic);
+        string music = MusicCandidate();
         return ProtectedFolderGate.CanWrite(music) ? music : OwnMediaFolder("Music");
+    }
+
+    public static void ProbeProtectedMediaFolders()
+    {
+        ProtectedFolderGate.Probe(GetVideosRoot());
+        ProtectedFolderGate.Probe(MusicCandidate());
     }
 
     public static string OwnMediaFolder(string kind) => Path.Combine(
@@ -594,14 +604,17 @@ public static class MemeDirectory
             _migrationDone = true;
             try
             {
+                ProbeProtectedMediaFolders();
                 string legacy = GetLegacyDefault();
                 string current = GetDefault();
 
                 string configured = SettingsManager.Instance.MemeDirectoryPath;
                 if (!string.IsNullOrWhiteSpace(configured) && SamePath(configured, legacy))
                 {
-                    SettingsManager.Update(s => s.MemeDirectoryPath = "");
-                    RuntimeLog.Info("Memes", "Meme folder setting pointed at the old default; it now follows the new default.");
+                    if (SettingsManager.Update(s => s.MemeDirectoryPath = ""))
+                        RuntimeLog.Info("Memes", "Meme folder setting pointed at the old default; it now follows the new default.");
+                    else
+                        FreeVideoStudio.Core.Abstractions.Faults.Recoverable("Memes", "The old meme-folder setting could not be cleared; it still points at the old default folder, which keeps working.");
                 }
 
                 if (Directory.Exists(legacy) && !ProtectedFolderGate.CanWrite(GetVideosRoot()))
@@ -862,9 +875,8 @@ public class DefaultValues : FreezableSettings
         PortraitMode = portrait;
         ShowTeammates = showTeammates;
         EnableFade = enableFade;
-        LastSpeed = Math.Clamp(speed, 0.1, 4.0);
+        LastSpeed = PlaybackSpeed.Clamp(speed);
         LastQualityIndex = qualityIndex;
-        QualityIndex = qualityIndex;
     }
 }
 
@@ -924,7 +936,44 @@ public static class SettingsManager
 
     public static string? LoadFailureMessage { get; private set; }
 
-    public static bool Update(Action<AppSettings> patch)
+    public static bool Update(Action<AppSettings> patch) => Update(patch, CancellationToken.None);
+
+    public static Task<bool> UpdateAsync(Action<AppSettings> patch, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(patch);
+        return Task.Run(() => Update(patch, cancellationToken), cancellationToken);
+    }
+
+    public static bool UpdateOrReport(Action<AppSettings> patch, string whatChanged)
+    {
+        bool saved = Update(patch);
+        if (!saved) ReportNotSaved(whatChanged);
+        return saved;
+    }
+
+    public static async Task<bool> UpdateOrReportAsync(Action<AppSettings> patch, string whatChanged, CancellationToken cancellationToken = default)
+    {
+        bool saved;
+        try
+        {
+            saved = await UpdateAsync(patch, cancellationToken).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+        if (!saved) ReportNotSaved(whatChanged);
+        return saved;
+    }
+
+    internal static string NotSavedMessage(string whatChanged)
+        => $"{whatChanged} could not be saved, so it will be back to the old setting the next time the app starts. "
+         + "Everything else still works; try again in a moment.";
+
+    private static void ReportNotSaved(string whatChanged)
+        => FreeVideoStudio.Core.Abstractions.Faults.Degraded("Settings", NotSavedMessage(whatChanged));
+
+    public static bool Update(Action<AppSettings> patch, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(patch);
 
@@ -935,7 +984,12 @@ public static class SettingsManager
             FreeVideoStudio.Core.Infrastructure.NamedSystemMutex guard;
             try
             {
-                guard = AcquireSettingsMutex();
+                guard = AcquireSettingsMutex(cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                RuntimeLog.Info("Settings", "Settings transaction cancelled before it took the settings lock. Settings unchanged.");
+                return false;
             }
             catch (FreeVideoStudio.Core.Infrastructure.LockException)
             {
@@ -1077,11 +1131,11 @@ public static class SettingsManager
         public int EffectiveSchemaVersion => Math.Max(PersistedSchemaVersion, CurrentSchemaVersion);
     }
 
-    private static FreeVideoStudio.Core.Infrastructure.NamedSystemMutex AcquireSettingsMutex()
+    private static FreeVideoStudio.Core.Infrastructure.NamedSystemMutex AcquireSettingsMutex(CancellationToken cancellationToken = default)
         => FreeVideoStudio.Core.Infrastructure.NamedSystemMutex.Acquire(
             SettingsMutexName,
             FreeVideoStudio.Core.Ipc.StateTransferStore.InteractiveMutexTimeout,
-            System.Threading.CancellationToken.None);
+            cancellationToken);
 
     private static PersistedSettings? ReadPersistedLocked()
     {

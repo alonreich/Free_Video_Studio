@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -32,7 +33,7 @@ public partial class VoiceOverWindow
 
         if (Math.Abs(gain - _voPreviewGameGain) < 0.02 && !(gain == 1.0 && _voPreviewGameGain != 1.0)) return;
         _voPreviewGameGain = gain;
-        _ = ipc.ApplyPreviewGainAsync(gain);
+        ipc.ApplyPreviewGainAsync(gain).Forget();
         _freezeSound.SetGameBalance(gain);
     }
 }

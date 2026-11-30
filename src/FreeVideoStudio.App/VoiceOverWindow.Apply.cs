@@ -9,6 +9,7 @@ using Avalonia.Media;
 using FreeVideoStudio.App.Infrastructure;
 using FreeVideoStudio.Core.Media;
 using static FreeVideoStudio.App.Infrastructure.VoiceOverAudioTools;
+using FreeVideoStudio.Core.Abstractions;
 namespace FreeVideoStudio.App;
 
 public partial class VoiceOverWindow
@@ -812,7 +813,7 @@ public partial class VoiceOverWindow
 
         if (_recovery.HasDurableTakes)
         {
-            _ = ObserveRecoveryStoreAsync(_recovery.PersistAsync());
+            ObserveRecoveryStoreAsync(_recovery.PersistAsync()).Forget();
         }
 
         if (_isSafeToClose || _isCommitted)

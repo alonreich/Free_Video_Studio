@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App.Infrastructure;
 
@@ -126,7 +127,7 @@ internal sealed class ViewportThumbnailLoader<TRow, T> : IDisposable
         if (_slots.ContainsKey(row)) return;
         var slot = new Slot();
         _slots[row] = slot;
-        _ = LoadAsync(row, slot);
+        LoadAsync(row, slot).Forget();
     }
 
     private async Task LoadAsync(TRow row, Slot slot)

@@ -18,6 +18,9 @@ public interface ISettingsStore
     AppSettings Current { get; }
 
     bool TryUpdate(Action<AppSettings> patch);
+
+    Task<bool> TryUpdateAsync(Action<AppSettings> patch, CancellationToken cancellationToken = default)
+        => Task.Run(() => TryUpdate(patch), cancellationToken);
 }
 
 public sealed class SettingsManagerStore : ISettingsStore
@@ -26,6 +29,7 @@ public sealed class SettingsManagerStore : ISettingsStore
     private SettingsManagerStore() { }
     public AppSettings Current => SettingsManager.Instance;
     public bool TryUpdate(Action<AppSettings> patch) => SettingsManager.Update(patch);
+    public Task<bool> TryUpdateAsync(Action<AppSettings> patch, CancellationToken cancellationToken = default) => SettingsManager.UpdateAsync(patch, cancellationToken);
 }
 
 public sealed record KeyTestResult(bool Success, string Message, bool Cancelled = false, IReadOnlyList<string>? Models = null, bool Unverified = false);

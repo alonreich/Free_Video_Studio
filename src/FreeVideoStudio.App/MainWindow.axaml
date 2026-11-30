@@ -14,6 +14,18 @@
         DragDrop.AllowDrop="True">
 
     <Window.Styles>
+        <Style Selector="TextBlock#HardwareStatusLabel">
+            <Setter Property="Foreground" Value="{DynamicResource AppTextMutedBrush}"/>
+        </Style>
+        <Style Selector="TextBlock#HardwareStatusLabel.HwReady">
+            <Setter Property="Foreground" Value="{DynamicResource AppStatusOkTextBrush}"/>
+        </Style>
+        <Style Selector="TextBlock#HardwareStatusLabel.HwDetecting">
+            <Setter Property="Foreground" Value="{DynamicResource AppWarningBrush}"/>
+        </Style>
+        <Style Selector="TextBlock#HardwareStatusLabel.HwBlocked">
+            <Setter Property="Foreground" Value="{DynamicResource AppStatusBadTextBrush}"/>
+        </Style>
         <Style Selector="Border.HudRowHot">
             <Setter Property="Background" Value="{DynamicResource AppHoverOverlayBrush}"/>
         </Style>
@@ -38,21 +50,25 @@
                     <MenuItem Header="_File">
                         <MenuItem Name="MenuUploadVideo" Header="_Open Video..." ToolTip.Tip="Open an MP4, MKV, AVI or MOV video from this PC to start editing. Nothing is uploaded." />
                         <Separator />
-                        <MenuItem Name="MenuOpenProject" Header="Open _Project...    Ctrl+O" ToolTip.Tip="Open a saved project with its video and every edit." Click="OnMenuOpenProjectClick" />
+                        <MenuItem Name="MenuOpenProject" Header="Open _Project..." InputGesture="Ctrl+O" ToolTip.Tip="Open a saved project with its video and every edit." Click="OnMenuOpenProjectClick" />
                         <MenuItem Name="MenuOpenRecent" Header="Open _Recent" ToolTip.Tip="Projects you saved or opened lately. A greyed entry is on a drive or folder that is not there right now." SubmenuOpened="OnMenuOpenRecentOpened">
                             <MenuItem Header="No recent projects yet" IsEnabled="False" />
                         </MenuItem>
-                        <MenuItem Name="MenuSaveProject" Header="_Save Project    Ctrl+S" ToolTip.Tip="Save your edits to the project file." Click="OnMenuSaveProjectClick" />
-                        <MenuItem Name="MenuSaveProjectAs" Header="Save Project _As...    Ctrl+Shift+S" ToolTip.Tip="Save your edits to a new project file." Click="OnMenuSaveProjectAsClick" />
+                        <MenuItem Name="MenuSaveProject" Header="_Save Project" InputGesture="Ctrl+S" ToolTip.Tip="Save your edits to the project file." Click="OnMenuSaveProjectClick" />
+                        <MenuItem Name="MenuSaveProjectAs" Header="Save Project _As..." InputGesture="Ctrl+Shift+S" ToolTip.Tip="Save your edits to a new project file." Click="OnMenuSaveProjectAsClick" />
                         <Separator />
                         <MenuItem Name="MenuExportConfig" Header="Backup Settings..." ToolTip.Tip="Save all your settings to one file, for example to move them to a new computer. Your AI keys are left out on purpose." />
-                        <MenuItem Name="MenuImportConfig" Header="Restore Settings..." ToolTip.Tip="Load your settings from a backup file. You can look them over first: nothing changes until you press SAVE." />
+                        <MenuItem Name="MenuImportConfig" Header="Import Settings..." ToolTip.Tip="Load your settings from a backup file. You can look them over first: nothing changes until you press SAVE." />
                         <Separator />
-                        <MenuItem Name="MenuSettingsBtn" Header="_Settings" ToolTip.Tip="Open the settings menu to tweak how the application works." />
+                        <MenuItem Name="MenuSettingsBtn" Header="_Settings" ToolTip.Tip="Change how the app works." />
                         <Separator />
                         <MenuItem Name="MenuExit" Header="E_xit" ToolTip.Tip="Close the application." />
                     </MenuItem>
-                    <MenuItem Header="_Edit">
+                    <MenuItem Header="_Edit" SubmenuOpened="OnMenuEditOpened">
+                        <MenuItem Name="MenuUndo" Header="_Undo" InputGesture="Ctrl+Z" IsEnabled="False" ToolTip.Tip="Take back your last change." Click="OnMenuUndoClick" />
+                        <MenuItem Name="MenuRedo" Header="_Redo" InputGesture="Ctrl+Y" IsEnabled="False" ToolTip.Tip="Bring back the change you just took back." Click="OnMenuRedoClick" />
+                    </MenuItem>
+                    <MenuItem Header="_Tools">
                         <MenuItem Name="MenuCropSettings" Header="Crop Settings" ToolTip.Tip="Choose how you want to crop or resize your videos. This opens in place of the editor, so this window closes — your edits are saved first and come straight back." />
                         <MenuItem Name="MenuVideoMerger" Header="Video Merger" ToolTip.Tip="Open a tool that lets you combine multiple videos into one. This opens in place of the editor, so this window closes — your edits are saved first and come straight back." />
                     </MenuItem>
@@ -60,7 +76,7 @@
                         <MenuItem Name="MenuTogglePreviewMonitor" Header="Detach Preview Monitor" ToolTip.Tip="Pop out the video player into its own separate floating window so you can move it around." />
                     </MenuItem>
                     <MenuItem Header="_Help">
-                        <MenuItem Name="MenuHelpShortcuts" Header="Keyboard Shortcuts    ?" ToolTip.Tip="Show every keyboard shortcut, using your own key choices. Shortcut: press ?" />
+                        <MenuItem Name="MenuHelpShortcuts" Header="Keyboard Shortcuts" ToolTip.Tip="Show every keyboard shortcut, using your own key choices. Shortcut: press ?" />
                         <MenuItem Name="MenuHelpTour" Header="Show Me Around" ToolTip.Tip="Replay the short walkthrough that points out what everything on this screen does." />
                         <Separator />
                         <MenuItem Name="MenuCheckUpdates" Header="Check for Updates..." ToolTip.Tip="Check GitHub for newer versions of Free Video Studio." />
@@ -86,7 +102,7 @@
                         </Grid>
                     </Viewbox>
 
-                    <TextBlock Name="RdpWarningOverlay" Text="RDP SESSION" Foreground="{DynamicResource AppDangerBrush}" Opacity="0.5" FontSize="{DynamicResource AppFontSize60}" FontWeight="Black" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="20" IsHitTestVisible="False" IsVisible="False" ZIndex="1" />
+                    <TextBlock Name="RdpWarningOverlay" Text="RDP SESSION" Foreground="{DynamicResource AppDangerBrush}" Opacity="0.5" FontSize="{DynamicResource AppFontSize60}" FontWeight="Black" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="20" IsHitTestVisible="False" IsVisible="{Binding Export.IsRdpWarningVisible}" ZIndex="1" />
 
                     <Border Name="PreviewFallbackBadge" IsVisible="False"
                             HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,10"
@@ -132,7 +148,7 @@
                                 </Border>
                                 <TextBlock Text="Drag &amp; Drop Videos Here:" Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="{DynamicResource AppFontSize18}" FontWeight="SemiBold" HorizontalAlignment="Center" IsHitTestVisible="False" />
                                 <TextBlock Text="or" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize12}" HorizontalAlignment="Center" IsHitTestVisible="False" />
-                                <Button Name="CenterUploadButton" Classes="Primary" Content="OPEN VIDEO" HorizontalAlignment="Center" ToolTip.Tip="Click here to pick a video on this PC and start editing. It stays on your computer; nothing is uploaded." Padding="20,10" />
+                                <Button Name="CenterUploadButton" Classes="Primary" Content="OPEN VIDEO" HorizontalAlignment="Center" ToolTip.Tip="Pick a video on this PC to start editing. Nothing is uploaded." Padding="20,10" />
                                 <TextBlock Text="MP4 · MKV · AVI · MOV" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize10}" HorizontalAlignment="Center" IsHitTestVisible="False" />
                                 <StackPanel Orientation="Horizontal" Spacing="24" HorizontalAlignment="Center" Margin="0,10,0,0" IsHitTestVisible="False">
                                     <StackPanel Spacing="4">
@@ -194,7 +210,7 @@
 
                 <Border Grid.Column="1" CornerRadius="4" Background="{DynamicResource AppVideoRailBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" Padding="0,8" VerticalAlignment="Stretch" Margin="2,10,2,10" ClipToBounds="False" ZIndex="9999">
                     <Grid RowDefinitions="Auto, *, Auto" ClipToBounds="False" HorizontalAlignment="Center" Margin="0">
-                        <TextBlock Grid.Row="0" Name="VolumeBadgeText" Text="100%" Foreground="{DynamicResource AppInfoBrush}" FontSize="{DynamicResource AppFontSize12}" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,6" IsHitTestVisible="False" Opacity="{Binding #VolumeSlider.IsInteracting, Converter={x:Static local:BoolToOpacityConverter.Instance}}">
+                        <TextBlock Grid.Row="0" Name="VolumeBadgeText" Text="100%" Foreground="{DynamicResource AppOnRailInfoBrush}" FontSize="{DynamicResource AppFontSize12}" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,6" IsHitTestVisible="False" Opacity="{Binding #VolumeSlider.IsInteracting, Converter={x:Static local:BoolToOpacityConverter.Instance}}">
                             <TextBlock.Transitions>
                                 <Transitions>
                                     <DoubleTransition Property="Opacity" Duration="0:0:0.15"/>
@@ -202,8 +218,8 @@
                             </TextBlock.Transitions>
                         </TextBlock>
                         <controls:FluidVolumeSlider Grid.Row="1" Name="VolumeSlider" Orientation="Vertical" Minimum="0" Maximum="100" Value="{Binding MainVolume, Mode=TwoWay}" MinWidth="57" HorizontalAlignment="Center" VerticalAlignment="Stretch" MinHeight="140" Background="Transparent" Margin="0,0,0,0" ToolTip.Tip="Slide up or down to make the video louder or quieter." Cursor="Hand" ClipToBounds="False" ZIndex="10000" Foreground="{DynamicResource AppInfoBrush}" />
-                        <Button Grid.Row="2" Name="SpeakerHitBox" Classes="Secondary" MinWidth="44" MinHeight="44" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,1,0,0" ZIndex="10001" Focusable="True" ToolTip.Tip="Click here to quickly mute or unmute the video." AutomationProperties.Name="Mute or restore volume" ClipToBounds="False">
-                            <Path Name="VolumeSpeakerIcon" Fill="Transparent" Stroke="{DynamicResource AppInfoBrush}" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round" Width="{DynamicResource AppFontSize20}" Height="{DynamicResource AppFontSize20}" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Data="{DynamicResource AppSpeakerIconGeometry}" />
+                        <Button Grid.Row="2" Name="SpeakerHitBox" Classes="Secondary" MinWidth="44" MinHeight="44" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,1,0,0" ZIndex="10001" Focusable="True" ToolTip.Tip="Mute or unmute the video." AutomationProperties.Name="Mute or restore volume" ClipToBounds="False">
+                            <Path Name="VolumeSpeakerIcon" Fill="Transparent" Stroke="{DynamicResource AppOnRailInfoBrush}" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round" Width="{DynamicResource AppFontSize20}" Height="{DynamicResource AppFontSize20}" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Data="{DynamicResource AppSpeakerIconGeometry}" />
                         </Button>
                     </Grid>
                 </Border>
@@ -213,8 +229,7 @@
                     <Button Name="SetThumbnailButton" AutomationProperties.Name="Set thumbnail" Classes="Secondary" Padding="16,8" HorizontalAlignment="Left" VerticalAlignment="Center" IsEnabled="False" ToolTip.Tip="Save the exact frame you are looking at right now to be the cover image for your video.">
                         <StackPanel Orientation="Horizontal" Spacing="0" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Path Fill="{DynamicResource AppTextPrimaryBrush}" Width="{DynamicResource AppFontSize18}" Height="{DynamicResource AppFontSize18}" Stretch="Uniform" VerticalAlignment="Center" Data="{DynamicResource AppImageIconGeometry}" />
-                            <TextBlock Name="SetThumbnailText" Text=" SET THUMBNAIL " FontSize="{DynamicResource AppFontSize12}" VerticalAlignment="Center" Margin="6,0,6,0" />
-                            <Path Fill="{DynamicResource AppTextPrimaryBrush}" Width="{DynamicResource AppFontSize18}" Height="{DynamicResource AppFontSize18}" Stretch="Uniform" VerticalAlignment="Center" Data="{DynamicResource AppImageIconGeometry}" />
+                            <TextBlock Name="SetThumbnailText" Text="SET THUMBNAIL" FontSize="{DynamicResource AppFontSize12}" VerticalAlignment="Center" Margin="6,0,0,0" />
                         </StackPanel>
                     </Button>
 
@@ -286,14 +301,15 @@
                                 <TextBlock Name="MainSpeedLabel" Text="" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize10}" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,2,0,0" VerticalAlignment="Top" TextTrimming="CharacterEllipsis" />
                             </StackPanel>
 
-                            <Grid Grid.Column="2" Name="MainSpeedPresetsPanel" RowDefinitions="Auto,8,Auto" ColumnDefinitions="Auto,8,Auto,8,Auto" VerticalAlignment="Center">
+                            <Grid Grid.Column="2" Name="MainSpeedPresetsPanel" RowDefinitions="Auto,8,Auto" ColumnDefinitions="Auto,8,Auto,8,Auto,8,Auto" VerticalAlignment="Center">
                                 <Button Grid.Row="0" Grid.Column="0" Name="SpeedPreset01" Classes="SpeedPreset" Content="0.1x" ToolTip.Tip="Set speed to 0.1x"/>
-                                <Button Grid.Row="0" Grid.Column="2" Name="SpeedPreset10" Classes="SpeedPreset" Content="1.0x" ToolTip.Tip="Set speed to normal (1.0x)"/>
-                                <Button Grid.Row="0" Grid.Column="4" Name="SpeedPresetBase" Classes="SpeedPreset BaseSpeedPreset" Content="1.1x" ToolTip.Tip="Set speed to 1.1x"/>
-
-                                <Button Grid.Row="2" Grid.Column="0" Name="SpeedPreset20" Classes="SpeedPreset" Content="2.0x" ToolTip.Tip="Set speed to 2.0x"/>
-                                <Button Grid.Row="2" Grid.Column="2" Name="SpeedPreset30" Classes="SpeedPreset" Content="3.0x" ToolTip.Tip="Set speed to 3.0x"/>
-                                <Button Grid.Row="2" Grid.Column="4" Name="SpeedPreset40" Classes="SpeedPreset" Content="4.0x" ToolTip.Tip="Set speed to 4.0x"/>
+                                <Button Grid.Row="0" Grid.Column="2" Name="SpeedPreset05" Classes="SpeedPreset" Content="0.5x" ToolTip.Tip="Set speed to 0.5x"/>
+                                <Button Grid.Row="0" Grid.Column="4" Name="SpeedPreset10" Classes="SpeedPreset" Content="1.0x" ToolTip.Tip="Set speed to normal (1.0x)"/>
+                                <Button Grid.Row="0" Grid.Column="6" Name="SpeedPresetBase" Classes="SpeedPreset BaseSpeedPreset" Content="1.1x" ToolTip.Tip="Set speed to the app default 1.1x"/>
+                                <Button Grid.Row="2" Grid.Column="0" Name="SpeedPreset15" Classes="SpeedPreset" Content="1.5x" ToolTip.Tip="Set speed to 1.5x"/>
+                                <Button Grid.Row="2" Grid.Column="2" Name="SpeedPreset20" Classes="SpeedPreset" Content="2.0x" ToolTip.Tip="Set speed to 2.0x"/>
+                                <Button Grid.Row="2" Grid.Column="4" Name="SpeedPreset30" Classes="SpeedPreset" Content="3.0x" ToolTip.Tip="Set speed to 3.0x"/>
+                                <Button Grid.Row="2" Grid.Column="6" Name="SpeedPreset40" Classes="SpeedPreset" Content="4.0x" ToolTip.Tip="Set speed to 4.0x"/>
                             </Grid>
                         </Grid>
                     </WrapPanel>
@@ -307,26 +323,25 @@
                 <Grid RowDefinitions="Auto, Auto">
                     <StackPanel Grid.Row="0" Spacing="10" Margin="0,0,0,15">
                         <TextBlock Text="FILE OPERATIONS" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize10}" FontWeight="Bold"/>
-                        <Button Name="UploadButton" Classes="Primary" Content="OPEN VIDEO" HorizontalAlignment="Stretch" ToolTip.Tip="Click here to pick a video on this PC and start editing. It stays on your computer; nothing is uploaded."/>
+                        <Button Name="UploadButton" Classes="Primary" Content="OPEN VIDEO" HorizontalAlignment="Stretch" ToolTip.Tip="Pick a video on this PC to start editing. Nothing is uploaded."/>
                         <Button Name="AddMusicButton" AutomationProperties.Name="Add music" Classes="Secondary" HorizontalAlignment="Stretch" IsEnabled="False" ToolTip.Tip="Add a background song to play over your video.">
                             <StackPanel Orientation="Horizontal" Spacing="0" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Path Fill="{DynamicResource AppTextPrimaryBrush}" Width="{DynamicResource AppFontSize14}" Height="{DynamicResource AppFontSize14}" Stretch="Uniform" VerticalAlignment="Center" Data="{DynamicResource AppMusicNoteIconGeometry}" />
-                                <TextBlock Name="AddMusicText" Text=" ADD MUSIC " FontSize="{DynamicResource AppFontSize12}" FontWeight="Bold" VerticalAlignment="Center" Margin="6,0,6,0" />
-                                <Path Fill="{DynamicResource AppTextPrimaryBrush}" Width="{DynamicResource AppFontSize14}" Height="{DynamicResource AppFontSize14}" Stretch="Uniform" VerticalAlignment="Center" Data="{DynamicResource AppMusicNoteIconGeometry}" />
+                                <TextBlock Name="AddMusicText" Text="ADD MUSIC" FontSize="{DynamicResource AppFontSize12}" FontWeight="Bold" VerticalAlignment="Center" Margin="6,0,0,0" />
                             </StackPanel>
                         </Button>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="5">
-                            <TextBlock Name="HardwareStatusLabel" Text="HW: Scanning..." Foreground="{DynamicResource AppSuccessBrush}" FontSize="{DynamicResource AppFontSize12}" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"/>
-                            <Button Name="RdpWarningButton" IsVisible="False" Background="Transparent" Padding="4" MinWidth="44" MinHeight="44" Cursor="Hand" ToolTip.Tip="Click for details" AutomationProperties.Name="RDP Session Warning">
+                            <TextBlock Name="HardwareStatusLabel" Text="{Binding Export.HardwareStatusText}" Classes.HwDetecting="{Binding Export.IsHardwareDetecting}" Classes.HwCpu="{Binding Export.IsHardwareCpuOnly}" Classes.HwReady="{Binding Export.IsHardwareReady}" Classes.HwBlocked="{Binding Export.IsHardwareBlocked}" FontSize="{DynamicResource AppFontSize12}" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"/>
+                            <Button Name="RdpWarningButton" IsVisible="{Binding Export.IsRdpWarningVisible}" Background="Transparent" Padding="4" MinWidth="44" MinHeight="44" Cursor="Hand" ToolTip.Tip="Why is the app slow? Click to see how to fix it." AutomationProperties.Name="Remote Desktop warning">
                                 <Path Fill="{DynamicResource AppDangerBrush}" Width="{DynamicResource AppFontSize14}" Height="{DynamicResource AppFontSize14}" Stretch="Uniform" VerticalAlignment="Center" Data="M12,2L1,21H23M12,6L19.53,19H4.47M11,10V14H13V10M11,16V18H13V16"/>
                                 <Button.Flyout>
                                     <Flyout Placement="Bottom">
                                         <StackPanel Spacing="10" MaxWidth="300">
-                                            <TextBlock Text="RDP SESSION DETECTED: YOUR GRAPHICS CARD IS ASLEEP!" FontWeight="Bold" Foreground="{DynamicResource AppDangerBrush}" TextWrapping="Wrap"/>
-                                            <TextBlock Text="You are connected via Remote Desktop. Windows turns off your GPU during Remote Desktop to save data, making this app extremely slow." TextWrapping="Wrap"/>
-                                            <TextBlock Text="HOW TO FIX THIS (On the HOST machine):" FontWeight="Bold"/>
+                                            <TextBlock Text="Remote Desktop has turned off your graphics card" FontWeight="Bold" Foreground="{DynamicResource AppDangerBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="While you use Remote Desktop, Windows stops the graphics card, so previews and exports are much slower." TextWrapping="Wrap"/>
+                                            <TextBlock Text="To fix it, on the computer you connect to:" FontWeight="Bold" TextWrapping="Wrap"/>
                                             <TextBlock Text="1. Click Start, type 'gpedit.msc' and hit Enter.&#x0a;2. Go to: Computer Configuration -> Administrative Templates -> Windows Components -> Remote Desktop Services -> Remote Desktop Session Host -> Remote Session Environment.&#x0a;3. Double-click 'Use hardware graphics adapters for all Remote Desktop Services sessions'. Set to 'Enabled'.&#x0a;4. Double-click 'Prioritize H.264/AVC 444 Graphics mode for Remote Desktop connections'. Set to 'Enabled'.&#x0a;5. Restart the computer." TextWrapping="Wrap"/>
-                                            <Button Name="RdpFixButton" Classes="Danger" Content="Auto-Fix: Enable GPU Policy (Requires Admin)" HorizontalAlignment="Stretch" FontWeight="Bold" ToolTip.Tip="Requires Administrator privileges to modify registry" Click="RdpFixButton_Click" />
+                                            <Button Name="RdpFixButton" Classes="Danger" Content="Fix it for me (needs admin)" HorizontalAlignment="Stretch" FontWeight="Bold" ToolTip.Tip="Turns on the graphics card for Remote Desktop. Windows asks for admin permission. Reconnect afterwards." Click="RdpFixButton_Click" />
                                         </StackPanel>
                                     </Flyout>
                                 </Button.Flyout>
@@ -382,15 +397,15 @@
                                 <StackPanel Spacing="2">
                                     <TextBlock Text="EFFECTS &amp; MEMES" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize11}" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,3"/>
                                     <Grid ColumnDefinitions="*, Auto">
-                                        <TextBlock Text="Enable Fade" Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="{DynamicResource AppFontSize11}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                        <ToggleSwitch Name="EnableFadeCheckbox" IsChecked="{Binding IsEnableFade, Mode=TwoWay}" IsEnabled="False" OnContent="{x:Null}" OffContent="{x:Null}" MinWidth="36" MinHeight="36" Grid.Column="1" AutomationProperties.Name="Enable fade" ToolTip.Tip="Turn this on to make the video slowly fade in at the start and fade out at the end." />
+                                        <TextBlock Text="Fade in and out" Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="{DynamicResource AppFontSize11}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <ToggleSwitch Name="EnableFadeCheckbox" IsChecked="{Binding IsEnableFade, Mode=TwoWay}" IsEnabled="False" OnContent="{x:Null}" OffContent="{x:Null}" MinWidth="36" MinHeight="36" Grid.Column="1" AutomationProperties.Name="Fade in and out" ToolTip.Tip="Turn this on to make the video slowly fade in at the start and fade out at the end." />
                                     </Grid>
                                     <Grid ColumnDefinitions="*, Auto" IsVisible="False">
                                         <TextBlock Text="Add MEME" Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="{DynamicResource AppFontSize11}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
                                         <ToggleSwitch Name="AddMemeCheckbox" IsChecked="{Binding IsAddMeme, Mode=TwoWay}" IsEnabled="False" OnContent="{x:Null}" OffContent="{x:Null}" MinWidth="36" MinHeight="36" Grid.Column="1" AutomationProperties.Name="Add MEME" ToolTip.Tip="Turn this on to add funny meme popups over your video." />
                                     </Grid>
                                     <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Classes="Secondary" MinHeight="32" Cursor="Hand"
-                                            IsEnabled="{Binding #AddMemeCheckbox.IsEnabled}" Content="Add meme"
+                                            IsEnabled="{Binding #AddMemeCheckbox.IsEnabled}" Content="ADD MEME"
                                             FontSize="{DynamicResource AppFontSize11}" Click="OnChooseMainMemeClicked"
                                             ToolTip.Tip="Pick a meme for the start, cursor or end. Preview it, then Add."/>
                                 </StackPanel>
@@ -420,7 +435,7 @@
 
                 <Canvas Name="OverlayCanvas" Grid.RowSpan="3" IsHitTestVisible="False" ZIndex="999"/>
 
-                <Grid Name="ShortcutSheetOverlay" Grid.RowSpan="3" IsVisible="False" ZIndex="10001"
+                <Grid Name="ShortcutSheetOverlay" Grid.RowSpan="3" IsVisible="False" ZIndex="10001" KeyboardNavigation.TabNavigation="Cycle"
                       Background="{DynamicResource AppOverlayBrush}">
                     <Border Background="{DynamicResource AppSurfaceBrush}"
                             BorderBrush="{DynamicResource AppAccentBrush}" BorderThickness="2"
@@ -435,7 +450,7 @@
                                 <StackPanel Name="ShortcutSheetRows" Spacing="8"/>
                             </ScrollViewer>
                             <StackPanel Grid.Row="2" Spacing="12" Margin="0,16,0,0">
-                                <TextBlock Text="Press ? or Esc to close. Change any key in Settings › Key Binds."
+                                <TextBlock Text="Press ? or Esc to close. Change any key in Settings › Shortcuts."
                                            Foreground="{DynamicResource AppTextMutedBrush}"
                                            FontSize="{DynamicResource AppFontSize11}" FontStyle="Italic"
                                            TextWrapping="Wrap" TextAlignment="Center"/>

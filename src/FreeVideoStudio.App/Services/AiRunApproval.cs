@@ -36,7 +36,7 @@ internal static class AiRunApproval
             "Start", $"Start · don't ask under ${QuietThresholdUsd.ToString("0.00", CultureInfo.InvariantCulture)}", "Cancel");
         if (choice == ConfirmDialogWindow.ConfirmDialogResult.Alt)
         {
-            SettingsManager.Update(s => s.AiAutoApproveUnderUsd = QuietThresholdUsd);
+            await SettingsManager.UpdateOrReportAsync(s => s.AiAutoApproveUnderUsd = QuietThresholdUsd, "Your \"don't ask again\" choice");
             return true;
         }
         return choice == ConfirmDialogWindow.ConfirmDialogResult.Yes;

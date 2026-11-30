@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:CompileBindings="True"
              xmlns:controls="clr-namespace:FreeVideoStudio.App.Controls"
              x:Class="FreeVideoStudio.App.Controls.PhaseOverlayControl"
@@ -167,14 +167,17 @@
                  Padding="8"
                  TextWrapping="Wrap" />
 
-        <Button Grid.Row="3" x:Name="CancelProcessButton" Classes="Danger" Content="CANCEL" MinWidth="125" CornerRadius="10" HorizontalAlignment="Center" Margin="0,20,0,0" ToolTip.Tip="Cancel the current operation">
+        <Button Grid.Row="3" x:Name="CancelProcessButton" Classes="Danger" Content="CANCEL" MinWidth="125" CornerRadius="10" HorizontalAlignment="Center" Margin="0,20,0,0" ToolTip.Tip="Stop the export. It asks first.">
             <Button.Flyout>
-                <Flyout Placement="Top" FlyoutPresenterClasses="CustomFlyout">
-                    <StackPanel Spacing="8" Margin="8" MaxWidth="260">
+                <Flyout Placement="Top" FlyoutPresenterClasses="CustomFlyout" Opened="OnCancelFlyoutOpened">
+                    <StackPanel Spacing="8" Margin="8" MaxWidth="320">
                         <TextBlock Text="⚠️ Cannot be undone" Foreground="{DynamicResource AppWarningBrush}" FontSize="{DynamicResource AppFontSize12}" FontWeight="Bold" />
                         <TextBlock Text="All progress on this export is discarded and the partly-written file is removed. You will have to start the export again from the beginning."
                                    Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize11}" TextWrapping="Wrap" />
-                        <Button x:Name="ConfirmCancelProcessButton" Classes="Danger" Content="CONFIRM CANCEL" HorizontalAlignment="Stretch" ToolTip.Tip="Permanently stop the current operation." />
+                        <Grid ColumnDefinitions="*,8,*">
+                            <Button Grid.Column="0" x:Name="KeepExportingButton" Click="OnKeepExportingClick" Classes="Secondary" Content="KEEP EXPORTING" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="Close this box. The export carries on." />
+                            <Button Grid.Column="2" x:Name="ConfirmCancelProcessButton" Classes="Danger" Content="STOP EXPORT" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" IsDefault="False" ToolTip.Tip="Stop the export and remove the unfinished file." />
+                        </Grid>
                     </StackPanel>
                 </Flyout>
             </Button.Flyout>

@@ -18,8 +18,8 @@ public sealed class ExportViewModel : ViewModelBase
     private int _qualitySliderValue = QualityLadder.DefaultIndex;
     private double? _targetMbOverride;
     private string _hardwareMode = "Auto";
-    private string _hardwareStatusText = "HW: Detecting…";
-    private string _hardwareStatusColor = "#00783C";
+    private string _hardwareStatusText = "Hardware: checking…";
+    private HardwareStatusKind _hardwareStatusKind = HardwareStatusKind.Detecting;
     private bool _isRdpWarningVisible;
     private bool _isRdpGpuBlocked;
     private string _phaseTitle = "";
@@ -63,11 +63,23 @@ public sealed class ExportViewModel : ViewModelBase
         set => SetProperty(ref _hardwareStatusText, value);
     }
 
-    public string HardwareStatusColor
+    public HardwareStatusKind HardwareStatusKind
     {
-        get => _hardwareStatusColor;
-        set => SetProperty(ref _hardwareStatusColor, value);
+        get => _hardwareStatusKind;
+        set
+        {
+            if (!SetProperty(ref _hardwareStatusKind, value)) return;
+            OnPropertyChanged(nameof(IsHardwareDetecting));
+            OnPropertyChanged(nameof(IsHardwareCpuOnly));
+            OnPropertyChanged(nameof(IsHardwareReady));
+            OnPropertyChanged(nameof(IsHardwareBlocked));
+        }
     }
+
+    public bool IsHardwareDetecting => _hardwareStatusKind == HardwareStatusKind.Detecting;
+    public bool IsHardwareCpuOnly => _hardwareStatusKind == HardwareStatusKind.CpuOnly;
+    public bool IsHardwareReady => _hardwareStatusKind == HardwareStatusKind.Ready;
+    public bool IsHardwareBlocked => _hardwareStatusKind == HardwareStatusKind.Blocked;
 
     public bool IsRdpWarningVisible
     {
@@ -106,6 +118,12 @@ public sealed class ExportViewModel : ViewModelBase
         return BinaryPathResolver.Resolve("ffmpeg.exe", "backend", "binaries");
     }
 
+    private void SetHardwareStatus(string text, HardwareStatusKind kind)
+    {
+        HardwareStatusText = text;
+        HardwareStatusKind = kind;
+    }
+
     public async Task InitializeHardwareScanAsync()
     {
         try
@@ -121,8 +139,7 @@ public sealed class ExportViewModel : ViewModelBase
             if (isRdpBlocked)
             {
                 RuntimeLog.Fail("Hardware", "RDP Session detected with blocked GPU.");
-                HardwareStatusText = "RDP: CPU BLOCKED";
-                HardwareStatusColor = "#e74c3c";
+                SetHardwareStatus("Remote Desktop: graphics card off", HardwareStatusKind.Blocked);
                 return;
             }
 
@@ -130,26 +147,22 @@ public sealed class ExportViewModel : ViewModelBase
             if (effective == HardwareScanner.ScanFailed)
             {
                 RuntimeLog.Fail("Hardware", "Boot hardware scan did not complete; encoder will be re-probed at export time.");
-                HardwareStatusText = "HW: Detecting…";
-                HardwareStatusColor = "#daa520";
+                SetHardwareStatus("Hardware: checking…", HardwareStatusKind.Detecting);
             }
             else if (effective == "CPU")
             {
                 RuntimeLog.Fail("Hardware", "No supported hardware encoder detected; CPU fallback active.");
-                HardwareStatusText = "HW: CPU Only";
-                HardwareStatusColor = "#808080";
+                SetHardwareStatus("Hardware: CPU only", HardwareStatusKind.CpuOnly);
             }
             else
             {
-                HardwareStatusText = $"HW: {effective} (Ready)";
-                HardwareStatusColor = "#00783C";
+                SetHardwareStatus($"Hardware: {effective} ready", HardwareStatusKind.Ready);
             }
         }
         catch (System.Exception swallowed)
         {
             _hardwareMode = HardwareScanner.ScanFailed;
-            HardwareStatusText = "HW: Detecting…";
-            HardwareStatusColor = "#daa520";
+            SetHardwareStatus("Hardware: checking…", HardwareStatusKind.Detecting);
             global::FreeVideoStudio.App.RuntimeLog.Swallowed(swallowed);
         }
     }
@@ -240,4 +253,12 @@ public sealed class ExportViewModel : ViewModelBase
             return 1;
         }
     }
+}
+
+public enum HardwareStatusKind
+{
+    Detecting,
+    CpuOnly,
+    Ready,
+    Blocked
 }

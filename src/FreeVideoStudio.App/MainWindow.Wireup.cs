@@ -15,6 +15,7 @@ using FreeVideoStudio.App.Models;
 using FreeVideoStudio.App.Services;
 using FreeVideoStudio.Core.Infrastructure;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -76,7 +77,7 @@ public partial class MainWindow
         this.AddHandler(InputElement.PointerMovedEvent, OnWindowPointerMoved, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         this.AddHandler(InputElement.PointerReleasedEvent, OnWindowPointerReleased, Avalonia.Interactivity.RoutingStrategies.Tunnel);
 
-        Win32FileDropInterop.Attach(this, paths => _ = HandleExternalFileDropAsync(paths));
+        Win32FileDropInterop.Attach(this, paths => HandleExternalFileDropAsync(paths).Forget());
 
         var overlay = OverlayLayerCtl;
         if (overlay != null)
@@ -112,7 +113,7 @@ public partial class MainWindow
             settingsBtn.Click += (s, e) =>
             {
                 RuntimeLog.Info("UI", "User clicked Settings menu button.");
-                _ = OpenSettingsAsync(owner => new FreeVideoStudio.App.Controls.SettingsWindow(SettingsServices).ShowDialog<bool>(owner));
+                OpenSettingsAsync(owner => new FreeVideoStudio.App.Controls.SettingsWindow(SettingsServices).ShowDialog<bool>(owner)).Forget();
             };
         }
 
@@ -137,14 +138,14 @@ public partial class MainWindow
         if (menuExportConfig != null) menuExportConfig.Click += (s, e) =>
         {
             RuntimeLog.Info("UI", "User clicked File -> Backup Settings.");
-            _ = OpenSettingsAsync(owner => FreeVideoStudio.App.Controls.SettingsWindow.ShowBackupAsync(owner, import: false, SettingsServices));
+            OpenSettingsAsync(owner => FreeVideoStudio.App.Controls.SettingsWindow.ShowBackupAsync(owner, import: false, SettingsServices)).Forget();
         };
 
         var menuImportConfig = this.FindControl<MenuItem>("MenuImportConfig");
         if (menuImportConfig != null) menuImportConfig.Click += (s, e) =>
         {
-            RuntimeLog.Info("UI", "User clicked File -> Restore Settings.");
-            _ = OpenSettingsAsync(owner => FreeVideoStudio.App.Controls.SettingsWindow.ShowBackupAsync(owner, import: true, SettingsServices));
+            RuntimeLog.Info("UI", "User clicked File -> Import Settings.");
+            OpenSettingsAsync(owner => FreeVideoStudio.App.Controls.SettingsWindow.ShowBackupAsync(owner, import: true, SettingsServices)).Forget();
         };
 
         var menuExit = this.FindControl<MenuItem>("MenuExit");
@@ -181,25 +182,14 @@ public partial class MainWindow
         var menuHelpShortcuts = this.FindControl<MenuItem>("MenuHelpShortcuts");
         if (menuHelpShortcuts != null)
         {
-            menuHelpShortcuts.Click += (s, e) =>
-            {
-                var sheet = ShortcutSheetOverlayCtl;
-                if (sheet == null) return;
-                if (!sheet.IsVisible) BuildShortcutSheetRows();
-                sheet.IsVisible = !sheet.IsVisible;
-                RuntimeLog.Info("UI", $"Keyboard shortcut sheet {(sheet.IsVisible ? "opened" : "closed")} from the Help menu.");
-            };
+            menuHelpShortcuts.Click += (s, e) => ToggleShortcutSheet("Help menu");
         }
 
         var menuHelpTour = this.FindControl<MenuItem>("MenuHelpTour");
         if (menuHelpTour != null) menuHelpTour.Click += (s, e) => CoachOverlay.Replay(this);
 
-        var shortcutSheetClose = this.FindControl<Button>("ShortcutSheetCloseButton");
-        if (shortcutSheetClose != null) shortcutSheetClose.Click += (s, e) =>
-        {
-            var sheet = ShortcutSheetOverlayCtl;
-            if (sheet != null) sheet.IsVisible = false;
-        };
+        var shortcutSheetClose = ShortcutSheetCloseButtonCtl;
+        if (shortcutSheetClose != null) shortcutSheetClose.Click += (s, e) => CloseShortcutSheet("GOT IT");
 
         UpdateTooltips();
         RefreshTransportKeyBindings();
@@ -363,7 +353,7 @@ public partial class MainWindow
                 }
 
                 if (ActiveVideoHost?.IpcClient != null)
-                    _ = ActiveVideoHost?.IpcClient?.SetPropertyAsync("pause", "yes");
+                    ActiveVideoHost?.IpcClient?.SetPropertyAsync("pause", "yes").Forget();
 
                 EnsureTrimPointsSet();
 
@@ -548,7 +538,7 @@ public partial class MainWindow
                 EnsureTrimPointsSet();
 
                 bool wasPlaying = ActiveVideoHost?.IpcClient?.IsPaused == false;
-                if (wasPlaying) _ = ActiveVideoHost?.IpcClient?.SetPropertyAsync("pause", "yes");
+                if (wasPlaying) ActiveVideoHost?.IpcClient?.SetPropertyAsync("pause", "yes").Forget();
 
                 double effectiveTrimEndMs = _trimEndSet && _trimEndMs > _trimStartMs
                     ? _trimEndMs
@@ -585,7 +575,7 @@ public partial class MainWindow
                 {
                     if (wasPlaying && ActiveVideoHost?.IpcClient != null)
                     {
-                        _ = ActiveVideoHost.IpcClient.SetPropertyAsync("pause", "no");
+                        ActiveVideoHost.IpcClient.SetPropertyAsync("pause", "no").Forget();
                     }
                 }
             };
@@ -685,11 +675,11 @@ public partial class MainWindow
             qualitySlider.ValueChangeCompleted += (s, v) =>
             {
                 EndProjectGesture();
-                SettingsManager.Update(st =>
+                SettingsManager.UpdateOrReport(st =>
                 {
                     st.Defaults.LastQualityIndex = v;
                     st.Defaults.QualityIndex = v;
-                });
+                }, "Your quality choice");
                 RuntimeLog.Info("UI", $"Quality dial resting on '{FreeVideoStudio.App.ViewModels.QualityLadder.NameOf(v)}' (tier {v}).");
             };
 
@@ -736,7 +726,7 @@ public partial class MainWindow
                 EnsureTrimPointsSet();
 
                 if (ActiveVideoHost?.IpcClient != null)
-                    _ = ActiveVideoHost.IpcClient.SetPropertyAsync("pause", "yes");
+                    ActiveVideoHost.IpcClient.SetPropertyAsync("pause", "yes").Forget();
 
                 SetTimelinePopupsVisible(false);
                 var wizard = new MusicWizardWindow(
@@ -810,7 +800,7 @@ public partial class MainWindow
         WireEmptyStateControls();
 
         this.Loaded += async (s, e) => {
-            _ = PushAssetsAsync();
+            PushAssetsAsync().Forget();
             PopulateMemeComboBox();
 
             bool hadFault = _recovery.CheckFault();
@@ -868,7 +858,7 @@ public partial class MainWindow
             var state = await store.LoadAsync();
 
             var newObj = new System.Text.Json.Nodes.JsonObject();
-            var preserveKeys = new[] { "schema_version", "MainWindowBounds", "PreviewMonitorWindowBounds", "GranularPreviewMonitorBounds", "MusicWizardPreviewMonitorBounds", "VoiceOverPreviewMonitorBounds", "MergerPreviewMonitorBounds", "VideoMergerBounds", "CropToolBounds", "GranularBounds", "MusicWizardBounds", "SettingsBounds", "VoiceOverWindowBounds", "UploadVideoDirectory", "MergerUploadDirectory", "MergerOutputDirectory", "CropToolUploadDirectory", "CustomMusicDirectory", "WizardVideoVolume", "WizardMusicVolume", "MainVolume" };
+            var preserveKeys = new[] { "schema_version", "MainWindowBounds", "PreviewMonitorWindowBounds", "GranularPreviewMonitorBounds", "MusicWizardPreviewMonitorBounds", "VoiceOverPreviewMonitorBounds", "MergerPreviewMonitorBounds", "VideoMergerBounds", "CropToolBounds", "GranularBounds", "MusicWizardBounds", "MusicWizardPartBounds", "MusicWizardReviewBounds", "AiSubjectPickerBounds", "AiZoomPreviewBounds", "SettingsBounds", "VoiceOverWindowBounds", "UploadVideoDirectory", "MergerUploadDirectory", "MergerOutputDirectory", "CropToolUploadDirectory", "CustomMusicDirectory", "WizardVideoVolume", "WizardMusicVolume", "MainVolume" };
             foreach (var key in preserveKeys) {
                 if (state.TryGetPropertyValue(key, out var gb)) {
                     newObj[key] = gb?.DeepClone();

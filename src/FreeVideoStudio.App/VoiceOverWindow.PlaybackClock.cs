@@ -183,7 +183,7 @@ public partial class VoiceOverWindow
         double resume = _recordingClockGuard.ResumeOutputSeconds;
         _previewInterruptionMessage = "Preview interrupted. Your take is kept—review its ending. Resume here to continue in sync.";
         PauseRecordingSegment();
-        if (ipc != null) _ = ipc.SendCommandAsync("seek", resume, "absolute+exact");
+        if (ipc != null) ipc.SendCommandAsync("seek", resume, "absolute+exact").Forget();
         UpdateApplyState(_previewInterruptionMessage);
         Controls.FloatingNotice.Warn(this, _previewInterruptionMessage);
     }

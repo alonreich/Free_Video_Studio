@@ -45,11 +45,7 @@ public partial class SettingsWindow
 
         void ReloadFromStore()
         {
-            var s = SettingsManager.Instance;
-            Vm.GeminiApiKey = s.GeminiApiKey ?? string.Empty;
-            Vm.ClaudeApiKey = s.ClaudeApiKey ?? string.Empty;
-            Vm.OpenAiApiKey = s.OpenAiApiKey ?? string.Empty;
-            if (s.AiDefaultUsage is { } saved && HasAiKey(saved.Vendor)) Vm.SetDefaultAi(saved.Vendor, saved.Model);
+            Vm.AdoptStoredAi(Vm.Services.Store.Current);
             BuildSavedKeyRows(scope);
             _showAiModeRow?.Invoke();
             Show();

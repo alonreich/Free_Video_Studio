@@ -18,6 +18,7 @@ using ExportCompletion = FreeVideoStudio.App.Services.ExportCompletion;
 using ExportOutcome = FreeVideoStudio.App.Services.ExportOutcome;
 using ExportRequest = FreeVideoStudio.App.Services.ExportRequest;
 using DelegateExportRunner = FreeVideoStudio.App.Services.DelegateExportRunner;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -150,7 +151,7 @@ public partial class MainWindow
     {
         if (ActiveVideoHost?.IpcClient != null)
         {
-            _ = ActiveVideoHost.IpcClient.SetPropertyAsync("pause", "yes");
+            ActiveVideoHost.IpcClient.SetPropertyAsync("pause", "yes").Forget();
         }
 
         if (string.IsNullOrEmpty(_loadedVideoPath) || !System.IO.File.Exists(_loadedVideoPath))
@@ -427,8 +428,8 @@ public partial class MainWindow
     {
         try
         {
-            Infrastructure.SettingsManager.Update(s => s.Defaults.RememberChoices(
-                payload.IsMobileFormat, payload.ShowTeammates, payload.EnableFades, payload.BaseSpeed, qualityIdx));
+            Infrastructure.SettingsManager.UpdateOrReport(s => s.Defaults.RememberChoices(
+                payload.IsMobileFormat, payload.ShowTeammates, payload.EnableFades, payload.BaseSpeed, qualityIdx), "Your remembered export choices");
         }
         catch (Exception ex) { RuntimeLog.Swallowed(ex); }
     }

@@ -9,6 +9,7 @@ using FreeVideoStudio.App.Controls;
 using FreeVideoStudio.App.Infrastructure;
 using FreeVideoStudio.Core.Infrastructure;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -32,6 +33,73 @@ public partial class MainWindow
         }
     }
 
+    private IInputElement? _shortcutSheetReturnFocus;
+
+    private void ToggleShortcutSheet(string source)
+    {
+        var sheet = ShortcutSheetOverlayCtl;
+        if (sheet == null) return;
+        if (sheet.IsVisible) CloseShortcutSheet(source);
+        else OpenShortcutSheet(source);
+    }
+
+    private void OpenShortcutSheet(string source)
+    {
+        var sheet = ShortcutSheetOverlayCtl;
+        if (sheet == null || sheet.IsVisible) return;
+        BuildShortcutSheetRows();
+        _shortcutSheetReturnFocus = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+        sheet.IsVisible = true;
+        var close = ShortcutSheetCloseButtonCtl;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (close != null && close.Focus(NavigationMethod.Tab)) return;
+            Focus();
+        });
+        RuntimeLog.Info("UI", $"Keyboard shortcut sheet opened ({source}).");
+    }
+
+    private void CloseShortcutSheet(string source)
+    {
+        var sheet = ShortcutSheetOverlayCtl;
+        if (sheet == null || !sheet.IsVisible) return;
+        sheet.IsVisible = false;
+        var back = _shortcutSheetReturnFocus;
+        _shortcutSheetReturnFocus = null;
+        if (back is InputElement element && element.IsEffectivelyVisible && element.IsEffectivelyEnabled) element.Focus();
+        else Focus();
+        RuntimeLog.Info("UI", $"Keyboard shortcut sheet closed ({source}).");
+    }
+
+    private void HandleShortcutSheetKey(KeyEventArgs e)
+    {
+        var close = ShortcutSheetCloseButtonCtl;
+        switch (e.Key)
+        {
+            case Key.Escape:
+                CloseShortcutSheet("Esc");
+                e.Handled = true;
+                return;
+            case Key.Tab:
+                return;
+            case Key.Enter:
+            case Key.Space:
+                if (close != null && close.IsFocused) return;
+                e.Handled = true;
+                return;
+            case Key.Up:
+            case Key.Down:
+            case Key.PageUp:
+            case Key.PageDown:
+            case Key.Home:
+            case Key.End:
+                return;
+            default:
+                e.Handled = true;
+                return;
+        }
+    }
+
     private void GlobalKeyDownHandler(object? sender, KeyEventArgs e)
     {
         if (Controls.PhaseOverlayControl.FightInputActive) return;
@@ -48,23 +116,23 @@ public partial class MainWindow
                 case Key.S:
                     e.Handled = true;
                     bool saveAs = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-                    _ = RunAfterVoiceTimingAsync(() => saveAs ? _projectSession.SaveAsAsync() : _projectSession.SaveAsync());
+                    RunAfterVoiceTimingAsync(() => saveAs ? _projectSession.SaveAsAsync() : _projectSession.SaveAsync()).Forget();
                     return;
 
                 case Key.O:
                     e.Handled = true;
-                    _ = RunAfterVoiceTimingAsync(() => _projectSession.OpenAsync());
+                    RunAfterVoiceTimingAsync(() => _projectSession.OpenAsync()).Forget();
                     return;
 
                 case Key.Z when !e.KeyModifiers.HasFlag(KeyModifiers.Shift):
                     e.Handled = true;
-                    _ = RunAfterVoiceTimingAsync(() => { _projectSession.Undo(); return Task.CompletedTask; });
+                    RunAfterVoiceTimingAsync(() => { _projectSession.Undo(); return Task.CompletedTask; }).Forget();
                     return;
 
                 case Key.Y:
                 case Key.Z when e.KeyModifiers.HasFlag(KeyModifiers.Shift):
                     e.Handled = true;
-                    _ = RunAfterVoiceTimingAsync(() => { _projectSession.Redo(); return Task.CompletedTask; });
+                    RunAfterVoiceTimingAsync(() => { _projectSession.Redo(); return Task.CompletedTask; }).Forget();
                     return;
             }
         }
@@ -75,27 +143,13 @@ public partial class MainWindow
         {
             if (questionPressed)
             {
-                if (!sheet.IsVisible) BuildShortcutSheetRows();
-                sheet.IsVisible = !sheet.IsVisible;
-                if (sheet.IsVisible) Focus();
-                RuntimeLog.Info("UI", $"Keyboard shortcut sheet {(sheet.IsVisible ? "opened" : "closed")}.");
+                ToggleShortcutSheet("keyboard");
                 e.Handled = true;
-                return;
-            }
-            if (sheet.IsVisible && e.Key == Key.Escape)
-            {
-                if (KeyboardFocusPolicy.HotkeysSuspended(TopLevel.GetTopLevel(this))) return;
-                var sheetFocus = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
-                if (sheetFocus is null or MainWindow)
-                {
-                    sheet.IsVisible = false;
-                    e.Handled = true;
-                }
                 return;
             }
             if (sheet.IsVisible)
             {
-                e.Handled = true;
+                HandleShortcutSheetKey(e);
                 return;
             }
         }
@@ -158,22 +212,22 @@ public partial class MainWindow
         }
         else if (fineSeekFwdCtrl.Matches(e) || fineSeekFwdShift.Matches(e))
         {
-            _ = ActiveVideoHost?.IpcClient?.SendCommandAsync("frame-step");
+            ActiveVideoHost?.IpcClient?.SendCommandAsync("frame-step").Forget();
             e.Handled = true;
         }
         else if (fineSeekBackCtrl.Matches(e) || fineSeekBackShift.Matches(e))
         {
-            _ = ActiveVideoHost?.IpcClient?.SendCommandAsync("frame-back-step");
+            ActiveVideoHost?.IpcClient?.SendCommandAsync("frame-back-step").Forget();
             e.Handled = true;
         }
         else if (seekFwd.Matches(e))
         {
-            _ = ActiveVideoHost?.IpcClient?.SendCommandAsync("seek", Infrastructure.PreviewKeySeek.StepSeconds, "relative+exact");
+            ActiveVideoHost?.IpcClient?.SendCommandAsync("seek", Infrastructure.PreviewKeySeek.StepSeconds, "relative+exact").Forget();
             e.Handled = true;
         }
         else if (seekBack.Matches(e))
         {
-            _ = ActiveVideoHost?.IpcClient?.SendCommandAsync("seek", -Infrastructure.PreviewKeySeek.StepSeconds, "relative+exact");
+            ActiveVideoHost?.IpcClient?.SendCommandAsync("seek", -Infrastructure.PreviewKeySeek.StepSeconds, "relative+exact").Forget();
             e.Handled = true;
         }
         else if (aggVolUpCtrl.Matches(e))
@@ -273,7 +327,7 @@ public partial class MainWindow
 
         if (ActiveVideoHost?.IpcClient != null)
         {
-            _ = ActiveVideoHost.IpcClient.SetPropertyAsync("pause", "no");
+            ActiveVideoHost.IpcClient.SetPropertyAsync("pause", "no").Forget();
             double durStart = ActiveVideoHost.IpcClient.Duration;
             var sliderStart = TimelineSliderCtl;
             if (sliderStart != null && durStart > 0)
@@ -318,7 +372,7 @@ public partial class MainWindow
 
         if (ActiveVideoHost?.IpcClient != null)
         {
-            _ = ActiveVideoHost.IpcClient.SetPropertyAsync("pause", "yes");
+            ActiveVideoHost.IpcClient.SetPropertyAsync("pause", "yes").Forget();
             double durEnd = ActiveVideoHost.IpcClient.Duration;
             var sliderEnd = TimelineSliderCtl;
             if (sliderEnd != null && durEnd > 0)

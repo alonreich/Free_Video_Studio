@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using FreeVideoStudio.Core.Editing;
 using FreeVideoStudio.Core.Undo;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -71,7 +72,7 @@ public partial class GranularSpeedEditorWindow
                 InvalidateMemeTimelines();
 
                 _memeCaretSticky = false;
-                _ = RefreshMemePreviewAsync("Re-timing your video after the undo...");
+                RefreshMemePreviewAsync("Re-timing your video after the undo...").Forget();
 
                 _outputTimelineCache.Clear();
                 _baseTimelineCache.Clear();

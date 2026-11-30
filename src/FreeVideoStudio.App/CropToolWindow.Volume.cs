@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using FreeVideoStudio.App.Controls;
 using FreeVideoStudio.Core.Ipc;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -16,7 +17,7 @@ public partial class CropToolWindow
     private void WireUpVolumeSlider()
     {
         Infrastructure.MasterVolumeUi.Bind(this, VolumeSliderCtl, VolumeBadgeTextCtl, VolumeSpeakerIconCtl, SpeakerHitBoxCtl,
-            () => { _ = ApplyCurrentVolumeToMpvAsync(); });
+            () => { ApplyCurrentVolumeToMpvAsync().Forget(); });
     }
 
     public async Task ApplyCurrentVolumeToMpvAsync()

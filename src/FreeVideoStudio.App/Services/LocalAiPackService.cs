@@ -106,6 +106,8 @@ internal static class LocalAiPackService
     {
         var status = Status();
         if (!status.IsReady) throw new OrtException(status.Message);
+        var gpu = LocalAiGpu.Current;
+        if (!gpu.IsSuitable) throw new OrtException(gpu.Reason);
         await ModelGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
@@ -114,9 +116,9 @@ internal static class LocalAiPackService
                 UnloadModelLocked();
                 log?.Invoke("Loading the local tracking model…");
                 s_runtime ??= OrtRuntime.Load(status.Folder);
-                s_tracker = new Sam2BoxTracker(s_runtime, status.Folder, preferGpu: true);
+                s_tracker = new Sam2BoxTracker(s_runtime, status.Folder, preferGpu: true, gpuDeviceId: gpu.DeviceId, requireGpu: true);
                 s_loadedFolder = status.Folder;
-                log?.Invoke(s_tracker.OnGpu ? "Local tracking model ready on your graphics card." : "Local tracking model ready on the processor (no DirectX 12 graphics card found) — this is slower.");
+                log?.Invoke($"PC AI ready on your graphics card ({gpu.Adapter?.Name}).");
             }
             try
             {
@@ -124,22 +126,9 @@ internal static class LocalAiPackService
             }
             catch (OrtException ex) when (!ct.IsCancellationRequested)
             {
-                bool wasOnGpu = s_tracker?.OnGpu == true;
                 UnloadModelLocked();
-                if (!wasOnGpu || s_runtime == null) throw;
-                RuntimeLog.Info("LocalAi", $"{OrtRuntime.CpuFallbackTag}: the graphics card failed while tracking ({ex.Message}); trying again on the processor.");
-                log?.Invoke("The graphics card stopped while following the target — trying again on the processor (slower)…");
-                s_tracker = new Sam2BoxTracker(s_runtime, status.Folder, preferGpu: false);
-                s_loadedFolder = status.Folder;
-                try
-                {
-                    return await work(s_tracker).ConfigureAwait(false);
-                }
-                catch (OrtException) when (!ct.IsCancellationRequested)
-                {
-                    UnloadModelLocked();
-                    throw;
-                }
+                RuntimeLog.Info("LocalAi", $"{LocalAiGpu.FixTag}: the graphics card failed while tracking ({ex.Message}); no processor fallback.");
+                throw;
             }
         }
         finally

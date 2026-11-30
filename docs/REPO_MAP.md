@@ -19,8 +19,8 @@ Diagnostic logs: `src/FreeVideoStudio.Core/Infrastructure/BoundedLogFile.cs` han
 Solution:             .\FreeVideoStudio.sln
 Application project:  .\src\FreeVideoStudio.App\FreeVideoStudio.App.csproj
 Core project:         .\src\FreeVideoStudio.Core\FreeVideoStudio.Core.csproj
-Core layout:          Core\Project\ (.fvsproj model, 06) · Core\Undo\ (UndoStack, 07) · Core\Editing\ (edit state, 07 UNDO-EDITSTATE)
-                      Core\Ipc\ (named pipes, PipeAccess PIPEAUTH_01, 05 SYS-IPCLIFETIME) · Core\Abstractions\ + App\Abstractions\ (IFaultSink, seams, 08)
+Core layout:          Core\Project\ (.fvsproj model, ProjectDocumentRepair PROJREPAIR_01, 06) · Core\Undo\ (UndoStack, 07) · Core\Editing\ (edit state, 07 UNDO-EDITSTATE)
+                      Core\Ipc\ (named pipes, PipeAccess PIPEAUTH_01, 05 SYS-IPCLIFETIME) · Core\Abstractions\ + App\Abstractions\ (IFaultSink, TaskForget FORGET_01, seams, 08)
                       App\Interop\ (D3D11/WGL interop, 04 UI-GPUSLOT)
 Application tests:    .\tests\FreeVideoStudio.App.Tests\FreeVideoStudio.App.Tests.csproj
 Core tests:           .\tests\FreeVideoStudio.Core.Tests\FreeVideoStudio.Core.Tests.csproj
@@ -40,6 +40,10 @@ Test output:          .\logs\<Suite>_Results\ ONLY (console.log, <Suite>.trx, wo
                       verdict in .\logs\Gate_Results\LAST_RESULT.txt (TESTOUT_01, README.md section 0.3b).
                       Helpers: .\tests\TestArtifactDirectory.cs (C#), Enter-SuiteOutput in .\tests\TestHarness.ps1.
 All-suite runner:     .\tests\run-all-tests.cmd adds MediaPipelineChecks exports/decoder soak and DesktopPreviewSmoke.
+QA audit runner:      .\tests\run-qa-tests.cmd (+ run-qa-tests.ps1, QAAUDIT_04) runs each QA test file with its known-defect tests
+                      enabled (FVS_QA_RUN_KNOWN_DEFECTS=1; -SkipKnownDefects leaves them as "QA #n" skips). One result per test file:
+                      .\logs\Qa_Results\<TestFile>.log; its TRX and scratch in .\logs\Qa_Results\<TestFile>\ (replaced each run).
+                      Files: Core QaPersistenceChaosTests.cs, App QaEditorStateTests.cs, QaKnownDefect* attributes.
 Desktop preview:      .\tests\DesktopPreviewSmoke (real WGL/D3D pixels, seek/resize/detach/shutdown;
                       --speed-editor verifies paused and playing pixels with the main preview open, then verifies return to main playback;
                       --merger runs the actual VideoMergerWindow across three clips added during playback;
@@ -147,7 +151,8 @@ Editor helpers:       src\FreeVideoStudio.App\Infrastructure\ZoomBoxSnap.cs (zoo
                       src\FreeVideoStudio.Core\Media\ShareCover.cs (92% chat-safe cover frame, SHARECOVER_01; tests in Core ShareCoverTests.cs);
                       tests\FreeVideoStudio.App.Tests\OwnerRequestBatchTests.cs covers the zoom snap, arrow step, final layout, AI picker closer view,
                       the Finished dialog VIDEO MERGER offer and the music wizard's merged preview.
-UI/UX audit tests:    tests\FreeVideoStudio.App.Tests\UxAuditTests.cs (04 EXPORTCLOSE_01, CROPSAVEERR_01, SEGROWTHEME_01/SEGROWA11Y_01).
+UI/UX audit tests:    tests\FreeVideoStudio.App.Tests\UxAuditTests.cs (04 EXPORTCLOSE_01, CROPSAVEERR_01, SEGROWTHEME_01/SEGROWA11Y_01),
+                      UxAudit3Tests.cs (04 HWSTATUS_01, RAILCONTRAST_01, SHEETFOCUS_01, EXPORTCANCEL_02, MAINWORDING_01).
                       tests\FreeVideoStudio.App.Tests\UiAuditFixTests.cs (04 THEMETOKENS_01, FONTTOKENS_01, CAPTIONEDIT_01, ERRPLAIN_01; 02 VOFAST_01).
                       Plain-English errors: src\FreeVideoStudio.App\Infrastructure\UserFacingError.cs (04 UI-SAFEGUARDS).
 Legacy identity:      .\src\FreeVideoStudio.Core\Infrastructure\LegacyAppDataNames.txt (migration only)
@@ -233,7 +238,7 @@ Preview layers:       Controls/MusicBedPreviewPlayer.cs (music in Main/Speed Edi
 AI features:          Services\Ai*.cs (AiVisionProviders.cs, AiHttpHelper.cs, AiCostEstimator.cs, AiMusicAutoFitService.cs,
                       AiViralPostService.cs, AiEliminationTrackerService.cs, AiUsageMeter.cs, AiJsonSchema.cs, AiFfmpeg.cs,
                       AiAnswerGuard.cs, AiReasoningPolicy.cs, AiRunApproval.cs, AiPreflight.cs, AiResultCache.cs,
-                      AiAnswerDiskStore.cs, AiDiagnostics.cs, AiKeyHealth.cs (AIKEYHEALTH_01), AiAccountFix.cs (AIFIXFLOW_01), AiStatusLine.cs (AISTATUSLINE_01), AiKeyStartupCheck.cs (AIKEYSTARTUP_01), AiThinkingCalibration.cs (AITHINKCAL_01), ChatGptAuth.cs + ChatGptPlanTransport.cs (Sign in with ChatGPT, CHATGPTSIGNIN_01); AIAUDIT_04 docs/10 SYS-AIAUDIT4;
+                      AiAnswerDiskStore.cs, AiDiagnostics.cs, AiKeyHealth.cs (AIKEYHEALTH_01), AiAccountFix.cs (AIFIXFLOW_01), AiPickerFrameSource.cs (AIPICKSERVICE_01), AiModeSetupService.cs (AIMODESERVICE_01), AiStatusLine.cs (AISTATUSLINE_01), AiKeyStartupCheck.cs (AIKEYSTARTUP_01), AiThinkingCalibration.cs (AITHINKCAL_01), ChatGptAuth.cs + ChatGptPlanTransport.cs (Sign in with ChatGPT, CHATGPTSIGNIN_01); AIAUDIT_04 docs/10 SYS-AIAUDIT4;
                       AIAUDIT_05 docs/10 SYS-AIAUDIT5, tests AiAudit5Tests.cs; AIAUDIT_06 docs/10 SYS-AIAUDIT6: AiFrameCrop.cs (pop-up close-ups, off unless FVS_AI_KILLCROP=1), AiUsageReport.cs (estimate vs used; developer_tools\AiBakeOff --usage-report), tests AiAudit6Tests.cs + Core PopupRegionTests.cs; AIQA_07 docs/10 SYS-AIQA7: tests AiQaAudit7Tests.cs: refusals, ChatGPT stream end, decimal boxes, song tags, Local AI processor fallback); AIQA_08 docs/10 SYS-AIQA8: tests AiQaAudit8Tests.cs: ChatGPT-plan refusals and in-stream failures, unrecognised commentary answers (AIPLANREFUSAL_01, AIPLANFAIL_01, AICOMMSHAPE_01, LOCALAISWAP_01; fixed); AIINTEG_01 docs/10 SYS-AIINTEG: tests AiIntegrationFixTests.cs: plan sign-in texts, PC tracking in every mode, bigger commentary parts, cloud-only look, busy fallback, free Google gate,
                       Core\Diagnostics\SecretRedactor.cs; Services\IAiVisionProvider.cs, Services\CommentaryPersonality.cs, Infrastructure\SecretProtector.cs (DPAPI, KEYPROTECT_01);
                       Core\Media\Caption*.cs. Vendors Gemini / Claude / OpenAI; default models: AIMODELS_02.
@@ -242,14 +247,15 @@ AI features:          Services\Ai*.cs (AiVisionProviders.cs, AiHttpHelper.cs, Ai
                       04 UI-AIZOOM / UI-AIHUDWAND / UI-AICOMMENTARY / UI-MUSICWIZARD / UI-MERGER-MULTISELECT, 10 SYS-AISETTINGS.
                       Secret guard: tests\FreeVideoStudio.App.Tests\SecretLeakTests.cs (SECRETSCAN_01) — never commit
                       keys, .pfx, *.key.pem or *.password.txt.
-Local AI (optional):  Core\LocalAi\ (OrtRuntime.cs ONNX Runtime C API, LocalAiPack*.cs pinned pack + check,
+Local AI (optional):  Core\LocalAi\ (OrtRuntime.cs ONNX Runtime C API, LocalAiGpu.cs dedicated-GPU check, LocalAiPack*.cs pinned pack + check,
                       Sam2BoxTracker.cs, LocalSubjectTracker.cs, LocalTrackingMath.cs, LocalSubjectDiscovery.cs, YoloOnnxDetector.cs), Core\Media\SceneCutDetector.cs,
                       RawVideoFrameReader.cs, HudOverlayEventDetector.cs (Kill Tracker on-screen check);
-                      Services\LocalAiPackService.cs, LocalTrackingService.cs; Controls\SettingsWindow.LocalAi.cs,
+                      Services\LocalAiPackService.cs, LocalTrackingService.cs; Controls\SettingsWindow.LocalAi.cs, Controls\LocalAiDownloadWindow.cs (ask-to-download),
                       pack builder developer_tools\local_ai_pack\ (Make_Local_AI_Pack.cmd -> make_pack.ps1,
                       export_sam2_onnx.py, build_pack.py; output in out\, git-ignored, used by the A/V gate). Installed pack: %LocalAppData%\FreeVideoStudio\LocalAi\v1.
-                      Specs: 01 TL-LOCALTRACK, 10 SYS-LOCALAI, 09 DIST-LOCALAIPACK.
-AI ease of use:       Controls\AiZoomStartWindow.cs (clean Smart Zoom start choices: Cloud AI Tracker vs 100% Free Local AI, zero text box),
+                      Controls\OwnerSizedDialog.cs (90%-of-owner first size, DIALOG90_01). Published pack: GitHub pre-release localai-v1.
+                      Specs: 01 TL-LOCALTRACK, 10 SYS-LOCALAI, 10 SYS-LOCALAIGPU, 09 DIST-LOCALAIPACK.
+AI ease of use:       Controls\AiZoomStartWindow.cs (clean Smart Zoom start choices: Cloud AI Tracker vs free PC AI on a dedicated graphics card, zero text box),
                       Controls\AiSubjectPickerWindow.axaml(.cs/.Correction.cs/.FrameView.cs/.FinalShot.cs) (AIZOOMWIZARD_01 3-stage wizard, AIPICKERELLIPSE_01 glowing red oval target selection & guided AskManualDescriptionAsync failover; .FrameView.cs: per-picture zoom/pan, portrait 2:3 view, Next Image, editor-sized window; .FinalShot.cs: YOUR VIDEO box/panel and How close? slider),
                       Controls\AiMultiBlockZoomWindow.cs & Services\MultiBlockZoomPlan.cs (multi-block batch queue, atomic apply),
                       Controls\AiZoomPreviewModalWindow.cs (dedicated Smart Zoom preview modal dialog, Stage 3 review Keep/Fix Tracking/Discard, AIPREVIEW_01),

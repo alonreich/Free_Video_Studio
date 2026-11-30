@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -17,7 +18,7 @@ public partial class MainWindow
     private void OnToolNavigationResult(Services.ToolNavigationResult result)
     {
         ApplyMaskProfileToOverlayUi();
-        _ = RefreshFinalLayoutPreviewAsync();
+        RefreshFinalLayoutPreviewAsync().Forget();
         if (!result.ReturnedToOwner)
         {
             RuntimeLog.Info("HANDOFF", $"{result.ToolName} closed without an explicit return; the editor is unchanged.");
@@ -138,7 +139,7 @@ public partial class MainWindow
         _nextSeekTarget = null;
         _videoPipelineShutDown = false;
         RuntimeLog.Info("UI", "Video preview restarted after returning from a tool (TOOLRETURN_01).");
-        _ = ReviveLoadedClipAsync(host);
+        ReviveLoadedClipAsync(host).Forget();
     }
 
     private async Task ReviveLoadedClipAsync(MpvVideoView host)

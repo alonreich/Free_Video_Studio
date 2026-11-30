@@ -13,9 +13,9 @@ namespace FreeVideoStudio.App.Services;
 
 internal static class LocalTrackingService
 {
-    public const string SlowPcNote = " (no fast graphics card found, so this is slow)";
+    public const string NeedsPcAiMessage = "Following a target on this PC needs the free PC AI and a dedicated graphics card. Download the PC AI in Settings › AI, or pick Cloud AI Tracker.";
 
-    public static bool IsReady => AiSetup.UsesPc(AiSetup.Current());
+    public static bool IsReady => AiSetup.PcTrackingReady;
 
     public static bool IsNeuralPackReady => LocalAiPackService.IsReady;
 
@@ -157,8 +157,8 @@ internal static class LocalTrackingService
         AiTrackingRequest req, IProgress<string>? status, Action<string>? log, CancellationToken ct, IProgress<double>? fraction = null, bool allowInOnlineMode = false)
     {
         ArgumentNullException.ThrowIfNull(req);
-        if (!allowInOnlineMode && !AiSetup.TracksOnPc(AiSetup.Current()))
-            throw new InvalidOperationException("Local tracking cannot run automatically while AI mode is set to 'Online only'.");
+        if (!AiSetup.PcTrackingReady)
+            throw new InvalidOperationException(NeedsPcAiMessage);
         if (!File.Exists(req.VideoPath)) throw new FileNotFoundException("Video file not found", req.VideoPath);
         string ffmpeg = BinaryPathResolver.Resolve("ffmpeg.exe", "backend", "binaries");
         var target = req.Target;
@@ -196,54 +196,21 @@ internal static class LocalTrackingService
             req.SourceWidth, req.SourceHeight, box, Math.Clamp(req.ReferenceTimeInSegmentSec, 0, req.SourceDurationSec), req.Profile, anchors, confirmedRefs);
 
         int lastPercent = -1;
-        string speedNote = string.Empty;
         var percent = new Progress<double>(p =>
         {
             fraction?.Report(p);
             int pc = (int)Math.Round(p * 100);
             if (pc / 5 == lastPercent / 5) return;
             lastPercent = pc;
-            status?.Report($"Step 3 of 4 · Following '{label}' on this computer{speedNote}… {pc}%");
+            status?.Report($"Step 3 of 4 · Following '{label}' on your graphics card… {pc}%");
         });
 
         var started = DateTime.UtcNow;
-        var packStatus = LocalAiPackService.Status();
-        LocalTrackingResult? result = null;
-        if (packStatus.IsReady)
-        {
-            try
-            {
-                result = await LocalAiPackService.WithTrackerAsync(
-                    model =>
-                    {
-                        if (!model.OnGpu)
-                        {
-                            speedNote = SlowPcNote;
-                            status?.Report($"Step 3 of 4 · Following '{label}' on this computer{speedNote}…");
-                        }
-                        return Task.Run(() => LocalSubjectTracker.TrackAsync(request, model, percent, ct), ct);
-                    }, log, ct).ConfigureAwait(false);
-            }
-            catch (OrtException ex) when (!ct.IsCancellationRequested)
-            {
-                RuntimeLog.Info("LocalAi", $"Optional neural pack runtime failed ({ex.Message}); falling back to built-in basic local tracker.");
-                log?.Invoke($"Optional neural AI pack runtime failed ({ex.Message}) — falling back to built-in basic local tracker on this PC…");
-            }
-        }
-        else if (packStatus.State == LocalAiPackState.Damaged)
-        {
-            RuntimeLog.Info("LocalAi", $"Optional neural pack is damaged ({packStatus.Message}); using built-in basic local tracker.");
-            log?.Invoke("Optional neural AI pack is damaged — using built-in basic local tracker on this PC instead (you can reinstall the optional pack in Settings › AI)…");
-        }
-        if (result == null)
-        {
-            if (packStatus.State != LocalAiPackState.Damaged && !packStatus.IsReady)
-                log?.Invoke("Following target with built-in basic local tracker on this PC (optional neural SAM2 pack is not installed; rapid motion, occlusions, or busy lookalikes may hold wide)…");
-            result = await Task.Run(() => LocalSubjectTracker.TrackBuiltInAsync(request, percent, ct), ct).ConfigureAwait(false);
-        }
+        LocalTrackingResult result = await LocalAiPackService.WithTrackerAsync(
+            model => Task.Run(() => LocalSubjectTracker.TrackAsync(request, model, percent, ct), ct), log, ct).ConfigureAwait(false);
 
         var ci = CultureInfo.InvariantCulture;
-        string engineKind = result.UsedNeuralPack ? (result.OnGpu ? "neural pack (GPU)" : "neural pack (CPU)") : "built-in basic CPU tracker";
+        string engineKind = "the PC AI on your graphics card";
         log?.Invoke($"Tracked {result.Frames.Count} frames at {result.Fps.ToString("0", ci)} per second using {engineKind} " +
                     $"in {(DateTime.UtcNow - started).TotalSeconds.ToString("0.0", ci)} s; target locked in {result.VisibleFrames} of {result.Frames.Count} frames" +
                     (result.AmbiguousFrames > 0 ? $" ({result.AmbiguousFrames} ambiguous frame(s) held wide)." : "."));
@@ -256,7 +223,7 @@ internal static class LocalTrackingService
         CoreLogger.Info("LocalTrack", $"neural={result.UsedNeuralPack} frames={result.Frames.Count} visible={result.VisibleFrames} ambiguous={result.AmbiguousFrames} gpu={result.OnGpu} fps={result.Fps} cutF={result.ForwardCutSec} cutB={result.BackwardCutSec} ownBody={result.OwnBodyRuleOn}/{result.OwnBodyRefused}");
 
         if (result.VisibleFrames == 0)
-            throw new InvalidOperationException($"The {(result.UsedNeuralPack ? "local neural tracker" : "built-in basic local tracker")} could not follow '{label}' in this block. Draw a tighter zoom box around the target, pick another frame, or switch to Online AI tracking.");
+            throw new InvalidOperationException($"The PC AI could not follow '{label}' in this block. Draw a tighter zoom box around the target, pick another frame, or switch to Online AI tracking.");
 
         ct.ThrowIfCancellationRequested();
         status?.Report("Step 4 of 4 · Smoothing the camera path…");

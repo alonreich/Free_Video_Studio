@@ -234,5 +234,4 @@ public sealed class OwnerRequestBatchTests
         frame.SetFinalLayout(null);
         Assert.Equal(0, frame.FinalLayoutBoxCount);
     }
-
 }

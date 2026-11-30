@@ -33,6 +33,8 @@ public partial class MainWindow
     private SpinningWheelSlider? QualitySliderCtl => _cQualitySlider ??= this.FindControl<SpinningWheelSlider>("QualitySlider");
     private ToggleSwitch? _cEnableFadeCheckbox;
     private ToggleSwitch? EnableFadeCheckboxCtl => _cEnableFadeCheckbox ??= this.FindControl<ToggleSwitch>("EnableFadeCheckbox");
+    private Button? _cShortcutSheetCloseButton;
+    private Button? ShortcutSheetCloseButtonCtl => _cShortcutSheetCloseButton ??= this.FindControl<Button>("ShortcutSheetCloseButton");
     private Grid? _cShortcutSheetOverlay;
     private Grid? ShortcutSheetOverlayCtl => _cShortcutSheetOverlay ??= this.FindControl<Grid>("ShortcutSheetOverlay");
     private Button? _cPlayPauseButton;

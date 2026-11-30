@@ -24,12 +24,12 @@ public sealed class Sam2BoxTracker : IDisposable
     public bool OnGpu { get; }
     public int InputSize => LocalAiPackManifest.ModelInputSize;
 
-    public Sam2BoxTracker(OrtRuntime runtime, string packFolder, bool preferGpu)
+    public Sam2BoxTracker(OrtRuntime runtime, string packFolder, bool preferGpu, uint gpuDeviceId = 0, bool requireGpu = false)
     {
-        _encoder = runtime.CreateSession(System.IO.Path.Combine(packFolder, LocalAiPackManifest.EncoderFile), preferGpu, out bool encGpu);
+        _encoder = runtime.CreateSession(System.IO.Path.Combine(packFolder, LocalAiPackManifest.EncoderFile), preferGpu, out bool encGpu, gpuDeviceId, requireGpu);
         try
         {
-            _decoder = runtime.CreateSession(System.IO.Path.Combine(packFolder, LocalAiPackManifest.DecoderFile), preferGpu, out _);
+            _decoder = runtime.CreateSession(System.IO.Path.Combine(packFolder, LocalAiPackManifest.DecoderFile), preferGpu, out _, gpuDeviceId, requireGpu);
         }
         catch
         {
@@ -100,6 +100,9 @@ public sealed class Sam2BoxTracker : IDisposable
         return (Candidates(masks, maskShape, scores, sourceW, sourceH), objectLogit);
     }
 
+    public const string MultimaskTag = "LOCALMULTIMASK_01";
+    public const int DecoderMaskTokens = 4;
+
     public static IReadOnlyList<MaskCandidate> Candidates(float[] masks, long[] maskShape, float[] scores, int sourceW, int sourceH)
     {
         var list = new List<MaskCandidate>(4);
@@ -108,7 +111,8 @@ public sealed class Sam2BoxTracker : IDisposable
         if (h <= 0 || w != h) return list;
         int plane = h * w;
         int count = Math.Min(scores.Length, masks.Length / plane);
-        for (int k = 0; k < count; k++)
+        int first = count == DecoderMaskTokens ? 1 : 0;
+        for (int k = first; k < count; k++)
         {
             var box = LocalTrackingMath.MaskToBox(masks.AsSpan(k * plane, plane), h, sourceW, sourceH);
             if (box != null) list.Add(new MaskCandidate(box.Value, scores[k], k));

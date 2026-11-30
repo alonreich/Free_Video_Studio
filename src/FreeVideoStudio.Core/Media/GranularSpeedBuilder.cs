@@ -271,7 +271,7 @@ public class GranularSpeedBuilder
         {
             foreach (var seg in segments)
             {
-                if (Math.Abs(seg.Speed) < 0.001)
+                if (PlaybackSpeed.IsFreeze(seg.Speed))
                 {
                     double fStart = ToClipRelative(seg.StartMs / 1000.0);
                     double fDur = Math.Max(0.001, (seg.EndMs - seg.StartMs) / 1000.0);
@@ -544,7 +544,7 @@ public class GranularSpeedBuilder
                 }
 
                 string preScale = $"scale={resW}:{resH}:force_original_aspect_ratio=decrease,pad={resW}:{resH}:(ow-iw)/2:(oh-ih)/2";
-                if (Math.Abs(chunk.Speed) < 0.001)
+                if (PlaybackSpeed.IsFreeze(chunk.Speed))
                 {
                     if (p1 >= 0.999 && !zc.Slow)
                     {
@@ -622,7 +622,7 @@ public class GranularSpeedBuilder
                 }
             }
 
-            if (Math.Abs(chunk.Speed) < 0.001)
+            if (PlaybackSpeed.IsFreeze(chunk.Speed))
             {
                 double dur = chunk.FreezeDur;
                 int targetFrameCount = Math.Max(1, (int)Math.Round(dur * fpsValue));

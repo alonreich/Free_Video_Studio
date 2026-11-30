@@ -1,5 +1,6 @@
 ﻿using System.Linq;
 using System.Threading.Tasks;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -16,7 +17,7 @@ public partial class MainWindow
             ActiveVideoHost?.IpcClient is { } ipc
                 ? new Infrastructure.HudPlayerState(_loadedVideoPath, ipc.CurrentTime, ipc.Duration, ipc.IsPaused, ipc.VideoWidth, ipc.VideoHeight)
                 : null);
-        System.Action<Infrastructure.AppSettings> onCommit = committed => Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = RefreshFinalLayoutPreviewAsync());
+        System.Action<Infrastructure.AppSettings> onCommit = committed => Avalonia.Threading.Dispatcher.UIThread.Post(() => RefreshFinalLayoutPreviewAsync().Forget());
         Infrastructure.SettingsManager.Committed += onCommit;
         Closed += (_, _) =>
         {

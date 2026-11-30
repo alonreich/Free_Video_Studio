@@ -9,6 +9,7 @@ using Avalonia.Threading;
 using FreeVideoStudio.App.Controls;
 using FreeVideoStudio.App.ViewModels;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -29,7 +30,7 @@ public partial class MusicWizardWindow
     {
         Vm.StartHereCommand = new RelayCommand(() => SetPartEdgeHere(start: true));
         Vm.EndHereCommand = new RelayCommand(() => SetPartEdgeHere(start: false));
-        Vm.ResetPartCommand = new RelayCommand(() => _ = ResetPartAsync());
+        Vm.ResetPartCommand = new RelayCommand(() => ResetPartAsync().Forget());
         Vm.EditSongCommand = new RelayCommand<MusicOccurrenceChip>(chip => { if (chip != null) EditOccurrence(chip.Index); });
         Vm.ReviewSeekRequested += OnReviewSeekRequested;
         WirePartAxis();
@@ -179,7 +180,7 @@ public partial class MusicWizardWindow
         UpdatePlayhead();
         if (!resume || !_phase3Ready) return;
         if (inside) StartPreviewInternal(_previewCurrentOffset);
-        else _ = StartPartAuditionAsync(e.Path, _partCursorSec);
+        else StartPartAuditionAsync(e.Path, _partCursorSec).Forget();
     }
 
     private async Task StartPartAuditionAsync(string path, double songSec)
@@ -201,7 +202,7 @@ public partial class MusicWizardWindow
             await player.SetPropertyAsync("af", "");
             if (!Current()) return;
             await player.SetPropertyAsync("pause", "no");
-            if (!Current()) { _ = player.SetPropertyAsync("pause", "yes"); return; }
+            if (!Current()) { player.SetPropertyAsync("pause", "yes").Forget(); return; }
             _partAuditionActive = true;
             SetPlayButtonPlaying(true);
         }

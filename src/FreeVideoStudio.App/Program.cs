@@ -4,6 +4,7 @@ using FreeVideoStudio.Core.Infrastructure;
 using FreeVideoStudio.Core.Ipc;
 using Avalonia;
 using FreeVideoStudio.App.Services;
+using FreeVideoStudio.Core.Abstractions;
 
 try
 {
@@ -96,7 +97,7 @@ bool isSiblingProcess = args.Any(a =>
     a.Equals("--cleanup-worker", StringComparison.OrdinalIgnoreCase));
 if (!isSiblingProcess)
 {
-    _ = CrashLogDigest.RunAsync();
+    CrashLogDigest.RunAsync().Forget();
     if (!args.Contains("--upgrade-health"))
         _ = Task.Run(FreeVideoStudio.Core.Infrastructure.LegacyResidueSweep.RunForCurrentUser);
     _ = Task.Run(async () =>

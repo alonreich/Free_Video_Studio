@@ -168,7 +168,7 @@ internal static class AiAccountFix
                         ModelMessage(ex.Vendor, model, true), "Use the recommended model", "Use another AI", "Close");
                     if (pick == ConfirmDialogWindow.ConfirmDialogResult.Yes)
                     {
-                        SettingsManager.Update(s => UseRecommendedModel(s, ex.Vendor, model));
+                        await SettingsManager.UpdateOrReportAsync(s => UseRecommendedModel(s, ex.Vendor, model), "The recommended AI model");
                         RuntimeLog.Info("AiSetup", $"{ProblemTag}: switched {ex.Vendor} from '{model}' to the recommended model.");
                         return true;
                     }

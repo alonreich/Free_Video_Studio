@@ -249,7 +249,7 @@ public sealed class ArchitectureRuleTests
     [Fact]
     public void AsyncVoidMethodsDoNotIncrease()
     {
-        const int Baseline = 24;
+        const int Baseline = 20;
 
         var sites = new List<string>();
 
@@ -272,6 +272,90 @@ public sealed class ArchitectureRuleTests
           + "Task unless this is an event handler bound directly to an Avalonia event; if it is a "
           + "handler, its whole body must sit inside one try/catch that reports through IFaultSink:"
           + Environment.NewLine + string.Join(Environment.NewLine, sites));
+    }
+
+    [Fact]
+    public void BackgroundTasksAreNeverDiscardedUnobserved()
+    {
+        var sites = new List<string>();
+        foreach (string file in RepoRoot.SourceFiles(".cs"))
+        {
+            string code = BlankCommentsAndStrings(File.ReadAllText(file));
+            foreach (Match m in Regex.Matches(code, @"(?<![\w.])_\s*=\s*(?!await\b)[^;\n]*\bAsync\s*\("))
+            {
+                if (m.Value.Contains("InvokeAsync", StringComparison.Ordinal)) continue;
+                sites.Add($"{RepoRoot.Relative(file)}:{code.Take(m.Index).Count(c => c == '\n') + 1}");
+            }
+        }
+        Assert.True(sites.Count == 0,
+            "FORGET_01 — a Task was discarded with '_ ='. Its failure would only surface at garbage collection. "
+          + "Use .Forget() (Recoverable) or .Forget(\"what stopped\") (Degraded):"
+          + Environment.NewLine + string.Join(Environment.NewLine, sites));
+    }
+
+    [Fact]
+    public void SettingsSaveResultsAreNeverIgnored()
+    {
+        var sites = new List<string>();
+        foreach (string file in RepoRoot.SourceFiles(".cs"))
+        {
+            string[] lines = BlankCommentsAndStrings(File.ReadAllText(file)).Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+                if (Regex.IsMatch(lines[i], @"^\s*(?:Infrastructure\.)?SettingsManager\s*\.\s*Update\s*\("))
+                    sites.Add($"{RepoRoot.Relative(file)}:{i + 1}");
+        }
+        Assert.True(sites.Count == 0,
+            "SETSAVE_01 — a settings save threw away its result, so a failed save looks like a saved one. "
+          + "Use UpdateOrReport / UpdateOrReportAsync, or branch on the bool:"
+          + Environment.NewLine + string.Join(Environment.NewLine, sites));
+    }
+
+    [Fact]
+    public void AmbientSettingsAndPathsUsageDoesNotIncrease()
+    {
+        const int SettingsBaseline = 149;
+        const int PathsBaseline = 49;
+        int settings = 0, paths = 0;
+        foreach (string file in RepoRoot.SourceFiles(".cs"))
+        {
+            string rel = RepoRoot.Relative(file).Replace('\\', '/');
+            if (rel.StartsWith("src/FreeVideoStudio.App/Infrastructure/", StringComparison.OrdinalIgnoreCase)) continue;
+            string code = BlankCommentsAndStrings(File.ReadAllText(file));
+            settings += Regex.Matches(code, @"\bSettingsManager\s*\.\s*Instance\b").Count;
+            if (rel.StartsWith("src/FreeVideoStudio.App/", StringComparison.OrdinalIgnoreCase))
+                paths += Regex.Matches(code, @"\bApplicationPaths\s*\.\s*CreateDefault\s*\(").Count;
+        }
+        Assert.True(settings <= SettingsBaseline,
+            $"DECOUPLE_01 — SettingsManager.Instance reads outside Infrastructure went UP: {settings}, baseline {SettingsBaseline}. Take ISettingsStore instead; lower the baseline when you remove some.");
+        Assert.True(paths <= PathsBaseline,
+            $"DECOUPLE_01 — ApplicationPaths.CreateDefault() calls in App outside Infrastructure went UP: {paths}, baseline {PathsBaseline}. Pass ApplicationPaths in; lower the baseline when you remove some.");
+    }
+
+    [Fact]
+    public void ProcessWideEventsAreReleasedFirstWhenAWindowCloses()
+    {
+        string[] windows = { "GranularSpeedEditorWindow.axaml.cs", "VoiceOverWindow.axaml.cs", "MusicWizardWindow.axaml.cs" };
+        var offenders = new List<string>();
+        foreach (string file in RepoRoot.SourceFiles(".cs").Where(f => windows.Contains(Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)))
+        {
+            string code = BlankCommentsAndStrings(File.ReadAllText(file));
+            Match closed = Regex.Match(code, @"protected override void OnClosed\(EventArgs e\)\s*\{\s*(?<first>[^;]*;)");
+            if (!closed.Success || !closed.Groups["first"].Value.Contains("GlobalMasterVolumeChanged -=", StringComparison.Ordinal))
+                offenders.Add(Path.GetFileName(file) + ": OnClosed does not release GlobalMasterVolumeChanged first");
+            if (Regex.IsMatch(code, @"^\s*(?:FreeVideoStudio\.Core\.Media\.)?MpvIpcClient\.GlobalMasterVolumeChanged \+=", RegexOptions.Multiline))
+                offenders.Add(Path.GetFileName(file) + ": subscribes in the constructor instead of on Opened");
+        }
+        Assert.True(offenders.Count == 0, "EVTRELEASE_01 — " + string.Join(Environment.NewLine, offenders));
+    }
+
+    [Fact]
+    public void AiTrackingRunsHaveOneOwnerForTheirCancellation()
+    {
+        string file = RepoRoot.SourceFiles(".cs").Single(f => Path.GetFileName(f) == "GranularSpeedEditorWindow.AiZoom.cs");
+        string code = BlankCommentsAndStrings(File.ReadAllText(file));
+        Assert.Single(Regex.Matches(code, @"new CancellationTokenSource\(\)"));
+        Assert.Equal(Regex.Matches(code, @"BeginAiTrackingRun\(\);").Count, Regex.Matches(code, @"EndAiTrackingRun\(aiRun\);").Count);
+        Assert.DoesNotMatch(@"if \(_aiTrackingCts != null\) return;", code);
     }
 
     [Fact]
@@ -392,7 +476,7 @@ public sealed class ArchitectureRuleTests
             ["MainWindow.axaml.cs"]                = 3144,
             ["VideoMergerWindow.axaml.cs"]         = 2240,
             ["PhaseOverlayControl.axaml.cs"]       = 2425,
-            ["SettingsWindow.axaml.cs"]            = 324,
+            ["SettingsWindow.axaml.cs"]            = 264,
         };
 
         const int LimitForNewFiles = 1000;

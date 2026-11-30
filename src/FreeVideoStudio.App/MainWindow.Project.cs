@@ -84,22 +84,42 @@ public partial class MainWindow
         EnableEditingControls();
         UpdateTimelineMarkers();
         QueueTimelineRedrawPass(Avalonia.Threading.DispatcherPriority.Render);
-        _ = RunAudioPeakCheckAsync(path);
+        RunAudioPeakCheckAsync(path).Forget();
     }
 
     private void OnMenuOpenProjectClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
-        if (_projectSession is { } session) _ = RunAfterVoiceTimingAsync(() => session.OpenAsync());
+        if (_projectSession is { } session) RunAfterVoiceTimingAsync(() => session.OpenAsync()).Forget();
     }
 
     private void OnMenuSaveProjectClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
-        if (_projectSession is { } session) _ = RunAfterVoiceTimingAsync(() => session.SaveAsync());
+        if (_projectSession is { } session) RunAfterVoiceTimingAsync(() => session.SaveAsync()).Forget();
     }
 
     private void OnMenuSaveProjectAsClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
-        if (_projectSession is { } session) _ = RunAfterVoiceTimingAsync(() => session.SaveAsAsync());
+        if (_projectSession is { } session) RunAfterVoiceTimingAsync(() => session.SaveAsAsync()).Forget();
+    }
+
+    private void OnMenuEditOpened(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is not Avalonia.Controls.MenuItem menu || !ReferenceEquals(e.Source, menu)) return;
+        foreach (var item in menu.Items.OfType<Avalonia.Controls.MenuItem>())
+        {
+            if (item.Name == "MenuUndo") item.IsEnabled = _projectSession?.CanUndo == true;
+            else if (item.Name == "MenuRedo") item.IsEnabled = _projectSession?.CanRedo == true;
+        }
+    }
+
+    private void OnMenuUndoClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (_projectSession is { } session) RunAfterVoiceTimingAsync(() => { session.Undo(); return Task.CompletedTask; }).Forget();
+    }
+
+    private void OnMenuRedoClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (_projectSession is { } session) RunAfterVoiceTimingAsync(() => { session.Redo(); return Task.CompletedTask; }).Forget();
     }
 
     private void OnMenuOpenRecentOpened(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
@@ -107,7 +127,26 @@ public partial class MainWindow
         if (sender is not Avalonia.Controls.MenuItem menu || _projectSession is not { } session) return;
         if (!ReferenceEquals(e.Source, menu)) return;
         menu.Items.Clear();
-        var recent = session.RecentProjectList();
+        menu.Items.Add(new Avalonia.Controls.MenuItem { Header = "Looking for recent projects…", IsEnabled = false });
+        FillOpenRecentMenuAsync(menu, session, ++_recentMenuFill).Forget();
+    }
+
+    private int _recentMenuFill;
+
+    private async Task FillOpenRecentMenuAsync(Avalonia.Controls.MenuItem menu, Services.ProjectSession session, int fill)
+    {
+        IReadOnlyList<RecentProject> recent;
+        try
+        {
+            recent = await Task.Run(session.RecentProjectList);
+        }
+        catch (Exception ex)
+        {
+            RuntimeLog.Swallowed(ex);
+            recent = Array.Empty<RecentProject>();
+        }
+        if (fill != _recentMenuFill) return;
+        menu.Items.Clear();
         if (recent.Count == 0)
         {
             menu.Items.Add(new Avalonia.Controls.MenuItem { Header = "No recent projects yet", IsEnabled = false });
@@ -118,7 +157,7 @@ public partial class MainWindow
             var item = new Avalonia.Controls.MenuItem { Header = project.Title, IsEnabled = project.Exists };
             Avalonia.Controls.ToolTip.SetTip(item, project.Exists ? project.Path : project.Path + " (not found right now)");
             string path = project.Path;
-            item.Click += (_, _) => _ = RunAfterVoiceTimingAsync(() => session.OpenAsync(path));
+            item.Click += (_, _) => RunAfterVoiceTimingAsync(() => session.OpenAsync(path)).Forget();
             menu.Items.Add(item);
         }
     }

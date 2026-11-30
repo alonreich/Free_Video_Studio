@@ -94,11 +94,11 @@ public partial class CropToolWindow
 
         if (!AppSettings.ConsentCovers(wandSettings.AiMagicWandCloudConsent, wandSettings.AiMagicWandCloudConsentVendor, cfg.Vendor))
         {
-            SettingsManager.Update(s =>
+            SettingsManager.UpdateOrReport(s =>
             {
                 s.AiMagicWandCloudConsent = true;
                 s.AiMagicWandCloudConsentVendor = cfg.Vendor;
-            });
+            }, "Your Magic Wand permission");
         }
         return Task.FromResult(true);
     }

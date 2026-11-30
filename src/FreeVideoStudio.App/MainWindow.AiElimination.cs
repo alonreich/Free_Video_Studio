@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using FreeVideoStudio.App.Infrastructure;
 using FreeVideoStudio.App.Services;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -74,21 +75,21 @@ public partial class MainWindow
         RuntimeLog.Info("AIElimination", $"{ChipSetupTag}: chip clicked without an AI; opening the setup.");
         if (await Controls.AiSetupWizardWindow.EnsureApiKeyConfiguredAsync(this, vendor, AiUsage.EliminationTracker))
         {
-            if (_loadedVideoPath == videoPath) _ = RunAiEliminationScanAsync(videoPath, userAsked: true);
+            if (_loadedVideoPath == videoPath) RunAiEliminationScanAsync(videoPath, userAsked: true).Forget();
             return;
         }
-        if (_loadedVideoPath == videoPath) _ = RunAiEliminationScanAsync(videoPath);
+        if (_loadedVideoPath == videoPath) RunAiEliminationScanAsync(videoPath).Forget();
     }
 
     private async Task FixAiThenScanAsync(string videoPath, AiProviderException problem)
     {
         if (await AiAccountFix.OfferAsync(this, problem, AiUsage.EliminationTracker))
         {
-            if (_loadedVideoPath == videoPath) _ = RunAiEliminationScanAsync(videoPath, userAsked: true);
+            if (_loadedVideoPath == videoPath) RunAiEliminationScanAsync(videoPath, userAsked: true).Forget();
             return;
         }
         if (_loadedVideoPath != videoPath) return;
-        _aiEliminationStartAction = () => _ = FixAiThenScanAsync(videoPath, problem);
+        _aiEliminationStartAction = () => FixAiThenScanAsync(videoPath, problem).Forget();
         QueueTimelineRedrawPass(DispatcherPriority.Background);
     }
 
@@ -113,7 +114,7 @@ public partial class MainWindow
         if (enabled)
         {
             RuntimeLog.Info("AIElimination", "Mark my kills was switched on; scanning the open video.");
-            _ = RunAiEliminationScanAsync(_loadedVideoPath);
+            RunAiEliminationScanAsync(_loadedVideoPath).Forget();
             return;
         }
         RuntimeLog.Info("AIElimination", "Mark my kills was switched off; the scan stops.");
@@ -150,7 +151,7 @@ public partial class MainWindow
                 Dispatcher.UIThread.Post(() =>
                 {
                     if (_loadedVideoPath != videoPath) return;
-                    _aiEliminationStartAction = () => _ = SetUpAiThenScanAsync(videoPath, setupVendor);
+                    _aiEliminationStartAction = () => SetUpAiThenScanAsync(videoPath, setupVendor).Forget();
                     _aiEliminationStatus = settings.AiMode == AiMode.LocalOnly
                         ? "AI kill scan needs online AI: click to change how AI works"
                         : broken
@@ -187,7 +188,7 @@ public partial class MainWindow
                 Dispatcher.UIThread.Post(() =>
                 {
                     if (cts.IsCancellationRequested || _loadedVideoPath != videoPath) return;
-                    _aiEliminationStartAction = () => _ = RunAiEliminationScanAsync(videoPath, userAsked: true);
+                    _aiEliminationStartAction = () => RunAiEliminationScanAsync(videoPath, userAsked: true).Forget();
                     _aiEliminationStatus = AiEliminationTrackerService.MayUseFreeDailyLimit(config.Vendor)
                         ? $"AI kill scan: click to start ({price}, estimate · Google requests used today: {AiUsageMeter.GoogleRequestsToday()})"
                         : $"AI kill scan: click to start ({price}, estimate)";
@@ -275,7 +276,7 @@ public partial class MainWindow
                 Dispatcher.UIThread.Post(() =>
                 {
                     if (cts.IsCancellationRequested || _loadedVideoPath != videoPath) return;
-                    _aiEliminationStartAction = () => _ = FixAiThenScanAsync(videoPath, account);
+                    _aiEliminationStartAction = () => FixAiThenScanAsync(videoPath, account).Forget();
                     _aiEliminationStatus = $"AI kill scan: {AiAccountFix.ShortProblem(account)}. Click to fix";
                     _aiEliminationDetail = $"{account.Message}\n{AiAccountFix.NothingCharged}\nClick to fix it or pick another AI company. (Reference: {fixRef})";
                     _aiEliminationStatusIsError = true;
@@ -414,7 +415,7 @@ public partial class MainWindow
             {
                 string path = _loadedVideoPath;
                 var again = new MenuItem { Header = "Scan this video again (sends new AI requests)" };
-                again.Click += (_, _) => _ = RunAiEliminationScanAsync(path, userAsked: true, refresh: true);
+                again.Click += (_, _) => RunAiEliminationScanAsync(path, userAsked: true, refresh: true).Forget();
                 chip.ContextMenu = new ContextMenu { ItemsSource = new object[] { again } };
             }
             chip.Measure(Avalonia.Size.Infinity);

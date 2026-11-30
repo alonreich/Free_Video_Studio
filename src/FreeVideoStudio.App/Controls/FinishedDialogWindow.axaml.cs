@@ -6,6 +6,7 @@ using Avalonia.Markup.Xaml;
 using System;
 using System.Diagnostics;
 using System.IO;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App.Controls;
 
@@ -61,7 +62,7 @@ public partial class FinishedDialogWindow : Window
 
     internal string? ShareProblem { get; private set; }
 
-    private void OnCopyCreditClicked(object? sender, RoutedEventArgs e) => _ = CopyCreditAsync();
+    private void OnCopyCreditClicked(object? sender, RoutedEventArgs e) => CopyCreditAsync().Forget();
 
     internal async System.Threading.Tasks.Task CopyCreditAsync()
     {
@@ -178,24 +179,24 @@ public partial class FinishedDialogWindow : Window
         return dlg.Result;
     }
 
-    private void OnWhatsAppClicked(object? sender, RoutedEventArgs e) => _ = ShareAsync("WhatsApp", "https://web.whatsapp.com", withCredit: false);
+    private void OnWhatsAppClicked(object? sender, RoutedEventArgs e) => ShareAsync("WhatsApp", "https://web.whatsapp.com", withCredit: false).Forget();
 
     private void OnInstagramClicked(object? sender, RoutedEventArgs e)
     {
         if (TryActivateViralPostForSocial("Instagram")) return;
-        _ = ShareAsync("Instagram", "https://www.instagram.com/", withCredit: false);
+        ShareAsync("Instagram", "https://www.instagram.com/", withCredit: false).Forget();
     }
 
     private void OnYouTubeClicked(object? sender, RoutedEventArgs e)
     {
         if (TryActivateViralPostForSocial("YouTube")) return;
-        _ = ShareAsync("YouTube", "https://studio.youtube.com/", withCredit: true);
+        ShareAsync("YouTube", "https://studio.youtube.com/", withCredit: true).Forget();
     }
 
     private void OnTikTokClicked(object? sender, RoutedEventArgs e)
     {
         if (TryActivateViralPostForSocial("TikTok")) return;
-        _ = ShareAsync("TikTok", "https://www.tiktok.com/creator-center/upload", withCredit: true);
+        ShareAsync("TikTok", "https://www.tiktok.com/creator-center/upload", withCredit: true).Forget();
     }
 
     internal const int MergerOfferMinimum = 2;

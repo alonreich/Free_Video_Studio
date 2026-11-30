@@ -71,20 +71,24 @@ public sealed class AiWorkflowFixTests
         var detInstalled = new LocalDetectorStatus(LocalDetectorState.Installed, "y.onnx", "ok");
 
         var localNoPack = AiSetup.Describe(AiMode.LocalOnly, hasKey: false, packReady: false, detMissing);
-        Assert.True(localNoPack.BuiltInLocalAvailable);
+        Assert.False(localNoPack.BuiltInLocalAvailable);
         Assert.False(localNoPack.NeuralPackReady);
         Assert.True(localNoPack.IsModeComplete);
-        Assert.Equal(LocalTrackerKind.BuiltInBasic, localNoPack.LocalTracker);
+        Assert.Equal(LocalTrackerKind.None, localNoPack.LocalTracker);
         Assert.False(localNoPack.CanUseCloudDiscovery);
         Assert.False(localNoPack.CanUseCloudTracking);
         Assert.False(localNoPack.CanUseCloudCommentary);
 
         var hybridNoPack = AiSetup.Describe(AiMode.Hybrid, hasKey: true, packReady: false, detMissing);
         Assert.True(hybridNoPack.IsModeComplete);
-        Assert.Equal(LocalTrackerKind.BuiltInBasic, hybridNoPack.LocalTracker);
+        Assert.Equal(LocalTrackerKind.None, hybridNoPack.LocalTracker);
         Assert.True(hybridNoPack.CanUseCloudDiscovery);
-        Assert.False(hybridNoPack.CanUseCloudTracking);
+        Assert.True(hybridNoPack.CanUseCloudTracking);
         Assert.True(hybridNoPack.CanUseCloudCommentary);
+
+        Assert.Equal(AiMode.OnlineOnly, AiSetup.Effective(AiMode.LocalOnly, hasKey: true, packReady: false, pcAvailable: false));
+        Assert.Equal(AiMode.NotChosen, AiSetup.Effective(AiMode.Hybrid, hasKey: false, packReady: false, pcAvailable: false));
+        Assert.Equal(AiMode.Hybrid, AiSetup.Effective(AiMode.Hybrid, hasKey: true, packReady: true, pcAvailable: true));
 
         var hybridPack = AiSetup.Describe(AiMode.Hybrid, hasKey: true, packReady: true, detInstalled);
         Assert.Equal(LocalTrackerKind.NeuralSam2, hybridPack.LocalTracker);
@@ -184,46 +188,52 @@ public sealed class AiWorkflowFixTests
     }
 
     [Fact]
-    public async Task LocalTrackingService_DamagedOptionalPack_FallsBackToBuiltInWithoutThrowing()
+    public async Task LocalTrackingService_WithoutAReadyPackOrGraphicsCard_RefusesInsteadOfUsingTheProcessor()
     {
-        string? ffmpeg = TryResolveFfmpeg();
-        Assert.False(string.IsNullOrEmpty(ffmpeg), "ffmpeg.exe must be available.");
         string dir = Path.Combine(Path.GetTempPath(), $"fvs_damaged_{Guid.NewGuid():N}");
-        Directory.CreateDirectory(dir);
-        string video = Path.Combine(dir, "clip.mp4");
         string packDir = Path.Combine(dir, "bad_pack");
         Directory.CreateDirectory(packDir);
-        AiMode prevMode = SettingsManager.Instance.AiMode;
         string? prevPackEnv = Environment.GetEnvironmentVariable("FVS_LOCAL_AI_PACK_DIR");
         try
         {
             File.WriteAllText(Path.Combine(packDir, "onnxruntime.dll"), "corrupted");
             Environment.SetEnvironmentVariable("FVS_LOCAL_AI_PACK_DIR", packDir);
-
-            var psi = new System.Diagnostics.ProcessStartInfo(ffmpeg!) { UseShellExecute = false, CreateNoWindow = true };
-            foreach (var a in new[] { "-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x203040:s=320x180:r=10:d=2.0", "-vf", "drawbox=x=120:y=40:w=50:h=90:color=0xe03030:t=fill", "-c:v", "libx264", "-pix_fmt", "yuv420p", video })
-                psi.ArgumentList.Add(a);
-            using var proc = System.Diagnostics.Process.Start(psi)!;
-            await proc.WaitForExitAsync();
-            Assert.Equal(0, proc.ExitCode);
-
-            SettingsManager.Update(s => s.AiMode = AiMode.Hybrid);
-            var req = new AiTrackingRequest(video, 0, 2.0, 320, 180, AiGameProfile.Generic,
+            var req = new AiTrackingRequest(Path.Combine(dir, "clip.mp4"), 0, 2.0, 320, 180, AiGameProfile.Generic,
                 new DiscoveredSubject { Id = 1, Label = "Region", FrameIndex = 1, Xmin = 370, Ymin = 220, Xmax = 540, Ymax = 730 },
                 null, 0, 2.2, 1.3, 2.0, false, false, null);
 
-            var logs = new List<string>();
-            var traj = await LocalTrackingService.TrackAsync(req, null, msg => logs.Add(msg), CancellationToken.None, allowInOnlineMode: true);
-            Assert.NotNull(traj);
-            Assert.True(traj.Keyframes.Count >= 1);
-            Assert.Contains(logs, l => l.Contains("built-in basic", StringComparison.OrdinalIgnoreCase));
+            foreach (bool gpu in new[] { false, true })
+            {
+                FreeVideoStudio.Core.LocalAi.LocalAiGpu.OverrideForTests(gpu
+                    ? new FreeVideoStudio.Core.LocalAi.LocalAiGpuStatus(true, new FreeVideoStudio.Core.LocalAi.GpuAdapterInfo(0, "Test GPU", 0x10DE, 8UL << 30, false), "test")
+                    : new FreeVideoStudio.Core.LocalAi.LocalAiGpuStatus(false, null, FreeVideoStudio.Core.LocalAi.LocalAiGpu.NoGpuReason));
+                Assert.False(AiSetup.PcTrackingReady);
+                var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                    LocalTrackingService.TrackAsync(req, null, null, CancellationToken.None));
+                Assert.Equal(LocalTrackingService.NeedsPcAiMessage, ex.Message);
+            }
         }
         finally
         {
+            FreeVideoStudio.Core.LocalAi.LocalAiGpu.OverrideForTests(null);
             Environment.SetEnvironmentVariable("FVS_LOCAL_AI_PACK_DIR", prevPackEnv);
-            SettingsManager.Update(s => s.AiMode = prevMode);
             try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { }
         }
+    }
+
+    [Fact]
+    public void LocalAiGpu_AcceptsOnlyADedicatedCardWithFourGigabytes()
+    {
+        var igpu = new FreeVideoStudio.Core.LocalAi.GpuAdapterInfo(0, "Intel UHD", 0x8086, 128UL << 20, false);
+        var basic = new FreeVideoStudio.Core.LocalAi.GpuAdapterInfo(1, "Basic Render", 0x1414, 0, true);
+        var small = new FreeVideoStudio.Core.LocalAi.GpuAdapterInfo(2, "Old card", 0x10DE, 2UL << 30, false);
+        var rtx = new FreeVideoStudio.Core.LocalAi.GpuAdapterInfo(3, "RTX", 0x10DE, 8UL << 30, false);
+        var four = new FreeVideoStudio.Core.LocalAi.GpuAdapterInfo(4, "4 GB card", 0x1002, 4095UL << 20, false);
+        Assert.False(FreeVideoStudio.Core.LocalAi.LocalAiGpu.Pick(new[] { igpu, basic, small }).IsSuitable);
+        var pick = FreeVideoStudio.Core.LocalAi.LocalAiGpu.Pick(new[] { igpu, four, rtx });
+        Assert.True(pick.IsSuitable);
+        Assert.Equal(3u, pick.DeviceId);
+        Assert.True(FreeVideoStudio.Core.LocalAi.LocalAiGpu.Pick(new[] { igpu, four }).IsSuitable);
     }
 
     [Fact]
@@ -694,7 +704,7 @@ public sealed class AiWorkflowFixTests
         Assert.Equal((1600.0, 900.0), AiZoomPreviewModalWindow.FitSixteenNine(1600, 1000));
         Assert.Equal(2.0, AiZoomPreviewModalWindow.SeekStepSec);
         string src = File.ReadAllText(RepoRoot.SourcePath("src", "FreeVideoStudio.App", "Controls", "AiZoomPreviewModalWindow.cs"));
-        Assert.Contains("WindowBoundsHelper.Track(this, BoundsKey", src);
+        Assert.Contains("OwnerSizedDialog.Prepare(this, owner, BoundsKey)", src);
         Assert.Contains("\"KEEP IT\"", src);
         Assert.Contains("\"TRY AGAIN\"", src);
         Assert.Contains("new ReviewTimelineRuler", src);
@@ -802,7 +812,7 @@ public sealed class AiWorkflowFixTests
     {
         string src = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "FreeVideoStudio.App", "GranularSpeedEditorWindow.AiZoom.cs"));
         Assert.Contains("AiTrackingProgressOverlayCtl", src);
-        Assert.Contains("_aiTrackingCts = new CancellationTokenSource();", src);
+        Assert.Contains("var aiRun = BeginAiTrackingRun();", src);
     }
 
     [Fact]

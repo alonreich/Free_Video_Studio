@@ -7,6 +7,7 @@ using Avalonia.Media;
 using FreeVideoStudio.App.Infrastructure;
 using FreeVideoStudio.App.Services;
 using FreeVideoStudio.App.ViewModels;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App.Controls;
 
@@ -23,7 +24,7 @@ public partial class SettingsWindow : Window
     {
         StatusTone.Warning => "AppWarningBrush",
         StatusTone.Success => "AppSuccessBrush",
-        StatusTone.Danger => "AppDangerBrush",
+        StatusTone.Danger => "AppDangerTextBrush",
         _ => "AppTextMutedBrush",
     };
 
@@ -47,9 +48,8 @@ public partial class SettingsWindow : Window
             ToolTip.SetTip(sessionUsage, AiUsageMeter.SessionDetails());
         }
 
-        if (scope.Find("AiKeysExpander") is Expander keys)
+        if (scope.Find("AiKeysCard") is Control keys)
         {
-            keys.IsExpanded = !Vm.HasAnyKey;
             if (!Vm.HasAnyKey && keys.Parent is Panel from && scope.Find("AiKeysTopHost") is Panel top)
             {
                 from.Children.Remove(keys);
@@ -115,7 +115,7 @@ public partial class SettingsWindow : Window
                 check.Success ? StatusTone.Success : StatusTone.Warning);
         }
 
-        add.Click += (_, _) => _ = AddAsync();
+        add.Click += (_, _) => AddAsync().Forget();
         if (scope.Find("AiChatGptSignInBtn") is Button chatGpt)
         {
             if (!ChatGptAuth.CanOfferSignIn)
@@ -151,7 +151,7 @@ public partial class SettingsWindow : Window
         {
             if (e.Key != Avalonia.Input.Key.Enter || e.KeyModifiers != Avalonia.Input.KeyModifiers.None) return;
             e.Handled = true;
-            _ = AddAsync();
+            AddAsync().Forget();
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
 
         if (scope.Find("AiGetFreeKeyBtn") is Button g) g.Click += (_, _) => AiSetupWizardWindow.OpenAiStudio();
@@ -163,9 +163,9 @@ public partial class SettingsWindow : Window
     {
         void ShowMode()
         {
-            AiMode saved = SettingsManager.Instance.AiMode;
+            AiMode saved = Vm.Services.Store.Current.AiMode;
             if (scope.Find("AiModeCard") is Control card)
-                card.IsVisible = AiSetup.PcAvailable || AiSetup.UsesPc(saved);
+                card.IsVisible = AiSetup.PcAvailable;
             if (scope.Find("AiModeStatusText") is TextBlock t)
                 t.Text = "How AI works: " + AiSetup.DisplayName(AiSetup.CurrentIsComplete() ? AiSetup.Current() : AiMode.NotChosen);
             Vm.OnlineAiOff = saved == AiMode.LocalOnly;
@@ -176,10 +176,7 @@ public partial class SettingsWindow : Window
             change.Click += async (_, _) =>
             {
                 await AiModeWindow.RunAsync(this);
-                var s = SettingsManager.Instance;
-                Vm.GeminiApiKey = s.GeminiApiKey ?? string.Empty;
-                Vm.ClaudeApiKey = s.ClaudeApiKey ?? string.Empty;
-                Vm.OpenAiApiKey = s.OpenAiApiKey ?? string.Empty;
+                Vm.AdoptStoredAi(Vm.Services.Store.Current);
                 BuildSavedKeyRows(scope);
                 ShowMode();
                 _showLocalAiCard?.Invoke();
@@ -222,7 +219,7 @@ public partial class SettingsWindow : Window
             test.Classes.Add("Secondary");
             remove.Classes.Add("Secondary");
             ToolTip.SetTip(test, $"Checks the {label} key with {label}.");
-            ToolTip.SetTip(remove, "Deletes this key from this PC (asks first).");
+            ToolTip.SetTip(remove, "Removes this key from this PC straight away (it asks first). AI features of this company stop until you connect a key again.");
             Avalonia.Automation.AutomationProperties.SetName(test, $"Test the {label} key");
             Avalonia.Automation.AutomationProperties.SetName(remove, $"Remove the {label} key");
 
@@ -233,18 +230,18 @@ public partial class SettingsWindow : Window
             };
             model.PropertyChanged += onStatus;
             _keyRowHandlers.Add((model, onStatus));
-            test.Click += (_, _) => _ = Vm.TestKeyAsync(v);
+            test.Click += (_, _) => Vm.TestKeyAsync(v).Forget();
             remove.Click += async (_, _) =>
             {
                 bool last = VendorItems.Count(x => Vm.PendingKey(x.Vendor).Trim().Length > 0) <= 1;
                 if (!await ConfirmDialogWindow.AskAsync(this,
-                        $"Delete the {label} key from this PC?" + (last ? "\n\nIt is your only AI key. Online AI features stop working until you add a key again." : ""),
-                        "Delete AI Key", "Delete", "Keep", destructive: true)) return;
+                        $"Remove the {label} key from this PC? This happens right away, even if you press CANCEL afterwards." + (last ? "\n\nIt is your only AI key. Online AI features stop working until you add a key again." : ""),
+                        "Remove AI key", "Remove", "Keep", destructive: true)) return;
                 Vm.RemoveKey(v);
                 bool saved = Vm.SaveKeysNow();
                 _showAiModeRow?.Invoke();
                 SetStatusText(scope.Find("AiAddKeyStatusText") as TextBlock,
-                    saved ? $"The {label} key was deleted." : $"The {label} key could not be deleted. Try again.",
+                    saved ? $"The {label} key was removed." : $"The {label} key could not be removed. Try again.",
                     saved ? StatusTone.Muted : StatusTone.Danger);
             };
 
@@ -292,6 +289,7 @@ public partial class SettingsWindow : Window
         {
             signOut.IsEnabled = false;
             string message = await ChatGptAuth.SignOutAsync(System.Threading.CancellationToken.None);
+            Vm.MarkSavedInstantly();
             BuildSavedKeyRows(scope);
             FloatingNotice.Info(this, message);
         };
@@ -328,25 +326,6 @@ public partial class SettingsWindow : Window
         finally { _showingRow = false; }
     }
 
-    private void SaveDefaultAiNow()
-    {
-        var def = Vm.DefaultAi.Clone();
-        Vm.Services.Store.TryUpdate(s =>
-        {
-            s.AiDefaultUsage = def.Clone();
-            s.AiUsageOverrides = System.Array.Empty<AiUsage>();
-            s.AiUsageSubjectDiscovery = def.Clone();
-            s.AiUsageTracking = def.Clone();
-            s.AiUsageMagicWand = def.Clone();
-            s.AiUsageCommentary = def.Clone();
-            s.AiUsageMusicAutoFit = def.Clone();
-            s.AiUsageViralPost = def.Clone();
-            s.AiUsageEliminationTracker = def.Clone();
-            if (def.Vendor == AiVendor.Google && !string.IsNullOrWhiteSpace(def.Model))
-                s.GeminiModelName = def.Model;
-        });
-    }
-
     private void WireDefaultAiRow(INameScope scope)
     {
         if (scope.Find("AiDefaultVendorCombo") is not ComboBox vendorCombo || scope.Find("AiDefaultModelCombo") is not ComboBox modelCombo) return;
@@ -357,7 +336,6 @@ public partial class SettingsWindow : Window
             int idx = vendorCombo.SelectedIndex;
             if (idx < 0 || idx >= VendorItems.Length || VendorItems[idx].Vendor == Vm.DefaultAi.Vendor) return;
             Vm.SetDefaultAi(VendorItems[idx].Vendor, null);
-            SaveDefaultAiNow();
         };
         modelCombo.SelectionChanged += (_, _) =>
         {
@@ -365,16 +343,9 @@ public partial class SettingsWindow : Window
             var cfg = Vm.DefaultAi;
             if (string.Equals(cfg.Model, m, StringComparison.Ordinal)) return;
             Vm.SetDefaultAi(cfg.Vendor, m);
-            SaveDefaultAiNow();
         };
         if (scope.Find("AiDefaultUseRecommendedBtn") is Button rec)
-        {
-            rec.Click += (_, _) =>
-            {
-                Vm.UseRecommendedAi();
-                SaveDefaultAiNow();
-            };
-        }
+            rec.Click += (_, _) => Vm.UseRecommendedAi();
         if (scope.Find("AiDefaultRefreshBtn") is Button refresh)
         {
             refresh.Click += async (_, _) =>
@@ -405,15 +376,6 @@ public partial class SettingsWindow : Window
     {
         if (scope.Find("AiDefaultVendorCombo") is ComboBox v && scope.Find("AiDefaultModelCombo") is ComboBox m)
             FillVendorModel(v, m, Vm.DefaultAi);
-        if (scope.Find("AiDefaultCapabilityText") is TextBlock cap)
-        {
-            cap.Text = Vm.DefaultAi.Vendor switch
-            {
-                AiVendor.Anthropic => "Anthropic Claude analyzes sampled still frames (no audio track). Best when you prefer Claude's vision & commentary style.",
-                AiVendor.OpenAI => "OpenAI analyzes sampled still frames (no audio track). Strong at visual framing and social copy.",
-                _ => "★ Recommended — Google Gemini watches video + hears audio, and includes a free tier.",
-            };
-        }
     }
 
     private void BuildAboutUi()

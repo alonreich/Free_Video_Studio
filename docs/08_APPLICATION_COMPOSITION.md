@@ -112,6 +112,8 @@
 
 * **Migration is a ratchet, not a sweep.** 59 unexplained empty catches could not be triaged correctly in one change; each needs a human decision about tier. `ArchitectureRuleTests.UnexplainedEmptyCatchBlocksDoNotIncrease` is green at its baseline (now **33**, §3) and can only get stricter — one user-approved exception: raised 25→33 by NOCOMMENTS_02, when 8 empty catches lost their explaining comment (text in `docs/CODE_NOTES_*.md`). **A permanently red test gets deleted, so no rule here starts red.**
 
+* **`FORGET_01` — a fire-and-forget Task reports at once (2026-11-29).** `task.Forget()` (Core `TaskForget`) attaches a continuation that routes a fault to `Faults.Recoverable` with the caller's file, line and member, or to `Faults.Degraded` when a user message is given (`Forget("what stopped")`); cancellation reports nothing. Before it, 323 `_ =` discards surfaced faults only through `TaskScheduler.UnobservedTaskException`, at garbage-collection time or never.
+
 ---
 
 ### `FAULTTIER_02` — THE SINK HAD TO BE REACHABLE BEFORE ANY OF THIS COULD HAPPEN  {#COMP-FAULTCHANNEL}
@@ -180,7 +182,12 @@ plumbing change does not happen. The vocabulary was right and the route was miss
   | `EveryCatchBlockReportsSomewhere` | `FAULTTIER_02` | ratchet, baseline **7** (seven reporting-path files exempt by name; injected `IFaultSink` `.Recoverable/.Degraded/.Fatal(` calls count as reporting) |
   | Repeated source-header presence rule | `SPEC_GOVERNANCE.md` §4 | Retired by SPECROUTING_02; domain maps and fix sentinels remain required. |
   | `BlockingWaitsOnAsyncCodeDoNotIncrease` | `ASYNCUI_01` | ratchet, baseline **5** |
-  | `AsyncVoidMethodsDoNotIncrease` | `ASYNCUI_02` | ratchet, baseline **24** |
+  | `AsyncVoidMethodsDoNotIncrease` | `ASYNCUI_02` | ratchet, baseline **20** (was 24; PREVIEWGEN_01 / GPUINTEROPGEN_01) |
+  | `BackgroundTasksAreNeverDiscardedUnobserved` | `FORGET_01` | **clean — 0** raw `_ = …Async(` discards |
+  | `SettingsSaveResultsAreNeverIgnored` | `SETSAVE_01` (05) | **clean — 0** |
+  | `AmbientSettingsAndPathsUsageDoesNotIncrease` | `DECOUPLE_01` | ratchet, `SettingsManager.Instance` **149**, `ApplicationPaths.CreateDefault()` in App **49** (Infrastructure excluded) |
+  | `ProcessWideEventsAreReleasedFirstWhenAWindowCloses` | `EVTRELEASE_01` | **clean** — editors subscribe on Opened, release first in OnClosed |
+  | `AiTrackingRunsHaveOneOwnerForTheirCancellation` | `AIRUNCTS_01` (04) | **clean** |
   | `ServiceLocatorUsageDoesNotIncrease` | `COMPOSITION_02` | ratchet, baseline **3** |
   | `ImperativeControlLookupsDoNotIncrease` | `MVVM_01` (§3a) | ratchet, baseline **630** (lowered from 973) |
   | `WindowCodeBehindDoesNotGrow` | `MVVM_02` (§3a) | 8 grandfathered ceilings; **1,000** for new files |

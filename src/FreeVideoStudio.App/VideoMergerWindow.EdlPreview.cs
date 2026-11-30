@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -37,8 +38,8 @@ public partial class VideoMergerWindow
         if (_mergerMusicPlaying) _ = StopMergerMusicPreview();
         if (ipc != null)
         {
-            _ = ipc.SetPropertyAsync("pause", "yes");
-            _ = ipc.SendCommandAsync("stop");
+            ipc.SetPropertyAsync("pause", "yes").Forget();
+            ipc.SendCommandAsync("stop").Forget();
         }
         if (_videoHost != null) _videoHost.IsVisible = false;
         RuntimeLog.Info("MERGER", "Queue empty: preview stopped and the video surface hidden.");
@@ -75,7 +76,7 @@ public partial class VideoMergerWindow
         _pendingMiddleSeekPath = null;
         _autoAdvanceArmed = false;
 
-        _ = LoadEdlAsync(ipc, url, at, playNow, audioStream);
+        LoadEdlAsync(ipc, url, at, playNow, audioStream).Forget();
         RuntimeLog.Info("MERGER", $"Preview: merge loaded as one EDL ({_timeline.Clips.Count} clip(s), {_timeline.TotalSec:F3}s) at {at:F3}s, {(playNow ? "playing" : "paused")}.");
         return true;
     }
@@ -195,7 +196,7 @@ public partial class VideoMergerWindow
             else if (!ipc.IsPaused)
             {
                 EndHold(resume: false);
-                _ = ipc.SetPropertyAsync("pause", "yes");
+                ipc.SetPropertyAsync("pause", "yes").Forget();
                 merged = hold.MergedStartSec;
                 _prevTickPos = merged;
                 return false;
@@ -235,7 +236,7 @@ public partial class VideoMergerWindow
             _holdStep = h;
             _holdStartTicks = Environment.TickCount64;
             _holdUntilTicks = _holdStartTicks + (long)Math.Round(step.HoldSec * 1000.0);
-            _ = ipc.SetPropertyAsync("pause", "yes");
+            ipc.SetPropertyAsync("pause", "yes").Forget();
             _ = SeekInternal(step.MergedStartSec);
             merged = step.MergedStartSec;
             if (step.Kind == PreviewStepKind.Freeze)
@@ -250,7 +251,7 @@ public partial class VideoMergerWindow
         if (!(Math.Abs(target - _appliedSpeed) < 0.0005))
         {
             _appliedSpeed = target;
-            _ = ipc.SetPropertyAsync("speed", target.ToString("0.0###", System.Globalization.CultureInfo.InvariantCulture));
+            ipc.SetPropertyAsync("speed", target.ToString("0.0###", System.Globalization.CultureInfo.InvariantCulture)).Forget();
         }
         return false;
     }
@@ -283,7 +284,7 @@ public partial class VideoMergerWindow
         if (_holdStep < 0) return;
         _holdStep = -1;
         if (!resume) _freezeSound.Stop();
-        if (resume) _ = _videoHost?.IpcClient?.SetPropertyAsync("pause", "no");
+        if (resume) _videoHost?.IpcClient?.SetPropertyAsync("pause", "no").Forget();
     }
 
     private readonly Services.FreezeSoundPreview _freezeSound = new();
@@ -295,7 +296,7 @@ public partial class VideoMergerWindow
     private double PreviewOutputSec(double merged)
     {
         var plan = _plan;
-        if (plan == null) return merged / (_baseSpeed > 0.01 ? _baseSpeed : 1.0);
+        if (plan == null) return merged / (PlaybackSpeed.UsableOrNormal(_baseSpeed));
         double t = plan.OutputSecAt(merged);
         if (_holdStep >= 0 && plan.Steps.ElementAtOrDefault(_holdStep) is { } hold)
             t = hold.OutputStartSec + Math.Min(hold.HoldSec, (Environment.TickCount64 - _holdStartTicks) / 1000.0);

@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -77,7 +78,7 @@ public partial class VideoMergerWindow
         var item = v as ListBoxItem ?? v.FindAncestorOfType<ListBoxItem>();
         if (item?.DataContext is not string path || !System.IO.File.Exists(path)) return;
         e.Handled = true;
-        _ = _videoHost?.IpcClient?.SetPropertyAsync("pause", "yes");
+        _videoHost?.IpcClient?.SetPropertyAsync("pause", "yes").Forget();
         try
         {
             Services.ShellLauncher.Launch(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
@@ -207,7 +208,7 @@ public partial class VideoMergerWindow
     private void PaintMergedLength()
     {
         if (!TimelineMatchesQueue()) return;
-        double speed = _baseSpeed > 0.01 ? _baseSpeed : 1.0;
+        double speed = PlaybackSpeed.UsableOrNormal(_baseSpeed);
         var length = this.FindControl<TextBlock>("EstimatedLengthText");
         if (length != null) length.Text = FormatDuration(EdlOutputSec() ?? _timeline.TotalSec / speed + _timeline.SyntheticIntroSec);
     }

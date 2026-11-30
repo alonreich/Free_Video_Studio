@@ -8,6 +8,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using FreeVideoStudio.Core.Infrastructure;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App.Services;
 
@@ -111,7 +112,7 @@ internal static class WholeVideoFilmstrip
             }
         }
         var token = entry.Cts.Token;
-        _ = Task.Run(() => RunTakesAsync(entry, token));
+        Task.Run(() => RunTakesAsync(entry, token)).Forget();
     }
 
     public static Take? TryGet(string videoPath)

@@ -52,7 +52,7 @@ public sealed class ExportCoordinator : IExportCoordinator
 
         RaiseStateChanged(ExportState.Running);
 
-        _ = RunSessionAsync(request, cts, settled);
+        RunSessionAsync(request, cts, settled).Forget();
         return settled.Task;
     }
 

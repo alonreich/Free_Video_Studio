@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using FreeVideoStudio.Core.Media;
 using FreeVideoStudio.Core.Undo;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -49,7 +50,7 @@ public partial class VideoMergerWindow
         if (!undo && !redo) return;
         if (FocusManager?.GetFocusedElement() is TextBox) return;
         e.Handled = true;
-        _ = StepHistoryAsync(undo);
+        StepHistoryAsync(undo).Forget();
     }
 
     private async Task StepHistoryAsync(bool undo)

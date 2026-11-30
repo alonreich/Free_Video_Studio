@@ -15,6 +15,7 @@ using FreeVideoStudio.Core.Ipc;
 using FreeVideoStudio.Core.LocalAi;
 using FreeVideoStudio.Core.Media;
 using static FreeVideoStudio.App.Infrastructure.GranularEditorVisuals;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -56,7 +57,7 @@ public partial class GranularSpeedEditorWindow
             if (_aiTrackingRunning && !_closeDuringTrackingConfirmed)
             {
                 e.Cancel = true;
-                _ = ConfirmCloseDuringTrackingAsync();
+                ConfirmCloseDuringTrackingAsync().Forget();
                 return;
             }
             _aiTrackingCts?.Cancel();
@@ -142,6 +143,23 @@ public partial class GranularSpeedEditorWindow
         EndAiPreviewLoop(accept: false);
     }
 
+    private CancellationTokenSource BeginAiTrackingRun()
+    {
+        _aiTrackingCts?.Cancel();
+        var run = new CancellationTokenSource();
+        _aiTrackingCts = run;
+        _aiTrackingRunning = true;
+        return run;
+    }
+
+    private void EndAiTrackingRun(CancellationTokenSource run)
+    {
+        if (!ReferenceEquals(_aiTrackingCts, run)) { run.Dispose(); return; }
+        _aiTrackingRunning = false;
+        _aiTrackingCts = null;
+        run.Dispose();
+    }
+
     private void OnAiTrackingPlaybackTick()
     {
         if (!_isAiPreviewLooping) return;
@@ -168,7 +186,7 @@ public partial class GranularSpeedEditorWindow
 
         if (curPlaybackRelMs >= loopEndMs)
         {
-            _ = _videoHost.IpcClient.SetPropertyAsync("pause", "yes");
+            _videoHost.IpcClient.SetPropertyAsync("pause", "yes").Forget();
             SetPlayheadFromScrub(loopEndMs);
             UpdateLiveZoomCrop();
             if (AiTrackingReplayBtnCtl is { } replayBtn) replayBtn.Content = "▶ REPLAY";
@@ -199,14 +217,14 @@ public partial class GranularSpeedEditorWindow
         double cur = Math.Max(0, (_videoHost.IpcClient.CurrentTime * 1000.0) - _edit.TrimStartMs);
         if (!_videoHost.IpcClient.IsPaused && cur < loopEndMs - 100)
         {
-            _ = _videoHost.IpcClient.SetPropertyAsync("pause", "yes");
+            _videoHost.IpcClient.SetPropertyAsync("pause", "yes").Forget();
             if (AiTrackingReplayBtnCtl is { } replayBtn) replayBtn.Content = "▶ PLAY";
             _aiPreviewModalWindow?.TogglePlaybackState(false);
             return;
         }
         SetPlayheadFromScrub(loopStartMs);
         UpdateLiveZoomCrop();
-        _ = _videoHost.IpcClient.SetPropertyAsync("pause", "no");
+        _videoHost.IpcClient.SetPropertyAsync("pause", "no").Forget();
         if (AiTrackingReplayBtnCtl is { } rBtn) rBtn.Content = "⏸ PAUSE";
         _aiPreviewModalWindow?.TogglePlaybackState(true);
     }
@@ -248,7 +266,7 @@ public partial class GranularSpeedEditorWindow
                 UpdateDeleteButtonVisibility();
                 Notify("AI Smart Zoom preview discarded.");
                 if (_videoHost?.IpcClient != null)
-                    _ = _videoHost.IpcClient.SetPropertyAsync("pause", "yes");
+                    _videoHost.IpcClient.SetPropertyAsync("pause", "yes").Forget();
             }
             _aiBatchPreview = null;
             _aiPreviewOriginalSegment = null;
@@ -282,7 +300,7 @@ public partial class GranularSpeedEditorWindow
             }
             if (_videoHost?.IpcClient != null)
             {
-                _ = _videoHost.IpcClient.SetPropertyAsync("pause", "yes");
+                _videoHost.IpcClient.SetPropertyAsync("pause", "yes").Forget();
             }
         }
 
@@ -349,12 +367,12 @@ public partial class GranularSpeedEditorWindow
                 {
                     var ctx = _lastAiRun;
                     double? modalTimeSec = modal.CurrentPlaybackTimeSec > 0 ? modal.CurrentPlaybackTimeSec : null;
-                    Dispatcher.UIThread.Post(() => _ = HandleFixTrackingAsync(ctx, modalTimeSec));
+                    Dispatcher.UIThread.Post(() => HandleFixTrackingAsync(ctx, modalTimeSec).Forget());
                 }
                 else
                 {
                     EndAiPreviewLoop(accept: false);
-                    Dispatcher.UIThread.Post(() => _ = OnAiSmartZoomClickedAsync());
+                    Dispatcher.UIThread.Post(() => OnAiSmartZoomClickedAsync().Forget());
                 }
             }
             else
@@ -377,7 +395,7 @@ public partial class GranularSpeedEditorWindow
     {
         if (_videoHost?.IpcClient != null)
         {
-            _ = _videoHost.IpcClient.SetPropertyAsync("pause", "yes");
+            _videoHost.IpcClient.SetPropertyAsync("pause", "yes").Forget();
         }
         double problemTimeSec;
         if (ctx.Trajectory.IsUncertain && ctx.Trajectory.UncertainTimeSec is double uncTime)
@@ -431,8 +449,7 @@ public partial class GranularSpeedEditorWindow
                     Ymax = cYmax,
                     Xmax = cXmax,
                 };
-                ctx.Target.AdditionalAnchors ??= new List<DiscoveredSubject>();
-                ctx.Target.AdditionalAnchors.Add(fixAnchor);
+                DiscoveredSubject correctedTarget = ctx.Target.WithAnchor(fixAnchor);
 
                 var overlay = AiTrackingProgressOverlayCtl;
                 var scope = this.FindNameScope();
@@ -442,9 +459,8 @@ public partial class GranularSpeedEditorWindow
                     AiTrackingStatusLabelCtl.Text = "Re-tracking with your correction…";
                 if (overlay != null) overlay.IsVisible = true;
 
-                _aiTrackingCts = new CancellationTokenSource();
-                var token = _aiTrackingCts.Token;
-                _aiTrackingRunning = true;
+                var aiRun = BeginAiTrackingRun();
+                var token = aiRun.Token;
 
                 var fractionProgress = new Progress<double>(f =>
                 {
@@ -474,7 +490,7 @@ public partial class GranularSpeedEditorWindow
                 {
                     var reReq = new AiTrackingRequest(
                         ctx.Source.VideoPath, ctx.Source.SourceStartSec, ctx.Source.DurationSec, ctx.Sw, ctx.Sh, ctx.Profile,
-                        ctx.Target, ctx.Target.IsUserBox ? null : ctx.ReferenceFrame, ctx.ReferenceTime,
+                        correctedTarget, correctedTarget.IsUserBox ? null : ctx.ReferenceFrame, ctx.ReferenceTime,
                         ctx.BaseScale, ctx.MinScale, ctx.DeadbandPercent, ctx.AvoidHud, ctx.PortraitMode, ctx.SafeZones);
 
                     if (ctx.LocalTracking || AiSetup.TracksOnPc(AiSetup.Current()) || ctx.PickedChoice == AiZoomStartChoice.LocalSelect || ctx.TrackingSession == null)
@@ -499,11 +515,12 @@ public partial class GranularSpeedEditorWindow
                 finally
                 {
                     if (overlay != null) overlay.IsVisible = false;
-                    _aiTrackingRunning = false;
+                    EndAiTrackingRun(aiRun);
                 }
 
                 if (newTrajectory != null && newTrajectory.Keyframes.Count > 0)
                 {
+                    ctx.Target = correctedTarget;
                     ctx.Trajectory = newTrajectory;
                     BeginAiPreview(ctx.SegmentIndex, ctx.OriginalSegment, newTrajectory, ctx.Sw, ctx.Sh, ctx.NewEndMs, runContext: ctx);
                     return;
@@ -554,7 +571,7 @@ public partial class GranularSpeedEditorWindow
         UpdateLiveZoomCrop();
         if (_videoHost?.IpcClient != null)
         {
-            _ = _videoHost.IpcClient.SetPropertyAsync("pause", "yes");
+            _videoHost.IpcClient.SetPropertyAsync("pause", "yes").Forget();
         }
         if (AiTrackingReplayBtnCtl is { } replayBtn) replayBtn.Content = "⏸ PAUSE";
 
@@ -570,7 +587,7 @@ public partial class GranularSpeedEditorWindow
                 _edit.Segments, relSec, totalDurSec, _edit.IsMobileFormat, sw, sh, trimStartSec: 0);
             return r.HasCrop ? r.Crop : "";
         };
-        _ = ShowAiPreviewModalAsync(usageSummary, 1, vPath, segStartSec, segDurSec, cropFunc);
+        ShowAiPreviewModalAsync(usageSummary, 1, vPath, segStartSec, segDurSec, cropFunc).Forget();
     }
 
     private void BeginBatchAiPreview(IReadOnlyList<PendingBlockZoom> batch, string? usageSummary = null)
@@ -591,7 +608,7 @@ public partial class GranularSpeedEditorWindow
         SetPlayheadFromScrub(batch[0].Candidate.StartMs);
         UpdateLiveZoomCrop();
         if (_videoHost?.IpcClient != null)
-            _ = _videoHost.IpcClient.SetPropertyAsync("pause", "yes");
+            _videoHost.IpcClient.SetPropertyAsync("pause", "yes").Forget();
         if (AiTrackingReplayBtnCtl is { } replayBtn) replayBtn.Content = "⏸ PAUSE";
 
         string? vPath = _edit.VideoPath;
@@ -610,7 +627,7 @@ public partial class GranularSpeedEditorWindow
                 _edit.Segments, relSec, bTotalDurSec, _edit.IsMobileFormat, bsw, bsh, trimStartSec: 0);
             return r.HasCrop ? r.Crop : "";
         };
-        _ = ShowAiPreviewModalAsync(usageSummary, batch.Count, vPath, bStartSec, bDurSec, bCropFunc);
+        ShowAiPreviewModalAsync(usageSummary, batch.Count, vPath, bStartSec, bDurSec, bCropFunc).Forget();
     }
 
     private static SpeedSegment BuildAiZoomCandidate(SpeedSegment original, AiTrajectorySmoother.SmoothedTrajectory trajectory, int sw, int sh, double? newEndMs)
@@ -645,13 +662,15 @@ public partial class GranularSpeedEditorWindow
 
         if (!AppSettings.ConsentCovers(settings.AiZoomCloudConsent, settings.AiZoomCloudConsentVendor, vendor))
         {
-            SettingsManager.Update(s => { s.AiZoomCloudConsent = true; s.AiZoomCloudConsentVendor = vendor; });
+            SettingsManager.UpdateOrReport(s => { s.AiZoomCloudConsent = true; s.AiZoomCloudConsentVendor = vendor; }, "Your AI Smart Zoom permission");
         }
         return Task.FromResult(true);
     }
 
+    internal const string PcAiFlavor = "PC AI on your graphics card";
+
     internal static string LocalAiFailureAdvice(bool packHealthy) => packHealthy
-        ? "The PC AI files are fine, so there is nothing to reinstall. Try again; if it keeps failing, restart Free Video Studio (this resets the graphics card), or press Remove in Settings › AI › PC AI to follow targets with online AI instead."
+        ? "The PC AI files are fine, so there is nothing to reinstall. Try again; if it keeps failing, restart Free Video Studio (this resets the graphics card), or pick Cloud AI Tracker for this block."
         : "Open Settings › AI › PC AI. Reinstall it there if it is offered, or press Remove to follow targets with online AI instead.";
 
     private bool TryResolveAiSource(SpeedSegment seg, out AiSource source, out string? refusal)
@@ -912,7 +931,7 @@ public partial class GranularSpeedEditorWindow
 
     private async Task OnAiSmartZoomClickedAsync()
     {
-        if (_aiTrackingCts != null) return;
+        if (_aiTrackingRunning) return;
         if (_isAiPreviewLooping) EndAiPreviewLoop(accept: false);
 
         double dur = GetDuration();
@@ -982,8 +1001,16 @@ public partial class GranularSpeedEditorWindow
                 return;
         }
 
+        if (existing == null && !AiSetup.PcAvailable && !AiAccountFix.AnyUsable(SettingsManagerStore.Instance.Current))
+        {
+            if (!await AiModeWindow.EnsureSetUpAsync(this) || !AiAccountFix.AnyUsable(SettingsManagerStore.Instance.Current))
+            {
+                SelectSegment(segIndex, jumpPlayhead: false);
+                return;
+            }
+        }
         AiMode mode = AiSetup.Current();
-        bool neuralReady = LocalAiPackService.IsReady;
+        bool neuralReady = AiSetup.PcTrackingReady;
         bool pcOnly = mode == AiMode.LocalOnly;
         var settings = SettingsManager.Instance;
         var u1Config = settings.GetUsageConfig(AiUsage.SubjectDiscovery);
@@ -1002,9 +1029,12 @@ public partial class GranularSpeedEditorWindow
             ? AiCostEstimator.EstimateSmartZoom(u2Config.Vendor, u2Model, source.DurationSec, includeDiscovery: true)
             : AiCostEstimator.EstimateSmartZoomDiscoveryOnly(u1Config.Vendor, u1Model, include: true);
 
-        string followCost = onlineMode
-            ? $"Sends your box and block frames to {AiVisionProviders.DisplayName(u2Config.Vendor)}. " + AiCostEstimator.PlainCost(followEstimate, u2Config.Vendor, u2Model)
-            : "Runs on this PC. " + AiZoomStartWindow.FreeLine;
+        bool boxNeedsPcAi = onlineMode && AiSetup.PcAvailable && (pcOnly || !AiAccountFix.AnyUsable(settings));
+        string followCost = !onlineMode
+            ? "Runs on your graphics card. " + AiZoomStartWindow.FreeLine
+            : boxNeedsPcAi
+                ? AiZoomStartWindow.LocalSelectCost(false, AiSetup.PackSizeText())
+                : $"Sends your box and block frames to {AiVisionProviders.DisplayName(u2Config.Vendor)}. " + AiCostEstimator.PlainCost(followEstimate, u2Config.Vendor, u2Model);
         string findCost = pcOnly
             ? string.Empty
             : onlineMode
@@ -1029,7 +1059,9 @@ public partial class GranularSpeedEditorWindow
             neuralReady,
             eligibleBlocks,
             CanUseCloudDiscovery: !pcOnly,
-            HasWorkingKey: AiAccountFix.AnyUsable(settings)));
+            HasWorkingKey: AiAccountFix.AnyUsable(settings),
+            PcAiAvailable: AiSetup.PcAvailable,
+            PcAiReady: AiSetup.PcTrackingReady));
         pickedChoice = start.Choice;
         switch (start.Choice)
         {
@@ -1041,9 +1073,19 @@ public partial class GranularSpeedEditorWindow
                 return;
             case AiZoomStartChoice.FollowBox when userBox != null:
                 skipDiscoveryWithUserBox = true;
-                useLocalFreeDiscovery = AiSetup.TracksOnPc(mode) || mode != AiMode.OnlineOnly;
+                if (boxNeedsPcAi && !await LocalAiDownloadWindow.EnsurePackAsync(this))
+                {
+                    SelectSegment(segIndex, jumpPlayhead: false);
+                    return;
+                }
+                useLocalFreeDiscovery = AiSetup.PcTrackingReady;
                 break;
             case AiZoomStartChoice.LocalSelect:
+                if (!await LocalAiDownloadWindow.EnsurePackAsync(this))
+                {
+                    SelectSegment(segIndex, jumpPlayhead: false);
+                    return;
+                }
                 useLocalFreeDiscovery = true;
                 break;
             case AiZoomStartChoice.FindForMe:
@@ -1065,13 +1107,15 @@ public partial class GranularSpeedEditorWindow
             u2Config = settings.GetUsageConfig(AiUsage.DenseTracking);
             if (mode == AiMode.LocalOnly)
             {
+                if (!await LocalAiDownloadWindow.EnsurePackAsync(this)) { SelectSegment(segIndex, jumpPlayhead: false); return; }
                 useLocalFreeDiscovery = true;
                 cloudNeeded = false;
             }
             else
             {
-                var requiredVendor = (mode == AiMode.OnlineOnly && skipDiscoveryWithUserBox) ? u2Config.Vendor : u1Config.Vendor;
-                var requiredUsage = (mode == AiMode.OnlineOnly && skipDiscoveryWithUserBox) ? AiUsage.DenseTracking : AiUsage.SubjectDiscovery;
+                bool cloudTracks = !AiSetup.TracksOnPc(mode);
+                var requiredVendor = (cloudTracks && skipDiscoveryWithUserBox) ? u2Config.Vendor : u1Config.Vendor;
+                var requiredUsage = (cloudTracks && skipDiscoveryWithUserBox) ? AiUsage.DenseTracking : AiUsage.SubjectDiscovery;
                 if (!await AiSetupWizardWindow.EnsureApiKeyConfiguredAsync(this, requiredVendor, requiredUsage))
                 {
                     SelectSegment(segIndex, jumpPlayhead: false);
@@ -1080,7 +1124,7 @@ public partial class GranularSpeedEditorWindow
                 settings = SettingsManager.Instance;
                 u1Config = settings.GetUsageConfig(AiUsage.SubjectDiscovery);
                 u2Config = settings.GetUsageConfig(AiUsage.DenseTracking);
-                if (mode == AiMode.OnlineOnly && !skipDiscoveryWithUserBox && u2Config.Vendor != u1Config.Vendor)
+                if (cloudTracks && !skipDiscoveryWithUserBox && u2Config.Vendor != u1Config.Vendor)
                 {
                     if (!await AiSetupWizardWindow.EnsureApiKeyConfiguredAsync(this, u2Config.Vendor, AiUsage.DenseTracking))
                     {
@@ -1104,7 +1148,8 @@ public partial class GranularSpeedEditorWindow
         u2Key = settings.GetApiKey(u2Config.Vendor);
         u2Model = settings.GetEffectiveModel(AiUsage.DenseTracking);
 
-        bool localTracking = AiSetup.TracksOnPc(mode) || pickedChoice == AiZoomStartChoice.LocalSelect;
+        neuralReady = AiSetup.PcTrackingReady;
+        bool localTracking = AiSetup.TracksOnPc(mode);
         bool reusableBlock = !localTracking
             && AiResultCache.Has<LastZoomBlock>(LastZoomBlockKey(source.VideoPath, source.SourceStartSec, source.DurationSec, u2Config.Vendor, u2Model));
         int zoomParts = GeminiTrackingService.PlanChunks(source.DurationSec).Count;
@@ -1147,7 +1192,7 @@ public partial class GranularSpeedEditorWindow
         AiVendor bannerVendor = localTracking ? u1Config.Vendor : u2Config.Vendor;
         string bannerModel = localTracking ? u1Model : u2Model;
         bool entirelyLocal = localTracking && (skipDiscoveryWithUserBox || useLocalFreeDiscovery);
-        string localTrackFlavor = neuralReady ? "neural AI pack" : "built-in basic tracker";
+        string localTrackFlavor = PcAiFlavor;
         string preRunBanner = entirelyLocal
             ? $"Free PC tracking — nothing is sent online. Runs on this PC ({localTrackFlavor})."
             : localTracking
@@ -1171,9 +1216,8 @@ public partial class GranularSpeedEditorWindow
         if (overlay != null) overlay.IsVisible = true;
         if (AiSmartZoomBtnCtl is { } aiBtn) aiBtn.IsEnabled = false;
 
-        _aiTrackingCts = new CancellationTokenSource();
-        var token = _aiTrackingCts.Token;
-        _aiTrackingRunning = true;
+        var aiRun = BeginAiTrackingRun();
+        var token = aiRun.Token;
         _closeDuringTrackingConfirmed = false;
 
         var elapsedTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -1543,8 +1587,7 @@ public partial class GranularSpeedEditorWindow
                             Ymax = cYmax,
                             Xmax = cXmax,
                         };
-                        target.AdditionalAnchors ??= new List<DiscoveredSubject>();
-                        target.AdditionalAnchors.Add(extraAnchor);
+                        target = target.WithAnchor(extraAnchor);
                         var reReq = new AiTrackingRequest(
                             source.VideoPath, source.SourceStartSec, trackDurationSec, sw, sh, profile,
                             target, target.IsUserBox ? null : referenceFrame, referenceTime,
@@ -1571,9 +1614,7 @@ public partial class GranularSpeedEditorWindow
 
             if (trajectory != null && trajectory.Keyframes.Count > 0)
             {
-                string summaryNotice = localTracking && !neuralReady
-                    ? $"{usage.PlainSummary()} Built-in basic local tracking used — review loop carefully before ACCEPT."
-                    : usage.PlainSummary();
+                string summaryNotice = usage.PlainSummary();
                 var runContext = new AiRunContext
                 {
                     SegmentIndex = segIndex,
@@ -1654,17 +1695,15 @@ public partial class GranularSpeedEditorWindow
         finally
         {
             elapsedTimer.Stop();
-            _aiTrackingRunning = false;
             if (discovery != null) CleanupTempFrames(discovery.F1, discovery.F2, discovery.F3);
             if (overlay != null) overlay.IsVisible = false;
             if (AiSmartZoomBtnCtl is { } btnAfter) btnAfter.IsEnabled = true;
-            _aiTrackingCts?.Dispose();
-            _aiTrackingCts = null;
+            EndAiTrackingRun(aiRun);
         }
         if (retryAfterFix)
         {
             RuntimeLog.Info("AiTracking", $"{AiAccountFix.Tag}: the AI account was fixed; starting AI Smart Zoom again.");
-            Dispatcher.UIThread.Post(() => _ = OnAiSmartZoomClickedAsync());
+            Dispatcher.UIThread.Post(() => OnAiSmartZoomClickedAsync().Forget());
         }
     }
 
@@ -1692,7 +1731,7 @@ public partial class GranularSpeedEditorWindow
                     source.VideoPath, source.SourceStartSec, source.DurationSec, source.SourceEndLimitSec,
                     discoverySession, profile, consoleLog, token, targetDescription, attempt);
 
-                if (res.Subjects.Count == 0 && !token.IsCancellationRequested && mode == AiMode.Hybrid)
+                if (res.Subjects.Count == 0 && !token.IsCancellationRequested && mode == AiMode.Hybrid && AiSetup.PcTrackingReady)
                 {
                     if (overlay != null) overlay.IsVisible = false;
                     bool scanLocal = await ConfirmDialogWindow.AskAsync(this,
@@ -1720,6 +1759,15 @@ public partial class GranularSpeedEditorWindow
                 RuntimeLog.Info("AiTracking", $"Cloud discovery transient failure ({ex.Kind}: {ex.Message}). mode={mode}");
                 if (overlay != null) overlay.IsVisible = false;
 
+                if (!AiSetup.PcTrackingReady)
+                {
+                    bool retry = await ConfirmDialogWindow.AskAsync(this,
+                        $"{discoverySession.VendorName} could not be reached right now:\n{ex.Message}\n\nTry again?",
+                        "Cloud AI Unavailable", "Retry online", "Cancel");
+                    if (retry) continue;
+                    return null;
+                }
+
                 if (mode == AiMode.OnlineOnly)
                 {
                     var onlineChoice = await ConfirmDialogWindow.AskThreeWayAsync(
@@ -1733,7 +1781,7 @@ public partial class GranularSpeedEditorWindow
                     if (onlineChoice == ConfirmDialogWindow.ConfirmDialogResult.Yes) continue;
                     if (onlineChoice == ConfirmDialogWindow.ConfirmDialogResult.Alt)
                     {
-                        SettingsManager.Update(s => s.AiMode = AiMode.Hybrid);
+                        await SettingsManager.UpdateOrReportAsync(s => s.AiMode = AiMode.Hybrid, "Switching AI to \"Both\"");
                         string reason = $"Switched to Both mode; scanning 3 frames on this PC after {discoverySession.VendorName} could not be reached.";
                         onHybridLocalFallback(reason);
                         if (overlay != null) overlay.IsVisible = true;
@@ -1792,10 +1840,12 @@ public partial class GranularSpeedEditorWindow
         if (picked == null || picked.SelectedSegmentIndices.Count == 0) return;
 
         bool useLocalFree = picked.UseLocalFreeDiscovery || mode == AiMode.LocalOnly || !AiSetup.UsesOnline(mode);
+        if (useLocalFree && !await LocalAiDownloadWindow.EnsurePackAsync(this)) return;
+        neuralReady = AiSetup.PcTrackingReady;
         if (!useLocalFree)
         {
-            var reqVendor = mode == AiMode.OnlineOnly ? u2Config.Vendor : u1Config.Vendor;
-            var reqUsage = mode == AiMode.OnlineOnly ? AiUsage.DenseTracking : AiUsage.SubjectDiscovery;
+            var reqVendor = !AiSetup.TracksOnPc(mode) ? u2Config.Vendor : u1Config.Vendor;
+            var reqUsage = !AiSetup.TracksOnPc(mode) ? AiUsage.DenseTracking : AiUsage.SubjectDiscovery;
             if (!await AiSetupWizardWindow.EnsureApiKeyConfiguredAsync(this, reqVendor, reqUsage)) return;
             settings = SettingsManager.Instance;
             u1Config = settings.GetUsageConfig(AiUsage.SubjectDiscovery);
@@ -1815,7 +1865,7 @@ public partial class GranularSpeedEditorWindow
             .Select(idx => entries.First(e => e.SegmentIndex == idx))
             .ToList();
         var batchEst = MultiBlockZoomPlan.EstimateBatch(
-            selectedEntries, mode, useLocalFree, u1Config.Vendor, u1Model, u2Config.Vendor, u2Model, u1Key, u2Key);
+            selectedEntries, mode, useLocalFree, u1Config.Vendor, u1Model, u2Config.Vendor, u2Model, u1Key, u2Key, AiSetup.TracksOnPc(mode));
         if (batchEst.UsesCloud && !await AiRunApproval.ConfirmAsync(
                 this,
                 $"Multi-Block AI Smart Zoom ({selectedEntries.Count} blocks)",
@@ -1862,12 +1912,11 @@ public partial class GranularSpeedEditorWindow
         using var usage = AiUsageMeter.BeginTask("Multi-Block AI Smart Zoom", batchEst.BillingVendor);
         usage.SetEstimate(batchEst.TotalEstimate);
         bool localTracking = AiSetup.TracksOnPc(mode) || useLocalFree;
-        string localFlavor = neuralReady ? "neural AI pack" : "built-in basic tracker";
+        string localFlavor = PcAiFlavor;
         var startedAt = DateTime.UtcNow;
 
-        _aiTrackingCts = new CancellationTokenSource();
-        var token = _aiTrackingCts.Token;
-        _aiTrackingRunning = true;
+        var aiRun = BeginAiTrackingRun();
+        var token = aiRun.Token;
         _closeDuringTrackingConfirmed = false;
         if (AiSmartZoomBtnCtl is { } aiBtn) aiBtn.IsEnabled = false;
         var elapsedTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -2136,11 +2185,9 @@ public partial class GranularSpeedEditorWindow
         finally
         {
             elapsedTimer.Stop();
-            _aiTrackingRunning = false;
             if (overlay != null) overlay.IsVisible = false;
             if (AiSmartZoomBtnCtl is { } btnAfter) btnAfter.IsEnabled = true;
-            _aiTrackingCts?.Dispose();
-            _aiTrackingCts = null;
+            EndAiTrackingRun(aiRun);
         }
     }
 
@@ -2252,7 +2299,7 @@ public partial class GranularSpeedEditorWindow
     {
         double chosen = Math.Clamp(picker.ChosenZoomStrength, ViewModels.AiZoomTuning.MinStrength, ViewModels.AiZoomTuning.MaxStrength);
         if (Math.Abs(chosen - baseScale) < 1e-6) return (baseScale, minScale);
-        Infrastructure.SettingsManager.Update(st => st.AiZoomBaseScale = chosen);
+        Infrastructure.SettingsManager.UpdateOrReport(st => st.AiZoomBaseScale = chosen, "Your AI Smart Zoom strength");
         RuntimeLog.Info("AI", $"{AiSubjectPickerWindow.FocusViewTag}: zoom strength {baseScale:0.0} -> {chosen:0.0} chosen in the picker.");
         return (chosen, ViewModels.AiZoomTuning.MinScaleFor(chosen));
     }

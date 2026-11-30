@@ -56,6 +56,8 @@ public sealed record ProjectDocument
 
     public JsonObject? UnknownFields { get; init; }
 
+    public IReadOnlyList<string> LoadRepairs { get; init; } = Array.Empty<string>();
+
     public double EffectiveDurationMs =>
         TrimmedDurationMs > 0.001 ? TrimmedDurationMs : Source.DurationMs;
 

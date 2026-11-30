@@ -25,6 +25,7 @@ public sealed class AiModeWindow : Window
     private readonly Button _next;
     private readonly Button _cancel;
     private CancellationTokenSource? _downloadCts;
+    private readonly AiModeSetupService _setup = new();
 
     public bool Finished { get; private set; }
 
@@ -41,22 +42,21 @@ public sealed class AiModeWindow : Window
 
         _pcAvailable = AiSetup.PcAvailable;
         bool neuralReady = LocalAiPackService.IsReady;
-        bool neuralPublished = LocalAiPackManifest.IsPublished;
         string size = AiSetup.PackSizeText();
-        string neuralNote = neuralReady
-            ? " Optional neural AI pack is installed."
-            : neuralPublished && size.Length > 0
-                ? $" Optional neural AI pack ({size}) can be downloaded on Next."
-                : " Uses built-in basic local tracker (no download needed; optional neural pack not published yet). Less accurate on busy scenes, fast camera whips, or occlusions.";
+        string pcNote = neuralReady
+            ? " The free PC AI is installed."
+            : $" Next downloads the free PC AI once{(size.Length > 0 ? $" ({size})" : string.Empty)}.";
 
-        _local = Option("On this PC only", "Nothing leaves your PC.",
-            "100% free." + neuralNote + " Works for Smart Zoom & Magic Wand; online features like AI Commentary captions and Kill Tracker stay off.", string.Empty, true);
-        _online = Option("Online only", "Cloud AI finds targets and writes captions. Following a target always runs on this PC (faster and steadier).",
+        _local = Option("On this PC only", "Nothing leaves your PC. Your graphics card follows the target.",
+            "100% free." + pcNote + " Online features like AI Commentary captions and Kill Tracker stay off.", string.Empty, _pcAvailable);
+        _online = Option("Online only", _pcAvailable
+                ? "Cloud AI finds targets and writes captions. If the free PC AI is installed, your graphics card follows the target."
+                : "Cloud AI finds and follows targets and writes captions.",
             "Free with Google's free plan or your ChatGPT Plus/Pro plan. Other keys cost a few cents per use. On Google's free plan, Google may use what you send to improve its products.", string.Empty, true);
-        _both = Option("Recommended: Both", "Cloud AI finds who to follow and writes captions; your PC follows the zoom target.",
-            "Cheap: cloud AI sees 3 stills to pick targets." + (neuralReady
-                ? " Your neural AI pack tracks on this PC."
-                : " Tracking runs free on this PC (built-in basic tracker)."), string.Empty, true);
+        _both = Option("Recommended: Both", "Cloud AI finds who to follow and writes captions; your graphics card follows the target.",
+            "Cheap: cloud AI sees 3 stills to pick targets." + pcNote, string.Empty, _pcAvailable);
+        _local.IsVisible = _pcAvailable;
+        _both.IsVisible = _pcAvailable;
 
         AiMode current = AiSetup.Current();
         if (current == AiMode.LocalOnly && _local.IsEnabled) _local.IsChecked = true;
@@ -183,24 +183,21 @@ public sealed class AiModeWindow : Window
         _next.IsEnabled = false;
         try
         {
-            if (AiSetup.UsesPc(mode) && !LocalAiPackService.IsReady && LocalAiPackManifest.IsPublished)
-            {
-                await DownloadAsync();
-            }
+            if (_setup.NeedsPcDownload(mode) && !await DownloadAsync()) return;
 
-            if (AiSetup.UsesOnline(mode) && !AiSetup.HasStoredKey(SettingsManager.Instance))
+            if (_setup.NeedsOnlineKey(mode))
             {
                 Say("Next: pick your AI company and paste its key.");
-                var keys = new AiSetupWizardWindow(SettingsManager.Instance.AiDefaultUsage?.Vendor ?? AiVendor.Google, null, chooseCompanyFirst: true);
+                var keys = new AiSetupWizardWindow(_setup.PreferredVendor, null, chooseCompanyFirst: true);
                 await keys.ShowDialog<bool?>(this);
-                if (!AiSetup.HasStoredKey(SettingsManager.Instance))
+                if (!_setup.HasOnlineKey)
                 {
                     Say("Not connected yet, so nothing was saved. Press Next to try again.", "AppWarningBrush");
                     return;
                 }
             }
 
-            SettingsManager.Update(s => s.AiMode = mode);
+            if (!await _setup.SaveModeAsync(mode)) return;
             Finished = true;
             Close();
         }
@@ -212,7 +209,7 @@ public sealed class AiModeWindow : Window
 
     private async Task<bool> DownloadAsync()
     {
-        if (!LocalAiPackManifest.IsPublished)
+        if (!_setup.PackPublished)
         {
             Say("The PC download is not available yet. Pick 'Online only' for now.", "AppWarningBrush");
             return false;
@@ -226,7 +223,7 @@ public sealed class AiModeWindow : Window
         Say(size.Length > 0 ? $"Downloading the PC AI ({size})…" : "Downloading the PC AI…");
         try
         {
-            var status = await LocalAiPackService.InstallAsync(p => Dispatcher.UIThread.Post(() =>
+            var status = await _setup.InstallPackAsync(p => Dispatcher.UIThread.Post(() =>
             {
                 if (p.Total > 0) _bar.Value = p.Done * 100.0 / p.Total;
                 Say(p.Problem ?? (p.Total > 0
@@ -258,7 +255,7 @@ public sealed class AiModeWindow : Window
         }
     }
 
-    public static bool SkipsChoice(bool pcAvailable, AiMode saved) => !pcAvailable && saved == AiMode.NotChosen;
+    public static bool SkipsChoice(bool pcAvailable, AiMode saved) => !pcAvailable;
 
     public const string CloudGateTag = "AICLOUDGATE_01";
     public const string OnlineNeededTip = "Needs online AI. You picked 'On this PC only'. Click to change it, or go to Settings › AI › How AI works.";
@@ -282,7 +279,7 @@ public sealed class AiModeWindow : Window
             await keys.ShowDialog<bool?>(owner);
             if (!AiSetup.HasStoredKey(SettingsManager.Instance)) return false;
         }
-        return SettingsManager.Update(s => s.AiMode = AiMode.OnlineOnly);
+        return await new AiModeSetupService().SaveModeAsync(AiMode.OnlineOnly);
     }
 
     public static async Task<bool> RunAsync(Window owner)

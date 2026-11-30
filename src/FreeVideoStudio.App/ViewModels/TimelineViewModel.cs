@@ -94,7 +94,7 @@ public sealed class TimelineViewModel : ViewModelBase
         get => _baseSpeed;
         set
         {
-            if (SetProperty(ref _baseSpeed, Math.Clamp(value, 0.1, 4.0)))
+            if (SetProperty(ref _baseSpeed, PlaybackSpeed.Clamp(value)))
             {
                 UpdateSpeedLabel();
             }
@@ -195,7 +195,7 @@ public sealed class TimelineViewModel : ViewModelBase
 
     public void ApplyMainSpeedPreset(double speed)
     {
-        BaseSpeed = Math.Clamp(speed, 0.1, 4.0);
+        BaseSpeed = PlaybackSpeed.Clamp(speed);
         MainSpeedSliderValue = (int)Math.Round(BaseSpeed * 10.0, MidpointRounding.AwayFromZero);
     }
 
@@ -274,7 +274,7 @@ public sealed class TimelineViewModel : ViewModelBase
             {
                 totalMs += (segStart - cursor) / Math.Max(0.001, baseSpeed);
             }
-            if (Math.Abs(seg.Speed) < 0.001)
+            if (PlaybackSpeed.IsFreeze(seg.Speed))
             {
                 totalMs += (segEnd - segStart);
             }

@@ -2,7 +2,7 @@ namespace FreeVideoStudio.Core.LocalAi;
 
 internal static class LocalAiPackFiles
 {
-    public const bool Released = false;
+    public const bool Released = true;
 
     public static readonly LocalAiPackFile[] All =
     [

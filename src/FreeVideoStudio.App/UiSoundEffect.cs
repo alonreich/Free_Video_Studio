@@ -78,7 +78,18 @@ public static class UiSoundEffect
 
     public static void PlayError() => Play(UiCue.Error);
 
-    public static void Play(UiCue cue)
+    public const string PreviewTag = "SETCLICKPREVIEW_01";
+
+    public static void PlayPreview(int volumePercent)
+    {
+        int v = Math.Clamp(volumePercent, 0, 100);
+        if (v == 0) return;
+        Play(UiCue.Click, v / 100f);
+    }
+
+    public static void Play(UiCue cue) => Play(cue, null);
+
+    private static void Play(UiCue cue, float? gainOverride)
     {
         int i = (int)cue;
         if (i < 0 || i >= CueCount) return;
@@ -87,7 +98,9 @@ public static class UiSoundEffect
         if (FreeVideoStudio.Core.Media.MpvIpcClient.GlobalMuted) return;
         if (Volatile.Read(ref _activeVoices) >= MaxConcurrentVoices) return;
 
-        if (!TryReadSettings(out float gain)) return;
+        float gain;
+        if (gainOverride is { } forced) gain = forced;
+        else if (!TryReadSettings(out gain)) return;
 
         long now = DateTime.UtcNow.Ticks;
         double windowMs = _throttleMs[i] > 0 ? _throttleMs[i] : MinThrottleMs;

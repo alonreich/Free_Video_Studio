@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -136,12 +137,12 @@ public static class ErrorReporter
 
     public static void Show(Window? owner, FreeVideoStudio.Core.Media.ExportFailure failure)
     {
-        _ = ShowAsync(owner, failure);
+        ShowAsync(owner, failure).Forget();
     }
 
     public static void Show(Window? owner, string title, string message, string? rawDetail = null)
     {
-        _ = ShowAsync(owner, title, message, rawDetail);
+        ShowAsync(owner, title, message, rawDetail).Forget();
     }
 
     private static async Task ShowCoreAsync(Window? owner, string title, string message, string? rootCause)

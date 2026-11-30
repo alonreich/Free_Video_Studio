@@ -1,8 +1,9 @@
-using System;
+﻿using System;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Media;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -46,7 +47,7 @@ public partial class VideoMergerWindow
         if (!EnsureEdlLoaded(t, play))
         {
             _ = SeekInternal(t);
-            if (play is bool p) _ = ipc.SetPropertyAsync("pause", p ? "no" : "yes");
+            if (play is bool p) ipc.SetPropertyAsync("pause", p ? "no" : "yes").Forget();
             _edlLoadTarget = t;
             _clipLoadGraceTicks = SeekGraceTicks;
         }
@@ -75,7 +76,7 @@ public partial class VideoMergerWindow
         if (ipc == null || idx < 0 || idx >= _timeline.Clips.Count) return;
         _pendingMiddleSeekPath = null;
         _autoAdvanceArmed = false;
-        _ = ipc.SetPropertyAsync("mute", _previewMuted ? "yes" : "no");
+        ipc.SetPropertyAsync("mute", _previewMuted ? "yes" : "no").Forget();
         SeekMerged(_timeline.ToMerged(idx, src), play);
     }
 
@@ -129,7 +130,7 @@ public partial class VideoMergerWindow
             && ((ipc.IsEof && merged >= total - 0.25) || merged >= total - 0.03) && (!ipc.IsPaused || ipc.IsEof))
         {
             _mergedEndReached = true;
-            _ = ipc.SetPropertyAsync("pause", "yes");
+            ipc.SetPropertyAsync("pause", "yes").Forget();
             merged = total;
         }
 
@@ -339,7 +340,7 @@ public partial class VideoMergerWindow
         SetThumbnailAtMerged(merged, announce: false);
         Canvas.SetLeft(marker, MainWindow.ClampTimelineCameraLeft(cx, w));
 
-        _ = _videoHost?.IpcClient?.SetPropertyAsync("pause", "yes");
+        _videoHost?.IpcClient?.SetPropertyAsync("pause", "yes").Forget();
         SeekMerged(merged, play: false);
     }
 
@@ -363,18 +364,18 @@ public partial class VideoMergerWindow
         bool destructive = false;
         if (!HasCustomThumbnail)
         {
-            label = " SET THUMBNAIL ";
+            label = "SET THUMBNAIL";
             tip = "Save the exact frame you are looking at right now as the cover picture of the merged video. It replaces clip 1's own cover intro.";
         }
         else if (IsPlayheadOnThumbnail())
         {
-            label = " REMOVE THUMBNAIL ";
+            label = "REMOVE THUMBNAIL";
             tip = "You are parked on your cover frame. Press to clear it; clip 1's own cover intro is used again.";
             destructive = true;
         }
         else
         {
-            label = " MOVE THUMBNAIL HERE ";
+            label = "MOVE THUMBNAIL HERE";
             tip = "Move the cover picture to the frame you are looking at now.";
         }
 

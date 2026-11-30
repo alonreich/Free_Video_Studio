@@ -43,15 +43,28 @@ public partial class PhaseOverlayControl : UserControl
 
     public event EventHandler? CancelRequested;
 
+    private Button? _cancelProcessButton;
+
+    private void OnKeepExportingClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => _cancelProcessButton?.Flyout?.Hide();
+
+    private void OnCancelFlyoutOpened(object? sender, EventArgs e)
+    {
+        if (sender is not Flyout { Content: Avalonia.LogicalTree.ILogical content }) return;
+        var keep = Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(content).OfType<Button>().FirstOrDefault(b => b.Name == "KeepExportingButton");
+        if (keep != null) Avalonia.Threading.Dispatcher.UIThread.Post(() => keep.Focus(Avalonia.Input.NavigationMethod.Tab));
+    }
+
     private void InitializeComponent()
     {
         AvaloniaXamlLoader.Load(this);
+        var cancelProcessBtn = this.FindControl<Button>("CancelProcessButton");
+        _cancelProcessButton = cancelProcessBtn;
         var confirmCancelBtn = this.FindControl<Button>("ConfirmCancelProcessButton");
         if (confirmCancelBtn != null)
         {
             confirmCancelBtn.Click += (s, e) =>
             {
-                (this.FindControl<Button>("CancelProcessButton"))?.Flyout?.Hide();
+                cancelProcessBtn?.Flyout?.Hide();
                 HandleTerminalState("CANCEL");
                 CancelRequested?.Invoke(this, EventArgs.Empty);
             };

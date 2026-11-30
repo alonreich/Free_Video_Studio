@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using FreeVideoStudio.App.Services;
 using FreeVideoStudio.App.ViewModels;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -103,8 +104,8 @@ public partial class MusicWizardWindow
             if (lanes.LaneAHost != null) lanes.LaneAHost.SizeChanged += (_, _) => ApplyPartAxisLayout();
             if (lanes.LaneBHost != null) lanes.LaneBHost.SizeChanged += (_, _) => ApplyPartAxisLayout();
         }
-        Vm.UndoCommand = new RelayCommand(() => _ = StepWizardHistoryAsync(undo: true));
-        Vm.RedoCommand = new RelayCommand(() => _ = StepWizardHistoryAsync(undo: false));
+        Vm.UndoCommand = new RelayCommand(() => StepWizardHistoryAsync(undo: true).Forget());
+        Vm.RedoCommand = new RelayCommand(() => StepWizardHistoryAsync(undo: false).Forget());
     }
 
     private bool MountWarmFilmstrip(Image target, string path, double startSec, double durSec, int frames, int loadVersion)

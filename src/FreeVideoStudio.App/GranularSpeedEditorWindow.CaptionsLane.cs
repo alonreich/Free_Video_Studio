@@ -15,6 +15,7 @@ using FreeVideoStudio.App.Infrastructure;
 using FreeVideoStudio.App.Services;
 using FreeVideoStudio.Core.Infrastructure;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -593,6 +594,6 @@ public partial class GranularSpeedEditorWindow
             if (AiCommentaryBtnCtl is { } button) button.IsEnabled = true;
         }
         if (retryAfterFix)
-            Dispatcher.UIThread.Post(() => _ = RegenerateCaptionLineAsync(lineId, startSec, endSec));
+            Dispatcher.UIThread.Post(() => RegenerateCaptionLineAsync(lineId, startSec, endSec).Forget());
     }
 }

@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using FreeVideoStudio.Core.Infrastructure;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -50,7 +51,7 @@ public partial class MusicWizardWindow
             targetDir = Infrastructure.MemeDirectory.GetMusicRoot();
         }
 
-        _ = ScanDirectoryForMusicAsync(targetDir);
+        ScanDirectoryForMusicAsync(targetDir).Forget();
     }
 
     private async Task ScanDirectoryForMusicAsync(string directoryPath)
@@ -107,7 +108,7 @@ public partial class MusicWizardWindow
             ApplyTrackFilterAndSort();
 
             foreach (var item in tracks)
-                _ = ProbeTrackInfoAsync(item, cts.Token);
+                ProbeTrackInfoAsync(item, cts.Token).Forget();
         }
         catch (OperationCanceledException swallowed10)
         {

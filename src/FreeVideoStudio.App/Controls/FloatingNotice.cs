@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App.Controls;
 
@@ -163,7 +164,7 @@ public static class FloatingNotice
             label.Text = text;
             Avalonia.Automation.AutomationProperties.SetName(pill, text);
             Place(host, pill, anchor);
-            _ = AnimateAsync(st, host, pill, anchor, HoldMsFor(kind, text));
+            AnimateAsync(st, host, pill, anchor, HoldMsFor(kind, text)).Forget();
         }
         catch (Exception ex) { SafeLog($"ShowCore failed: {ex.Message}"); }
     }

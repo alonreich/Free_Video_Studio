@@ -1,6 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -107,7 +108,7 @@ public partial class AvaloniaApp : Application
             if (!isInstallWorker && !isCleanupWorker)
             {
                 StartSharedMasterVolume(desktop);
-                _ = Infrastructure.MemeDirectory.StartLegacyMigration();
+                Infrastructure.MemeDirectory.StartLegacyMigration().Forget();
             }
 
             if (isInstallWorker || isCleanupWorker)
@@ -182,7 +183,7 @@ public partial class AvaloniaApp : Application
                         RuntimeLog.Fail("Upgrade health check", "The main window could not be built: " + ex);
                         System.Environment.Exit(1);
                     }
-                    _ = System.Threading.Tasks.Task.Run(async () =>
+                    System.Threading.Tasks.Task.Run(async () =>
                     {
                         try
                         {
@@ -194,13 +195,13 @@ public partial class AvaloniaApp : Application
                             RuntimeLog.Fail("Upgrade health check", ex.ToString());
                             System.Environment.Exit(1);
                         }
-                    });
+                    }).Forget();
                 }
                 else
                 {
                     if (!isHealthCheck) Services.StartupCrashGuard.OnMainWindowStarting();
                     desktop.MainWindow = new MainWindow();
-                    desktop.MainWindow.Opened += (_, _) => { _ = Services.StartupCrashGuard.MarkStableAsync(); };
+                    desktop.MainWindow.Opened += (_, _) => { Services.StartupCrashGuard.MarkStableAsync().Forget(); };
                     desktop.Exit += (_, _) => Services.StartupCrashGuard.MarkGood();
                     if (isHealthCheck)
                     {

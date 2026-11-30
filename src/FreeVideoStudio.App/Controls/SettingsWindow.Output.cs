@@ -6,12 +6,13 @@ using FreeVideoStudio.App.Infrastructure;
 using FreeVideoStudio.App.ViewModels;
 using FreeVideoStudio.Core.Infrastructure;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App.Controls;
 
 public partial class SettingsWindow
 {
-    private void OnChangeSaveFolder(object? sender, RoutedEventArgs e) => _ = ChangeSaveFolderAsync();
+    private void OnChangeSaveFolder(object? sender, RoutedEventArgs e) => ChangeSaveFolderAsync().Forget();
 
     private async System.Threading.Tasks.Task ChangeSaveFolderAsync()
     {
@@ -22,7 +23,7 @@ public partial class SettingsWindow
     private void OnResetSaveFolder(object? sender, RoutedEventArgs e) { Vm.SaveFolder = ""; Vm.OutputFilesStatus = ""; }
     private void OnResetMainOutputBaseName(object? sender, RoutedEventArgs e) => Vm.MainOutputBaseName = OutputFileNaming.MainDefaultBaseName;
 
-    private void OnBrowseMusicFolder(object? sender, RoutedEventArgs e) => _ = BrowseMusicFolderAsync();
+    private void OnBrowseMusicFolder(object? sender, RoutedEventArgs e) => BrowseMusicFolderAsync().Forget();
 
     private async System.Threading.Tasks.Task BrowseMusicFolderAsync()
     {
@@ -34,7 +35,7 @@ public partial class SettingsWindow
 
     private void OnResetMusicFolder(object? sender, RoutedEventArgs e) => Vm.MusicFolder = "";
 
-    private void OnChangeMemeFolder(object? sender, RoutedEventArgs e) => _ = ChangeMemeFolderAsync();
+    private void OnChangeMemeFolder(object? sender, RoutedEventArgs e) => ChangeMemeFolderAsync().Forget();
 
     private async System.Threading.Tasks.Task ChangeMemeFolderAsync()
     {
