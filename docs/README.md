@@ -107,6 +107,7 @@ logs\
     console.log                       Python, DevSandbox, Harness, DesktopPreview, MergerDesktop,
     <Suite>.trx                       MergerSilentDesktop, Media, DecoderSoak, NativeSmoke
     work\                             everything the suite generates (media, app state, exports, fixtures)
+  Qa_Results\<TestFile>.log           tests\run-qa-tests.cmd: one latest result per QA test file; <TestFile>\ holds its TRX and work\
 ```
 
 * **One latest result per suite, no junk.** Running a suite replaces ITS folder (and only its folder) before

@@ -2,6 +2,7 @@
 using System.Globalization;
 using Avalonia.Controls;
 using FreeVideoStudio.App.Controls;
+using FreeVideoStudio.Core.Media;
 
 namespace FreeVideoStudio.App;
 
@@ -69,5 +70,5 @@ internal static class SpeedPresetButtons
         return speed.ToString("0.0x", CultureInfo.InvariantCulture);
     }
 
-    private static double ClampSpeed(double speed) => Math.Clamp(speed, 0.1, 4.0);
+    private static double ClampSpeed(double speed) => PlaybackSpeed.Clamp(speed);
 }

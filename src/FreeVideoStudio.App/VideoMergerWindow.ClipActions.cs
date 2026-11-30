@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -26,7 +27,7 @@ public partial class VideoMergerWindow
         if (FocusManager?.GetFocusedElement() is TextBox or NumericUpDown) return;
         if (SelectedQueueIndices().Count == 0) return;
         e.Handled = true;
-        _ = RequestRemoveSelectedAsync();
+        RequestRemoveSelectedAsync().Forget();
     }
 
     private Task RequestRemoveSelectedAsync() => RequestRemoveClipsAsync(SelectedQueueClipIds());
@@ -189,7 +190,7 @@ public partial class VideoMergerWindow
         down.Click += (_, _) => MoveQueueClips(ids, 1);
         var remove = new MenuItem { Header = "Remove from list   (Delete)" };
         remove.Classes.Add("Danger");
-        remove.Click += (_, _) => _ = RequestRemoveClipsAsync(ids);
+        remove.Click += (_, _) => RequestRemoveClipsAsync(ids).Forget();
         var menu = new ContextMenu { ItemsSource = new object[] { up, down, new Separator(), remove } };
         menu.Open(target);
     }

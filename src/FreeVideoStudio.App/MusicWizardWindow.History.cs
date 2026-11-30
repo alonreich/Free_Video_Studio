@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using FreeVideoStudio.App.Infrastructure;
 using FreeVideoStudio.Core.Undo;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -99,7 +100,7 @@ public partial class MusicWizardWindow
         if (command == HistoryCommand.None) return;
 
         e.Handled = true;
-        _ = StepWizardHistoryAsync(command == HistoryCommand.Undo);
+        StepWizardHistoryAsync(command == HistoryCommand.Undo).Forget();
     }
 
     private async Task StepWizardHistoryAsync(bool undo)
@@ -180,7 +181,7 @@ public partial class MusicWizardWindow
 
         OnPlaylistChanged();
         if (_playlist.Count == 0 && _currentStep != StepChoose)
-            _ = OnBackClickedAsync(this, new RoutedEventArgs());
+            OnBackClickedAsync(this, new RoutedEventArgs()).Forget();
 
         _history.ReplaceCurrent(CaptureWizardSnapshot());
         return Task.FromResult(false);

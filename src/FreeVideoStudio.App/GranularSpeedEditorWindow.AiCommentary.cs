@@ -10,6 +10,7 @@ using FreeVideoStudio.App.Infrastructure;
 using FreeVideoStudio.App.Services;
 using FreeVideoStudio.Core.Infrastructure;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -46,7 +47,7 @@ public partial class GranularSpeedEditorWindow
             if (_aiCommentaryRunning && !_closeDuringCommentaryConfirmed)
             {
                 e.Cancel = true;
-                _ = ConfirmCloseDuringCommentaryAsync();
+                ConfirmCloseDuringCommentaryAsync().Forget();
                 return;
             }
             _aiCommentaryCts.Cancel();
@@ -179,7 +180,7 @@ public partial class GranularSpeedEditorWindow
 
         if (!AppSettings.ConsentCovers(settings.AiCommentaryCloudConsent, settings.AiCommentaryCloudConsentVendor, vendor))
         {
-            SettingsManager.Update(s => { s.AiCommentaryCloudConsent = true; s.AiCommentaryCloudConsentVendor = vendor; });
+            SettingsManager.UpdateOrReport(s => { s.AiCommentaryCloudConsent = true; s.AiCommentaryCloudConsentVendor = vendor; }, "Your AI Commentary permission");
         }
         return Task.FromResult(true);
     }
@@ -526,7 +527,7 @@ public partial class GranularSpeedEditorWindow
         if (retryAfterFix)
         {
             RuntimeLog.Info("AiCommentary", $"{AiAccountFix.Tag}: the AI account was fixed; starting AI Commentary again.");
-            Dispatcher.UIThread.Post(() => _ = OnAiCommentaryClickedAsync());
+            Dispatcher.UIThread.Post(() => OnAiCommentaryClickedAsync().Forget());
         }
     }
 
@@ -545,7 +546,7 @@ public partial class GranularSpeedEditorWindow
         SetPlayheadFromScrub(relStartMs);
         if (_videoHost?.IpcClient != null)
         {
-            _ = _videoHost.IpcClient.SetPropertyAsync("pause", "no");
+            _videoHost.IpcClient.SetPropertyAsync("pause", "no").Forget();
         }
 
         Notify("AI Commentary ready — review captions in preview, then ACCEPT & APPLY or DISCARD.");
@@ -615,7 +616,7 @@ public partial class GranularSpeedEditorWindow
         var ipc = _videoHost?.IpcClient;
         string? previous = _liveCaptionsAssPath;
         _liveCaptionsAssPath = null;
-        if (ipc != null && previous != null) _ = ipc.RemoveSubtitlesAsync();
+        if (ipc != null && previous != null) ipc.RemoveSubtitlesAsync().Forget();
 
         if (ipc != null && track != null && track.Lines is { Count: > 0 })
         {
@@ -625,7 +626,7 @@ public partial class GranularSpeedEditorWindow
                 if (sw <= 0 || sh <= 0) { sw = 1920; sh = 1080; }
                 var (ow, oh) = CaptionAssWriter.ExportCanvas(_edit.IsMergeMode, _edit.IsMobileFormat, sw, sh);
                 if (_edit.IsMobileFormat && _previewHudRects == null)
-                    _ = EnsurePreviewHudRectsLoadedAsync(track);
+                    EnsurePreviewHudRectsLoadedAsync(track).Forget();
 
                 string assPath = Path.Combine(Path.GetTempPath(), $"fvs_captions_live_{Guid.NewGuid():N}.ass");
                 CaptionAssWriter.WriteToFile(
@@ -637,7 +638,7 @@ public partial class GranularSpeedEditorWindow
                     isPortrait: _edit.IsMobileFormat,
                     hudRects: _edit.IsMobileFormat ? _previewHudRects : null,
                     baseOffsetSec: 0.0);
-                _ = ipc.AddSubtitlesAsync(assPath);
+                ipc.AddSubtitlesAsync(assPath).Forget();
                 _liveCaptionsAssPath = assPath;
             }
             catch (Exception ex)

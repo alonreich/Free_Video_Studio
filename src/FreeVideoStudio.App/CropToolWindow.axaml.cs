@@ -29,6 +29,7 @@ using HudRole = FreeVideoStudio.Core.Editing.CropHudRole;
 
 using static FreeVideoStudio.App.Infrastructure.ColorMath;
 using static FreeVideoStudio.App.Infrastructure.CropGeometry;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -545,7 +546,7 @@ public partial class CropToolWindow : Window, System.ComponentModel.INotifyDataE
             if (validInitial != null)
             {
                 combo.SelectedItem = validInitial;
-                _ = OnProfileChosenAsync(validInitial);
+                OnProfileChosenAsync(validInitial).Forget();
             }
             else
             {
@@ -1155,7 +1156,7 @@ public partial class CropToolWindow : Window, System.ComponentModel.INotifyDataE
             RuntimeLog.Debug("CROP", $"Snapshot path: {output}; source video path: {_videoPath}");
             await LoadSnapshotAsync(output);
             ShowSnapshotPanel();
-            _ = RefreshRehydratedThumbnailsAsync();
+            RefreshRehydratedThumbnailsAsync().Forget();
         }
         catch (Exception ex)
         {

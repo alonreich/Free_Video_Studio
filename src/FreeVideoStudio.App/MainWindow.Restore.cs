@@ -12,6 +12,7 @@ using FreeVideoStudio.App.Models;
 using FreeVideoStudio.Core.Infrastructure;
 using FreeVideoStudio.Core.Media;
 using FreeVideoStudio.Core.Project;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -350,7 +351,7 @@ public partial class MainWindow
         if (state["applyPeakFlattening"] is JsonNode peakNode) _applyPeakFlattening = peakNode.GetValue<bool>();
         if (state["gameplayLoudnessLufs"] is JsonNode lufsNode) _gameplayLoudnessLufs = lufsNode.GetValue<double>();
         FreeVideoStudio.Core.Media.VideoLoudnessCache.Set(videoPath, _gameplayLoudnessLufs);
-        if (_gameplayLoudnessLufs is null) _ = RunAudioPeakCheckAsync(videoPath);
+        if (_gameplayLoudnessLufs is null) RunAudioPeakCheckAsync(videoPath).Forget();
 
         var kills = new List<double>();
         if (state["aiEliminations"] is JsonArray killArray)
@@ -358,7 +359,7 @@ public partial class MainWindow
                 if (node != null && double.TryParse(node.ToString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double t))
                     kills.Add(t);
         if (kills.Count > 0) SetAiEliminations(kills);
-        else if (SettingsManager.Instance.AiEliminationTrackerEnabled) _ = RunAiEliminationScanAsync(videoPath);
+        else if (SettingsManager.Instance.AiEliminationTrackerEnabled) RunAiEliminationScanAsync(videoPath).Forget();
 
         double playheadSec = state["playheadSec"]?.GetValue<double>() ?? 0;
         if (metadataReady && playheadSec > 0 && ActiveVideoHost?.IpcClient is { } ipc && playheadSec < ipc.Duration)

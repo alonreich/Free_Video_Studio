@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -21,7 +22,7 @@ public static class WindowBoundsHelper
         public void SwitchTo(string key) => SwitchImpl?.Invoke(key);
     }
 
-    public static BoundsTracker Track(Window window, string key, string? seedFromKey = null, bool fitDisplayOnFirstRun = false, double capFraction = WindowPlacement.EditorCap, double firstRunMaxWidthDip = double.PositiveInfinity)
+    public static BoundsTracker Track(Window window, string key, string? seedFromKey = null, bool fitDisplayOnFirstRun = false, double capFraction = WindowPlacement.EditorCap, double firstRunMaxWidthDip = double.PositiveInfinity, Func<string, bool>? firstSwitchFit = null)
     {
         var tracker = new BoundsTracker(key);
         PixelPoint? appliedPosition = null;
@@ -129,7 +130,8 @@ public static class WindowBoundsHelper
                 var state = Core.Ipc.SessionStateWriter.For().ReadSnapshot();
                 if (sessionBounds.TryGetValue(newKey, out var remembered)) state[newKey] = remembered.DeepClone();
                 bool applied = ApplyBounds(window, state, newKey, newKey, capFraction);
-                if (!applied)
+                bool fittedByCaller = !applied && firstSwitchFit?.Invoke(newKey) == true;
+                if (!applied && !fittedByCaller)
                 {
                     if (window.WindowState != WindowState.Normal) window.WindowState = WindowState.Normal;
                     var display = WindowPlacement.DisplayOf(window) ?? WindowPlacement.HomeDisplay(window, null, state);
@@ -325,7 +327,7 @@ public static class WindowBoundsHelper
             last.Value = fingerprint;
 
             writer.Enqueue(new JsonObject { [key] = bounds });
-            _ = ObserveCloseFlushAsync(writer, key);
+            ObserveCloseFlushAsync(writer, key).Forget();
         }
         catch (System.Exception ex) { RuntimeLog.Swallowed(ex); }
         finally { t_inCloseSave = false; }

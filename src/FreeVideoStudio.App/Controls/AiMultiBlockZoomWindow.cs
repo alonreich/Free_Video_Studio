@@ -139,13 +139,13 @@ public sealed class AiMultiBlockZoomWindow : Window
         };
         root.Children.Add(scroller);
 
-        if (AiSetup.UsesOnline(mode))
+        if (AiSetup.UsesOnline(mode) && AiSetup.PcAvailable)
         {
             _localFreeCheck = new CheckBox
             {
                 Content = neuralPackReady
-                    ? "Use free PC tracking instead of cloud AI (zero cloud calls)"
-                    : "Use free PC tracking (built-in basic scan/tracker, zero cloud calls)",
+                    ? "Use the free PC AI on your graphics card instead of cloud AI (nothing sent online)"
+                    : $"Use the free PC AI on your graphics card (one-time download{(AiSetup.PackSizeText().Length > 0 ? ", " + AiSetup.PackSizeText() : string.Empty)})",
                 IsChecked = false,
             };
             _localFreeCheck.IsCheckedChanged += (_, _) => UpdateSummary();
@@ -208,7 +208,7 @@ public sealed class AiMultiBlockZoomWindow : Window
     {
         var selected = SelectedEntries();
         bool localFree = _localFreeCheck?.IsChecked == true || !AiSetup.UsesOnline(_mode);
-        var est = MultiBlockZoomPlan.EstimateBatch(selected, _mode, localFree, _u1Vendor, _u1Model, _u2Vendor, _u2Model, _u1Key, _u2Key);
+        var est = MultiBlockZoomPlan.EstimateBatch(selected, _mode, localFree, _u1Vendor, _u1Model, _u2Vendor, _u2Model, _u1Key, _u2Key, AiSetup.TracksOnPc(_mode));
         _summaryText.Text = est.PlainSummary;
         _startBtn.IsEnabled = selected.Count > 0;
     }

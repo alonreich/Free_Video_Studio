@@ -1,6 +1,7 @@
 ﻿using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using FreeVideoStudio.Core.Infrastructure;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.Core.Ipc;
 
@@ -109,7 +110,7 @@ public sealed class SessionStateWriter
         lock (_gate)
         {
             JsonObject result = live ?? _primed?.DeepClone().AsObject() ?? new JsonObject();
-            if (live == null && _primed == null) _ = PrimeAsync();
+            if (live == null && _primed == null) PrimeAsync().Forget();
             Overlay(result, _unacknowledged);
             Overlay(result, _inFlight);
             Overlay(result, _pending);

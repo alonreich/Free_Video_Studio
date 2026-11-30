@@ -73,7 +73,7 @@ public sealed class UxAudit2Tests
         Assert.DoesNotContain("Button.Flyout", removeButton);
         Assert.DoesNotContain("Cannot be undone", removeButton);
         string code = Src("VideoMergerWindow.axaml.cs");
-        Assert.Contains("_ = RequestRemoveClipsAsync(TakeToolbarRemoveIds());", code);
+        Assert.Contains("RequestRemoveClipsAsync(TakeToolbarRemoveIds()).Forget();", code);
     }
 
     [Fact]

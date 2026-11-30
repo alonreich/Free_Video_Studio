@@ -31,7 +31,9 @@ public sealed record AiZoomStartOptions(
     int EligibleMultiBlockCount = 0,
     bool CanUseCloudDiscovery = true,
     string? MultiBlockSummary = null,
-    bool HasWorkingKey = true);
+    bool HasWorkingKey = true,
+    bool PcAiAvailable = true,
+    bool PcAiReady = true);
 
 public sealed record AiZoomStartResult(AiZoomStartChoice Choice, string Description);
 
@@ -40,7 +42,10 @@ public sealed class AiZoomStartWindow : Window
     public const string FixTag = "AIZOOMSTART_01";
     public const string FreeLine = "Free. Nothing is sent online.";
     public const string CloudTrackerHeading = "Cloud AI Tracker";
-    public const string LocalSelectHeading = "Let me select (free, runs on this PC)";
+    public const string LocalSelectHeading = "Let me select (free, uses your graphics card)";
+
+    public static string LocalSelectCost(bool pcAiReady, string packSize)
+        => pcAiReady ? FreeLine : $"Free. Needs a one-time download of the PC AI first{(packSize.Length > 0 ? $" ({packSize})" : string.Empty)}.";
 
     private readonly List<(RadioButton Radio, AiZoomStartChoice Choice, string Cost)> _choices = new();
     private readonly TextBlock _cost;
@@ -55,7 +60,7 @@ public sealed class AiZoomStartWindow : Window
         if (hasCloud) return AiZoomStartChoice.FindForMe;
         if (o.HasWorkingKey && AiSetup.UsesOnline(o.Mode) && !string.IsNullOrWhiteSpace(o.FindCost) && !o.BoxRunsOnThisPc)
             return AiZoomStartChoice.FindForMe;
-        return AiZoomStartChoice.LocalSelect;
+        return o.PcAiAvailable ? AiZoomStartChoice.LocalSelect : AiZoomStartChoice.FindForMe;
     }
 
     public AiZoomStartWindow(AiZoomStartOptions options)
@@ -97,9 +102,12 @@ public sealed class AiZoomStartWindow : Window
                 findCost);
         }
 
-        Add(root, AiZoomStartChoice.LocalSelect,
-            LocalSelectHeading,
-            FreeLine);
+        if (options.PcAiAvailable)
+        {
+            Add(root, AiZoomStartChoice.LocalSelect,
+                LocalSelectHeading,
+                LocalSelectCost(options.PcAiReady, AiSetup.PackSizeText()));
+        }
 
         if (options.EligibleMultiBlockCount >= 2)
         {

@@ -11,6 +11,7 @@ using FreeVideoStudio.App.Interop;
 using FreeVideoStudio.Core.Media;
 using System.Runtime.CompilerServices;
 using FreeVideoStudio.App.Interop.D3D;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -1713,9 +1714,12 @@ public sealed class MpvVideoView : Control, IDisposable
         }
     }
 
-    protected override async void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    private int _attachGeneration;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        int generation = ++_attachGeneration;
 
         var elementVisual = ElementComposition.GetElementVisual(this);
         if (elementVisual == null) return;
@@ -1730,19 +1734,32 @@ public sealed class MpvVideoView : Control, IDisposable
 
         UpdateCachedSize();
 
-        if (_gpuInterop == null)
-        {
-            try
-            {
-                _gpuInterop = await compositor.TryGetCompositionGpuInterop();
-            }
-            catch (System.Exception __ex) { RuntimeLog.Swallowed(__ex); }
-        }
+        if (_gpuInterop == null) AcquireGpuInteropAsync(compositor, generation).Forget();
     }
+
+    private async Task AcquireGpuInteropAsync(Compositor compositor, int generation)
+    {
+        ICompositionGpuInterop? interop;
+        try
+        {
+            interop = await compositor.TryGetCompositionGpuInterop();
+        }
+        catch (System.Exception __ex)
+        {
+            RuntimeLog.Swallowed(__ex);
+            return;
+        }
+        if (!GpuInteropStillCurrent(generation, compositor)) return;
+        _gpuInterop = interop;
+    }
+
+    private bool GpuInteropStillCurrent(int generation, Compositor compositor)
+        => generation == _attachGeneration && ReferenceEquals(_surfaceVisual?.Compositor, compositor);
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        _attachGeneration++;
         ElementComposition.SetElementChildVisual(this, null);
         _drawingSurface = null;
         _surfaceVisual = null;
@@ -2278,7 +2295,7 @@ public sealed class MpvVideoView : Control, IDisposable
         {
             try
             {
-                if (image is IAsyncDisposable ad) _ = ad.DisposeAsync();
+                if (image is IAsyncDisposable ad) ad.DisposeAsync().Forget();
                 else if (image is IDisposable d) d.Dispose();
             }
             catch (System.Exception ex) { RuntimeLog.SwallowedThrottled(ex); }
@@ -2552,20 +2569,9 @@ public sealed class MpvVideoView : Control, IDisposable
         }
     }
 
-    ~MpvVideoView()
-    {
-        Dispose(false);
-    }
-
-    public void Dispose()
-    {
-        Dispose(true);
-        GC.SuppressFinalize(this);
-    }
-
     private bool _isDisposed;
 
-    private void Dispose(bool disposing)
+    public void Dispose()
     {
         var inFlight = _shutdownCoordinator.Pending ?? _activeNativeReleaseTask;
         if (inFlight != null)
@@ -2575,49 +2581,6 @@ public sealed class MpvVideoView : Control, IDisposable
         }
         if (_isDisposed) return;
         _isDisposed = true;
-
-        if (!disposing)
-        {
-            try
-            {
-                if (_dxInteropDevice != nint.Zero && WglInterop.wglDXCloseDeviceNV != null)
-                {
-                    WglInterop.wglDXCloseDeviceNV(_dxInteropDevice);
-                    _dxInteropDevice = nint.Zero;
-                }
-                if (_hglrc != nint.Zero)
-                {
-                    WglInterop.wglDeleteContext(_hglrc);
-                    _hglrc = nint.Zero;
-                }
-                if (_dummyHdc != nint.Zero && _dummyHwnd != nint.Zero)
-                {
-                    WglInterop.ReleaseDC(_dummyHwnd, _dummyHdc);
-                    _dummyHdc = nint.Zero;
-                }
-                if (_dummyHwnd != nint.Zero)
-                {
-                    WglInterop.DestroyWindow(_dummyHwnd);
-                    _dummyHwnd = nint.Zero;
-                }
-                if (_mpvHandle != nint.Zero)
-                {
-                    MpvWrapper.mpv_terminate_destroy(_mpvHandle);
-                    _mpvHandle = nint.Zero;
-                }
-                if (_openglLibrary != nint.Zero)
-                {
-                    NativeLibrary.Free(_openglLibrary);
-                    _openglLibrary = nint.Zero;
-                }
-                if (_gcHandle.IsAllocated)
-                {
-                    _gcHandle.Free();
-                }
-            }
-            catch (System.Exception __ex) { RuntimeLog.Swallowed(__ex); }
-            return;
-        }
 
         _swDisposing = true;
         _disposing = true;

@@ -47,7 +47,7 @@ public static class MergeClipGraph
         var filters = new List<string>();
         double origin = keepStartSec;
         double keepSec = Math.Max(0.001, keepEndSec - keepStartSec);
-        double speed = baseSpeed > 0.001 && double.IsFinite(baseSpeed) ? baseSpeed : 1.0;
+        double speed = PlaybackSpeed.UsableOrNormal(baseSpeed);
 
         string ts = MergerWorker.TrimStartSec(keepStartSec).ToString("F6", ci);
         string te = keepEndSec.ToString("F6", ci);

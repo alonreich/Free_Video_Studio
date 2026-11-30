@@ -6,6 +6,7 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Media;
 using FreeVideoStudio.App.Services;
 using Path = Avalonia.Controls.Shapes.Path;
+using FreeVideoStudio.Core.Media;
 
 namespace FreeVideoStudio.App;
 
@@ -130,7 +131,7 @@ public partial class VoiceOverWindow
     {
         _trimStartSec = trimStartSec;
         _trimEndSec = trimEndSec;
-        _baseSpeed = Math.Clamp(baseSpeed, 0.1, 4.0);
+        _baseSpeed = PlaybackSpeed.Clamp(baseSpeed);
         _speedSegments.Clear();
         if (segments != null) _speedSegments.AddRange(segments);
         _speedSegments.Sort((a, b) => a.StartMs.CompareTo(b.StartMs));

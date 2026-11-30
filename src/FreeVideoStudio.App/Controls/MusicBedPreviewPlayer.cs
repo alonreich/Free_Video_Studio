@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using System.Threading.Tasks;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App.Controls;
 
@@ -161,21 +162,21 @@ public sealed class MusicBedPreviewPlayer : IDisposable
         if (client != null && _follower.IsPlaying && _wantedAf != _appliedAf)
         {
             _appliedAf = _wantedAf;
-            _ = client.SetPropertyAsync("af", _wantedAf);
+            client.SetPropertyAsync("af", _wantedAf).Forget();
         }
         var decision = _follower.Decide(bed.Plan, clock, frame.Playing, frame.VideoSeeking, frame.AllowStart,
             EstimatedPositionSec, client?.IsSeeking ?? false, Environment.TickCount64);
         switch (decision.Action)
         {
             case BedPreviewAction.Start:
-                _ = StartAsync(decision.Path!, decision.PositionSec);
+                StartAsync(decision.Path!, decision.PositionSec).Forget();
                 break;
             case BedPreviewAction.Seek:
                 _clock.Reset();
-                _ = client?.SendCommandAsync("seek", decision.PositionSec, "absolute");
+                client?.SendCommandAsync("seek", decision.PositionSec, "absolute").Forget();
                 break;
             case BedPreviewAction.Stop:
-                _ = StopPlaybackAsync();
+                StopPlaybackAsync().Forget();
                 break;
         }
     }
@@ -248,7 +249,7 @@ public sealed class MusicBedPreviewPlayer : IDisposable
     {
         if (hold == _heldForMeme) return;
         _heldForMeme = hold;
-        _ = _client?.SetPropertyAsync("pause", hold ? "yes" : "no");
+        _client?.SetPropertyAsync("pause", hold ? "yes" : "no").Forget();
     }
 
     public void Stop()
@@ -256,7 +257,7 @@ public sealed class MusicBedPreviewPlayer : IDisposable
         _heldForMeme = false;
         bool wasPlaying = _follower.IsPlaying;
         _follower.NotifyStopped();
-        if (wasPlaying) _ = StopPlaybackAsync();
+        if (wasPlaying) StopPlaybackAsync().Forget();
     }
 
     private bool _memeMuted;
@@ -272,7 +273,7 @@ public sealed class MusicBedPreviewPlayer : IDisposable
 
     private double CurrentGain() => _memeMuted ? 0.0 : GainSource?.Invoke() ?? _result?.MusicVolume ?? 1.0;
 
-    public void ApplyGain() => _ = _client?.ApplyPreviewGainAsync(CurrentGain());
+    public void ApplyGain() => _client?.ApplyPreviewGainAsync(CurrentGain()).Forget();
 
     private void OnMasterVolumeChanged(int volume) => ApplyGain();
 

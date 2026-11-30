@@ -19,6 +19,7 @@ using System.Threading.Tasks;
 using Avalonia.Input;
 using Avalonia.Threading;
 using System;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -226,9 +227,9 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
 
         _projectSession.StateChanged += (_, _) => RefreshProjectTitle();
         _projectSession.DocumentApplied += (_, document) => OnProjectDocumentApplied(document);
-        _projectSession.ProjectVideoChanged += (_, path) => _ = ShowProjectVideoAsync(path);
+        _projectSession.ProjectVideoChanged += (_, path) => ShowProjectVideoAsync(path).Forget();
 
-        this.Opened += (s, e) => { _ = FreeVideoStudio.App.Services.UpdateService.RunStartupCheckAsync(this); };
+        this.Opened += (s, e) => { FreeVideoStudio.App.Services.UpdateService.RunStartupCheckAsync(this).Forget(); };
     }
 
     private void OnVideoHandedOffFromAnotherLaunch(string path)
@@ -264,11 +265,11 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
 
     private void PopulateMemeComboBox()
     {
-        _ = RefreshMemeLibraryAsync().ContinueWith(
+        RefreshMemeLibraryAsync().ContinueWith(
             t => RuntimeLog.Fail("Memes", $"Meme library refresh failed: {t.Exception?.GetBaseException().Message}"),
             System.Threading.CancellationToken.None,
             TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
+            TaskScheduler.Default).Forget();
     }
 
     private async Task RefreshMemeLibraryAsync()
@@ -289,7 +290,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
         }
     }
 
-    private void OnChooseMainMemeClicked(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => _ = ChooseMainMemeAsync();
+    private void OnChooseMainMemeClicked(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => ChooseMainMemeAsync().Forget();
 
     private bool _choosingMainMeme;
 
@@ -310,7 +311,6 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
             SaveRecoveryState(label: "add meme");
             UpdateTimelineMarkers();
             _memePreview?.SetMemes(EffectiveMemePlacements());
-
         }
         catch (Exception ex)
         {
@@ -478,7 +478,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
         e.Handled = true;
     }
 
-    private void OnVideoDrop(object? sender, DragEventArgs e) => _ = OnVideoDropAsync(e);
+    private void OnVideoDrop(object? sender, DragEventArgs e) => OnVideoDropAsync(e).Forget();
 
     private async Task OnVideoDropAsync(DragEventArgs e)
     {
@@ -700,9 +700,9 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
 
         SaveRecoveryState();
 
-        _ = RunAudioPeakCheckAsync(path);
+        RunAudioPeakCheckAsync(path).Forget();
         if (Infrastructure.SettingsManager.Instance.AiEliminationTrackerEnabled)
-            _ = RunAiEliminationScanAsync(path);
+            RunAiEliminationScanAsync(path).Forget();
     }
 
     private bool? _applyPeakFlattening;
@@ -757,7 +757,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
                     () => Controls.AudioFixPromptWindow.ForHarshPeaks(reading),
                     pref =>
                     {
-                        Infrastructure.SettingsManager.Update(s => s.PeakFlatteningPrompt = pref);
+                        Infrastructure.SettingsManager.UpdateOrReport(s => s.PeakFlatteningPrompt = pref, "Your loudness-check choice");
                     },
                     "AudioPeaks");
             });
@@ -794,7 +794,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
         _loadedVideoPath = string.Empty;
         if (ActiveVideoHost?.IpcClient != null)
         {
-            _ = ActiveVideoHost.IpcClient.SetPropertyAsync("pause", "yes");
+            ActiveVideoHost.IpcClient.SetPropertyAsync("pause", "yes").Forget();
             ActiveVideoHost.IsVisible = false;
         }
 
@@ -868,7 +868,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
         _aiEliminationScanCts?.Cancel();
         _musicWizardResult = null;
         StopMusicPreview();
-        _ = StopPreviewMixPlaybackAsync();
+        StopPreviewMixPlaybackAsync().Forget();
         SetMusicButtonActive(false);
         _trimStartMs = 0;
         _trimEndMs = 0;
@@ -1071,7 +1071,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
         {
             phoneFrame.IsVisible = isPortrait && !IsPreviewDetached && isVideoLoaded;
         }
-        _ = RefreshFinalLayoutPreviewAsync();
+        RefreshFinalLayoutPreviewAsync().Forget();
 
         if (_videoHost != null)
         {
@@ -1092,7 +1092,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
 
         if (ActiveVideoHost?.IpcClient != null)
         {
-            _ = ActiveVideoHost.IpcClient.SetPropertyAsync("vf", "");
+            ActiveVideoHost.IpcClient.SetPropertyAsync("vf", "").Forget();
         }
 
         UpdateEstimatedQuality();
@@ -1220,7 +1220,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
         SpeedPresetButtons.SetSpinningWheelValue(speedSlider, speed);
 
         double previousSpeed = _baseSpeed;
-        _baseSpeed = Math.Clamp(speed, 0.1, 4.0);
+        _baseSpeed = PlaybackSpeed.Clamp(speed);
         ForcePreviewSpeed();
 
         if (Math.Abs(previousSpeed - _baseSpeed) > 0.001)
@@ -1283,7 +1283,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
             musicBase = _musicWizardResult.MusicVolume;
         }
 
-        _ = ActiveVideoHost?.IpcClient?.ApplyPreviewGainAsync(videoBase * PreviewGameDuckGain());
+        ActiveVideoHost?.IpcClient?.ApplyPreviewGainAsync(videoBase * PreviewGameDuckGain()).Forget();
         _freezeSound.SetGameBalance(videoBase * PreviewGameDuckGain());
         _musicBed?.ApplyGain();
         ApplyPreviewMixVolume();
@@ -1336,14 +1336,14 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
         if (!result.HasCrop) { ClearLiveZoomCrop(); return; }
         if (result.Crop == _lastLiveCrop) return;
         _lastLiveCrop = result.Crop;
-        _ = ipc.SetPropertyAsync("video-crop", result.Crop);
+        ipc.SetPropertyAsync("video-crop", result.Crop).Forget();
     }
 
     private void ClearLiveZoomCrop()
     {
         if (_lastLiveCrop.Length == 0) return;
         _lastLiveCrop = "";
-        _ = ActiveVideoHost?.IpcClient?.SetPropertyAsync("video-crop", "");
+        ActiveVideoHost?.IpcClient?.SetPropertyAsync("video-crop", "").Forget();
     }
 
     private void PlaybackTimer_Tick(object? sender, EventArgs e)
@@ -1371,7 +1371,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
         }
         UpdateCornerMemeOverlay();
 
-        if (_cuts.Count > 0) _ = SkipPlayheadOutOfCutAsync();
+        if (_cuts.Count > 0) SkipPlayheadOutOfCutAsync().Forget();
 
         if (ActiveVideoHost?.IpcClient == null) return;
 
@@ -1420,7 +1420,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
                 RuntimeLog.Info("UI",
                     $"Freeze hold started at {currentAbsMs:F0}ms (anchor {_freezeTimeMs:F0}ms, {_freezeDurationS:0.0}s).");
                 TransportTrace("freeze-hold-start", "pause");
-                _ = ActiveVideoHost.IpcClient.SetPropertyAsync("pause", "yes");
+                ActiveVideoHost.IpcClient.SetPropertyAsync("pause", "yes").Forget();
                 StartLiveFreezeSound();
                 return;
             }
@@ -1437,7 +1437,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
             {
                 _isCurrentlyFrozen = false;
                 TransportTrace("freeze-hold-release", "play");
-                _ = ActiveVideoHost.IpcClient.SetPropertyAsync("pause", "no");
+                ActiveVideoHost.IpcClient.SetPropertyAsync("pause", "no").Forget();
             }
             else
             {
@@ -1474,7 +1474,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
             {
                 _mainEndParkIssued = true;
                 TransportTrace("tick-end-park", "pause");
-                _ = ActiveVideoHost.IpcClient.SetPropertyAsync("pause", "yes");
+                ActiveVideoHost.IpcClient.SetPropertyAsync("pause", "yes").Forget();
             }
         }
         else
@@ -1489,7 +1489,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
 
     private bool CheckRdpGpuBlocked() => ExportViewModel.CheckRdpGpuBlocked();
 
-    private void RdpFixButton_Click(object? sender, RoutedEventArgs e) => _ = RdpFixAsync();
+    private void RdpFixButton_Click(object? sender, RoutedEventArgs e) => RdpFixAsync().Forget();
 
     private async Task RdpFixAsync()
     {
@@ -1525,7 +1525,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
         return _baseSpeed;
     }
 
-    private void InitializeMpv() => _ = InitializeMpvAsync();
+    private void InitializeMpv() => InitializeMpvAsync().Forget();
 
     private async Task InitializeMpvAsync()
     {
@@ -1559,7 +1559,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
         try
         {
             TransportTrace("return-to-trim-start", "pause");
-            _ = ipc.SetPropertyAsync("pause", "yes");
+            ipc.SetPropertyAsync("pause", "yes").Forget();
             _ = SeekInternal(_trimStartMs / 1000.0);
             ClearLiveZoomCrop();
         }
@@ -1597,14 +1597,14 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
             _isCurrentlyFrozen = false;
             TransportTrace("user-transport (cancel freeze)", "pause");
             _freezeSound.Stop();
-            _ = ipc.SetPropertyAsync("pause", "yes");
+            ipc.SetPropertyAsync("pause", "yes").Forget();
             return;
         }
 
         if (!ipc.IsPaused)
         {
             TransportTrace("user-transport", "pause");
-            _ = ipc.SetPropertyAsync("pause", "yes");
+            ipc.SetPropertyAsync("pause", "yes").Forget();
             return;
         }
 
@@ -1620,7 +1620,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
 
         _userExplicitMarkEnd = false;
         TransportTrace("user-transport", "play");
-        _ = ipc.SetPropertyAsync("pause", "no");
+        ipc.SetPropertyAsync("pause", "no").Forget();
     }
 
     private bool _mainEndParkIssued;
@@ -1763,7 +1763,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
     protected override async void OnClosing(Avalonia.Controls.WindowClosingEventArgs e)
     {
         StopMusicPreview();
-        _ = StopPreviewMixPlaybackAsync();
+        StopPreviewMixPlaybackAsync().Forget();
         if (_isSafeToClose)
         {
             _mainSizeWorker?.Dispose();
@@ -1954,7 +1954,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
             btn.Classes.Remove("Secondary");
             btn.Classes.Remove("Danger");
             if (!btn.Classes.Contains("Success")) btn.Classes.Add("Success");
-            if (txt != null) txt.Text = " EDIT MUSIC ";
+            if (txt != null) txt.Text = "EDIT MUSIC";
             ToolTip.SetTip(btn, "This video has background music. Click to reopen the wizard on your current setup and change it, or to take the music off.");
         }
         else
@@ -1962,7 +1962,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
             btn.Classes.Remove("Danger");
             btn.Classes.Remove("Success");
             if (!btn.Classes.Contains("Primary")) btn.Classes.Add("Primary");
-            if (txt != null) txt.Text = " ADD MUSIC ";
+            if (txt != null) txt.Text = "ADD MUSIC";
             ToolTip.SetTip(btn, "Add background music to the video");
         }
     }

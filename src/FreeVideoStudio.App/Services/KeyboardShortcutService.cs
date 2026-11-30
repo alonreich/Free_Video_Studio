@@ -75,6 +75,12 @@ public static class KeyboardShortcutService
         Row(PrettyKey(kb.MarkStart), "Cut off everything before this point");
         Row(PrettyKey(kb.MarkEnd), "Cut off everything after this point");
 
+        Section("Editing");
+        Row("Ctrl + Z", "Undo your last change");
+        Row("Ctrl + Y", "Redo it");
+        Row("Ctrl + S", "Save the project");
+        Row("Ctrl + O", "Open a project");
+
         Section("Volume");
         Row(PrettyKey(kb.VolumeUp), "Louder");
         Row(PrettyKey(kb.VolumeDown), "Quieter");

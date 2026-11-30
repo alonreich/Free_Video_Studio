@@ -85,11 +85,14 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   NewVideoCleanTests.cs                      05 SYS-RECOVERY (NEWVIDEOCLEAN_01)
   ProjectSafetyQaTests.cs                    06 PROJ-DISK | 06 PROJ-CLOSEGUARD | 06 PROJ-INTEGRITY | 06 PROJ-RECENT | 07 | 05 SYS-RECOVERY | 04 UI-MEMEFLOW (QAREG_01, picker through project reload)
   ProjectSafetyQaTests.MemeExport.cs         04 UI-MEMEFLOW | 06 PROJ-DISK | 03 FFM-MEMECONCAT / FFM-MEMECORNER / FFM-FADES (Add, Change, Apply, reopen and final export)
+  QaEditorStateTests.cs                      06 PROJ-INPUTS | 07 | 06 PROJ-DISK (THREADING) | 06 PROJ-RECENT (QAAUDIT_04: QA #1 marks on undo/open, QA #4 Open Recent on the UI thread)
+  QaKnownDefectAttributes.cs                 README.md GOV-TESTOUT (QAAUDIT_04: "QA #n" skip unless FVS_QA_RUN_KNOWN_DEFECTS=1)
   UiQaFixTests.cs                            04 UI-SAFEGUARDS (SHAREFAIL_01, ESCDIALOG_01, FONTMIN_01, MENUDEDUPE_01, OPENVIDEO_01)
   AiFrameCrop.cs                             10 SYS-AIAUDIT6 (AIKILLCROP_01) | 01 TL-AITRACKING
   AiUsageReport.cs                           10 SYS-AIAUDIT6 (AIUSAGEREPORT_01)
   PopupRegionTests.cs                        01 TL-AITRACKING (AIKILLCROP_01) | 10 SYS-AIAUDIT6
   UxAuditTests.cs                            04 UI-SAFEGUARDS | 04 UI-THEME (EXPORTCLOSE_01, CROPSAVEERR_01, SEGROWTHEME_01)
+  UxAudit3Tests.cs                           04 UI-SAFEGUARDS | 04 UI-THEME (HWSTATUS_01, RAILCONTRAST_01, SHEETFOCUS_01, EXPORTCANCEL_02, MAINWORDING_01)
   AiFrameSequenceExtractor.cs                10 SYS-AISETTINGS
   CommentaryService.cs                       10 SYS-AISETTINGS
   FvsBuild/Program.cs                        05 09
@@ -224,6 +227,8 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   AiEliminationTrackerService.cs             01 TL-AITRACKING (KILLGATE_01) | 10 SYS-AISETTINGS
   AiKeyHealth.cs                             10 SYS-AIAUDIT4 (AIKEYHEALTH_01)
   AiAccountFix.cs                            10 SYS-AISETTINGS, 04 UI-AIEASE (AIFIXFLOW_01)
+  AiPickerFrameSource.cs                     04 UI-AIZOOM (AIPICKSERVICE_01)
+  AiModeSetupService.cs                      04 UI-AIMODE (AIMODESERVICE_01)
   AiStatusLine.cs                            10 SYS-AISETTINGS, 04 UI-AIEASE (AISTATUSLINE_01)
   AiKeyStartupCheck.cs                       10 SYS-AISETTINGS (AIKEYSTARTUP_01)
   AiThinkingCalibration.cs                   10 SYS-AISETTINGS (AITHINKCAL_01)
@@ -241,7 +246,10 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
 ⚠ Sam2BoxTracker.cs                         01 TL-LOCALTRACK | 10 SYS-LOCALAI
   SceneCutDetector.cs                        01 TL-LOCALTRACK (SCENECUT_01)
   RawVideoFrameReader.cs                     01 TL-LOCALTRACK
-  OrtRuntime.cs                              10 SYS-LOCALAI
+  OrtRuntime.cs                              10 SYS-LOCALAI | 10 SYS-LOCALAIGPU (LOCALAIGPU_01)
+  LocalAiGpu.cs                              10 SYS-LOCALAIGPU (LOCALAIGPU_01)
+  LocalAiDownloadWindow.cs                   10 SYS-LOCALAIGPU | 04 UI-AIZOOM (LOCALAIASK_01)
+  LocalAiGpuOnlyTests.cs                     10 SYS-LOCALAIGPU | 04 UI-AIZOOM
 ⚠ LocalAiPack.cs                            10 SYS-LOCALAI | 09 DIST-LOCALAIPACK
 ⚠ LocalAiPackManifest.cs                    10 SYS-LOCALAI | 09 DIST-LOCALAIPACK
 ⚠ LocalAiPackFiles.cs                       10 SYS-LOCALAI | 09 DIST-LOCALAIPACK
@@ -264,6 +272,8 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   CaptionAuditFixTests.cs                    01 TL-CAPTIONS | 03 FFM-CAPTIONS (AIAUDIT_01)
   QaAuditRegressionTests.cs                  01 TL-CAPTIONS | 03 FFM-CAPTIONS | 06 (recent projects) | 03 RESCUE_02 (CAPTIONEMPH_02, CAPTIONFIT_02, PROJ_09B)
   QaChaosRegressionTests.cs                  03 RESCUE_01 | 06 (backup fallback) | 03 OUTNAME_01 (QAAUDIT_03)
+  QaPersistenceChaosTests.cs                 06 PROJ-DISK | 05 SYS-RECOVERY | 05 (crop backup cascade) (QAAUDIT_04: QA #2 backup overwritten by a damaged file, QA #3 locked file treated as damaged)
+  QaKnownDefectFactAttribute.cs              README.md GOV-TESTOUT (QAAUDIT_04: "QA #n" skip unless FVS_QA_RUN_KNOWN_DEFECTS=1)
 ⚠ MusicWizardResult.Plan.cs                  02 AUD-PREVIEWSYNC | 03 (mini-map only)
 ⚠ MusicWizardViewModel.cs                    04 UI-MUSICWIZARD | 02 AUD-MUSICWIN
 ⚠ VideoMergerWindow.MusicButton.cs           02 AUD-DIALOGS | 04 UI-MUSICWIZARD
@@ -276,6 +286,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   MusicAttributionDialogWindow.axaml.cs      04 UI-MERGER-MULTISELECT
   MusicAttributionHelper.cs                  02 AUD-DIALOGS | ATTRIBUTION_01
 ⚠ OutputTimeline.cs                          01 06
+⚠ PlaybackSpeed.cs                           01 06 (SPEEDRULES_01)
   OutputFileSize.cs                          03
   OutputFileNaming.cs                        03 FFM-OUTNAME
   OutputSizeEstimator.cs                     03
@@ -334,6 +345,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
 ⚠ VideoMergerWindow.TimelineSelect.cs        01 04
   WindowResizeGrip.cs                        04
   DialogFit.cs                               04 UI-WINPLACE
+  OwnerSizedDialog.cs                        04 UI-AIZOOM | UI-MUSICWIZARD (DIALOG90_01)
   WindowPlacementTests.cs                    04 UI-WINPLACE
   VoiceOverLevel.cs                          02 AUD-VOICEOVER
 ⚠ VoiceOverGainSlider.cs                    02 AUD-VOICEOVER; 04 UI-PROMPTS
@@ -362,6 +374,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   FvsBuild Program.cs                        05
 ⚠ ProjectDocument.cs                         06 07
   ProjectSerializer.cs                       06
+  ProjectDocumentRepair.cs                   06 PROJ-SCHEMA (PROJREPAIR_01)
   ProjectStore.cs                            06
   RecentProjects.cs                          06
   AotJson.cs                                 06
@@ -418,6 +431,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   DiagnosticBundle.cs                        05
   UndoSidecarStore.cs                        07
   Faults.cs                                  08
+  TaskForget.cs                              08 COMP-FAULTS (FORGET_01)
   SentinelList.cs                            05
   FvsVerify Program.cs                       05
   build/sentinels.txt                        05
@@ -616,6 +630,10 @@ Full paths: see each spec's Code Mini-Map.
 ## 2. Symbol / Constant / Tag -> Spec Section
 
 ```
+TRIMAPPLY_01                                 06 PROJ-CLOSEGUARD | 07   [ProjectSession.ApplyTrimMarks]
+BAKGUARD_01                                  06 PROJ-DISK   [ProjectStore.LiveFileIsReadable]
+LOCKREAD_02                                  05 SYS-STORAGE (crop cascade) | 05 SYS-RECOVERY   [AtomicJsonFile.ReadObjectWhenAvailable, CropConfigStore, RecoveryManager, MaskOverlayManager]
+RECENTASYNC_01                               06 PROJ-DISK | 06 PROJ-RECENT   [MainWindow.FillOpenRecentMenuAsync]
 ZOOMSNAP_01                                  01 TL-ZOOM
 AIPICKFOCUS_01                               04 UI-AIZOOM
 NODRAGCREATE_01                              04 UI-GRANULAR
@@ -1616,6 +1634,20 @@ SETPREVIEW_01                                04 UI-SETTINGS-ABOUT
 SETKEYS_01                                   04 UI-SETTINGS-ABOUT
 SETKEYS_02                                   04 UI-SETTINGS-ABOUT
 SETLASTTAB_01                                04 UI-SETTINGS-ABOUT
+SETINSTANT_01                                04 UI-SETTINGS-ABOUT
+SETMERGE_01                                  04 UI-SETTINGS-ABOUT
+SETMASKTX_01                                 04 UI-SETTINGS-ABOUT
+SETQUALITYDEF_01                             04 UI-SETTINGS-ABOUT
+SETCAPTURE_01                                04 UI-SETTINGS-ABOUT
+SETIMPORTKEYS_01                             04 UI-SETTINGS-ABOUT
+SETHELP_02                                   04 UI-SETTINGS-ABOUT
+SETCONTRAST_01                               04 UI-SETTINGS-ABOUT
+SETAIFLAT_01                                 04 UI-SETTINGS-ABOUT
+SETZOOMOUT_01                                04 UI-SETTINGS-ABOUT
+SETSOUNDTAB_01                               04 UI-SETTINGS-ABOUT
+SETBACKUPCLOSE_01                            04 UI-SETTINGS-ABOUT
+SETCLICKPREVIEW_01                           04 UI-SETTINGS-ABOUT
+SETCOPY_02                                   04 UI-SETTINGS-ABOUT
 SETSAVEFAIL_01                               04 UI-SETTINGS-ABOUT
 SETTIPS_01                                   04 UI-SETTINGS-ABOUT
 SETDEPS_01                                   04 UI-SETTINGS-ABOUT
@@ -1654,7 +1686,7 @@ SETNOCONSENTUI_01                            04 UI-SETTINGS-ABOUT
 SETKEYONE_01                                 04 UI-SETTINGS-ABOUT
 SETAIONE_01                                  04 UI-SETTINGS-ABOUT
 SETAIMODEL_01                                04 UI-SETTINGS-ABOUT
-SETZOOMONE_01                                04 UI-SETTINGS-ABOUT
+SETZOOMONE_01                                04 UI-SETTINGS-ABOUT  [retired → SETZOOMOUT_01]
 SETCAMONE_01                                 04 UI-SETTINGS-ABOUT
 SETNAMEONE_01                                04 UI-SETTINGS-ABOUT | 03 FFM-OUTNAME
 FREEZESFX_01                                 02 AUD-FREEZESFX
@@ -1811,6 +1843,13 @@ DIALOGTIP_01                                 04 UI-SAFEGUARDS   [ConfirmDialogWi
 CROPSAVEERR_01                               04 UI-SAFEGUARDS   [CropToolWindow.DescribeSaveFailure]
 SEGROWTHEME_01                               04 UI-THEME        [GranularSpeedEditorWindow.PaintToken]
 SEGROWA11Y_01                                04 UI-THEME        [GranularSpeedEditorWindow.SegmentRowBorder]
+HWSTATUS_01                                  04 UI-SAFEGUARDS | 03 FFM-HWENC   [ExportViewModel.SetHardwareStatus]
+RAILCONTRAST_01                              04 UI-SAFEGUARDS | 04 UI-THEME   [AppOnRailInfoBrush]
+SHEETFOCUS_01                                04 UI-SAFEGUARDS   [MainWindow.ToggleShortcutSheet]
+EXPORTCANCEL_02                              04 UI-SAFEGUARDS   [PhaseOverlayControl KeepExportingButton]
+MAINWORDING_01                               04 UI-SAFEGUARDS
+UNDOMENU_01                                  04 UI-SAFEGUARDS | 07   [MainWindow.OnMenuEditOpened]
+SPEEDPRESETS_01                              04 UI-SAFEGUARDS   [SpeedPresetButtons.BuildPresetMap]
 CROPEDIT_01                                  05 SYS-RECOVERY
 CROPPROFILE_01                               05 SYS-RECOVERY
 CROPCONFIRM_01                               04 UI-SAFEGUARDS
@@ -1928,6 +1967,11 @@ CHATGPTPLAN_01                               10 SYS-AIAUDIT4
 KILLGATE_01                                  01 TL-AITRACKING
 LOCALAI_01                                   10 SYS-LOCALAI | 04 UI-AIZOOM
 LOCALAIPACK_01                               09 DIST-LOCALAIPACK | 10 SYS-LOCALAI
+LOCALAIPACK_03                               09 DIST-LOCALAIPACK (publish probe on Windows PowerShell 5.1)
+LOCALAIGPU_01                                10 SYS-LOCALAIGPU | 04 UI-AIZOOM | 01 TL-LOCALTRACK
+LOCALMULTIMASK_01                            01 TL-LOCALTRACK (SAM2 candidates = multimask tokens 1-3)
+LOCALAIASK_01                                10 SYS-LOCALAIGPU | 04 UI-AIZOOM
+DIALOG90_01                                  04 UI-AIZOOM | UI-MUSICWIZARD
 LOCALTRACK_01                                01 TL-LOCALTRACK
 LOCALMEMORY_01                               01 TL-LOCALTRACK
 LOCALTRACK_02                                01 TL-LOCALTRACK
@@ -2186,11 +2230,16 @@ ZTIEBREAK_01                                 [code-only: Core/Editing/CropEditSe
 ```
 
 
+AIRUNCTS_01 / PREVIEWGEN_01 / PICKERBMP_01 / AIPICKSERVICE_01 / SUBJECTIMMUT_01 — 04 UI-AIZOOM | 04 UI-MUSICWIZARD (audit hardening, AuditHardeningAppTests.cs)
+SETSAVE_01 — 05 SETTX_01 · FORGET_01 / EVTRELEASE_01 / DECOUPLE_01 — 08 COMP-FAULTS, COMP-ARCHTEST
+MPVFINALIZER_01 — 05 MPVSHUTDOWN_01 · GPUINTEROPGEN_01 — 04 UI-GPUPRESENT2 · PROJREPAIR_01 / SPEEDRULES_01 — 06 PROJ-SCHEMA · CFAPROBE_02 — 09 SYS-CFASAFE · AIMODESERVICE_01 — 04 UI-AIMODE
+
 ## Test audit and regression routes
 
 | File, symbol or tag | Specification |
 | :--- | :--- |
 | `tests/TestHarness.ps1`, `TestHarness.Tests.ps1`, `run-av-tests.ps1`, `run-all-tests.cmd`, `TESTGATE_01`, `TESTCLEAN_01` | `README.md` GOV-AVGATE; `08` COMP-ARCHTEST; `05` SYS-STORAGE-TABLE |
+| `tests/run-qa-tests.cmd`, `run-qa-tests.ps1`, `logs\Qa_Results`, `FVS_QA_RUN_KNOWN_DEFECTS`, `FVS_QA_ARTIFACTS`, `QAAUDIT_04` | `README.md` GOV-TESTOUT (one result per QA test file) |
 | `MERGERPROBE_01` (`VideoMergerWindow.axaml.cs` `_ffprobePath`, `MergerSmokeApp.cs`) | `03` FFM-BINPATH; `04` UI-MERGERQUEUE |
 | `tests/TestArtifactDirectory.cs`, `TESTCLEAN_02` | `05` SYS-STORAGE-TABLE; `08` COMP-ARCHTEST |
 | `TESTOUT_01`, `logs\<Suite>_Results`, `TestOutputSuite.cs`, `Enter-SuiteOutput`, `SuiteWork`, `VSTestResultsDirectory` | `README.md` GOV-TESTOUT (the ONLY test-output folder); `05` SYS-STORAGE-TABLE |

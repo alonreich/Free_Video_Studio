@@ -106,7 +106,7 @@ public sealed class OutputTimeline
         {
             foreach (var seg in segments)
             {
-                if (Math.Abs(seg.Speed) < 0.001)
+                if (PlaybackSpeed.IsFreeze(seg.Speed))
                 {
                     double fStart = ToClipRel(seg.StartMs / 1000.0);
                     double fDur = Math.Max(0.001, (seg.EndMs - seg.StartMs) / 1000.0);

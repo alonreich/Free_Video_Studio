@@ -9,6 +9,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using FreeVideoStudio.Core.Infrastructure;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -118,8 +119,8 @@ public partial class VideoMergerWindow
         _laneFfmpeg ??= BinaryPathResolver.Resolve("ffmpeg.exe", "backend", "binaries");
         if (filmTodo.Count > 0 || waveTodo.Count > 0)
             RuntimeLog.Info("MERGER", $"Lanes: {filmTiles.Count - filmTodo.Count}/{filmTiles.Count} filmstrip and {waveTiles.Count - waveTodo.Count}/{waveTiles.Count} waveform tiles from memory; the rest from the disk cache or ffmpeg, in the background.");
-        _ = _filmRunner.RunAsync(filmTodo, BuildFilmTileAsync, LaneParallelism);
-        _ = _waveRunner.RunAsync(waveTodo, BuildWaveTileAsync, LaneParallelism);
+        _filmRunner.RunAsync(filmTodo, BuildFilmTileAsync, LaneParallelism).Forget();
+        _waveRunner.RunAsync(waveTodo, BuildWaveTileAsync, LaneParallelism).Forget();
         RedrawTimelineSelection();
     }
 

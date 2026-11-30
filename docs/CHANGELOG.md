@@ -16,25 +16,25 @@ What people who use Free Video Studio read: plain-English notes about what chang
 
 - **Easier Speed Editor:** The zoom box shows gentle centre lines while you move it and clicks into the exact middle of the picture. A short line above the video tells you the next step, freeze lengths appear only after FREEZE IMAGE, and the top lane is half as tall.
 
-- **Simpler AI Smart Zoom:** Mark what to follow (a player, drone, bird…) and press Track. A yellow box and a small preview show exactly what your video will show; slide How close? to change it. The check screen has Play/Pause, a timeline, Final/Original and Keep it or Try again. Can't see the enemy? Press Next Image.
+- **Simpler AI Smart Zoom:** Mark what to follow and press Track; How close? sets the zoom and Next Image finds a clearer moment. The free PC AI needs a real graphics card and downloads once (108 MB) when you first pick it. The picker, check screen and Add Music steps 2 and 3 open big and remember their size.
 
-- **Straight to the Video Merger:** After making two or more videos, the finished screen offers VIDEO MERGER, which opens them in the order you made them. Once a video is done, switching tools or exiting no longer warns you about leaving the editor.
+- **Straight to the Video Merger:** After two or more videos, the finished screen offers VIDEO MERGER with them in order; once a video is done, leaving no longer warns you. Undo and Redo are now in the Edit menu, and the editor and Merger share the same speed buttons.
 
-- **Add Music in the Merger:** Scrubbing the music screens no longer turns the video black after the first clip. Every clip now plays in the preview.
+- **Add Music in the Merger:** Scrubbing the music screens no longer turns the video black after the first clip. Every clip now plays in the preview. Pressing Stop on a song preview always stops it, even right after Play.
 
-- **Keyboard, screen readers and switches:** Speed and quality controls identify themselves and report their values. Thumbnail, voice-over and music buttons have clear names. The tour keeps focus inside it; Back and Skip do what they say. Switches no longer leave a shaded box after a click.
+- **Keyboard, screen readers and switches:** Controls name themselves and report values; the tour and shortcut list keep focus inside. Switches leave no shaded box. The light-theme volume number is easier to read, the side panel shows if your graphics card is used, and stopping an export offers Keep exporting.
 
-- **Project guide:** The guide now distinguishes routine builds and tests from local installer checks and public releases. It also points directly to the settings, preview, and logging rules.
+- **Settings That Keep Their Word:** CANCEL really undoes your changes, and SAVE no longer undoes changes made elsewhere. A start quality you pick stays put (out of the box it follows your last video). AI company and keys are easy to find, every choice explains itself, and red warnings are readable in dark mode.
 
-- **Smaller logs:** Each diagnostic log keeps recent messages in the same file and stays within 5 MB, even when the preview player repeatedly reports an error.
+- **Smaller logs, clearer problems:** Each diagnostic log stays within 5 MB, even when the preview player keeps reporting an error. If a setting cannot be saved, or a project holds values that cannot be used, a notice now says so instead of failing quietly. The AI picture picker frees its memory when closed.
 
-- **Speed Editor preview:** Fixed a startup race that could leave the preview black when opening the Speed Editor with a video already loaded. Resizing or recovering the preview now lets the current frame finish before replacing its video buffers.
+- **Speed Editor preview:** Fixed a startup race that could leave the preview black when opening the Speed Editor with a video already loaded. Resizing or recovering the preview now lets the current frame finish before replacing its video buffers. AI Smart Zoom keeps working after you fix the tracking.
 
 - **Meme Gallery:** Memes now show as a picture gallery with video memes and picture memes in their own sections, each with its length. The main screen uses the same gallery. One button downloads the whole free meme library at once.
 
 - **Music Under Each Meme:** Each meme says "Music continues to play" or "Music stops!". Pictures keep the music by default, videos stop it, and your choice is remembered for that meme. No more popup question.
 
-- **Safer Work:** After an unexpected close, your chosen meme comes back with the rest of your work. If the save folder fails at the end of an export, the finished video is kept safe. A project another program is briefly using no longer opens an older backup, and long names with emoji stay readable.
+- **Safer Work:** After a crash your meme returns; a failed export folder keeps the video safe. A file another program briefly uses no longer opens an old backup or resets your crop layout. Damaged projects keep a good backup, emoji names stay readable, Undo of a start mark works and Open Recent never freezes.
 
 - **Simpler Memes:** One Add meme button opens the same choices everywhere, remembers each style and shows where the meme will land. Choose Start, Here or End; drag two handles to keep the funny part. Preview with sound before adding. Select a meme in the Speed Editor for Preview, Change or Remove.
 

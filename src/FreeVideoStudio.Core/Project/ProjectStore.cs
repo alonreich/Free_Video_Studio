@@ -159,11 +159,30 @@ public static class ProjectStore
 
             if (new FileInfo(path).Length == 0) return;
 
+            if (!LiveFileIsReadable(path))
+            {
+                CoreLogger.Info("PROJECT", $"'{Path.GetFileName(path)}' is damaged; kept the existing backup instead of replacing it.");
+                return;
+            }
+
             File.Copy(path, path + BackupSuffix, overwrite: true);
         }
         catch (Exception ex)
         {
             CoreLogger.Swallowed(ex);
+        }
+    }
+
+    private static bool LiveFileIsReadable(string path)
+    {
+        try
+        {
+            return AtomicJsonFile.ReadObjectOrThrowOnAccess(path) is not null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            CoreLogger.Swallowed(ex);
+            return true;
         }
     }
 }

@@ -82,6 +82,7 @@ decide how those chunks render. Nothing derived is ever written to the file.
   A project that opens with one setting reset is worth infinitely more than a project that refuses
   to open. Malformed list entries (a meme with no path or no id, a cut with no end) are dropped, not
   carried as half-placements the user cannot see or delete.
+* **PROJREPAIR_01 / SPEEDRULES_01 — one repair pass at the boundary (2026-11-29).** `ProjectSerializer.Read` returns `ProjectDocumentRepair.Normalize(doc)`: segments with non-finite or inverted times, negative or non-finite speeds are dropped; speeds are clamped to `PlaybackSpeed` (0 = freeze, otherwise 0.1–4.0); zoom boxes without a positive size are cleared; inverted cuts are dropped; base and merge speed are clamped. What changed is listed in `ProjectDocument.LoadRepairs` (never written, not part of `Equals`) and `ProjectSession` shows it as one Degraded notice. Consumers use `PlaybackSpeed` instead of private thresholds.
 
 ---
 
@@ -149,6 +150,10 @@ fixed by muting it again — the rule is fix, or annotate one statement with a r
   a five-tier cascade because it is machine state the user never sees; a project is different, and a
   folder holding five numbered copies of every montage is its own kind of damage. A zero-length live
   file is never promoted over a good backup. A failed backup never blocks a save.
+  **BAKGUARD_01 (2026-11-29, QA #2):** neither is an unparseable live file (`ProjectStore.LiveFileIsReadable`):
+  after a power cut fills the live file with zeros, `Load` opens the `.bak` and the next save keeps that
+  `.bak` instead of copying the damaged bytes over it. A live file that cannot be read because it is in
+  use is still backed up as before. Test: `QaPersistenceChaosTests.DamagedLiveProject_NextSaveKeepsTheGoodBackup`.
 * **Damaged live file falls back to the backup, and SAYS SO.** `Load` reports `loadedFromBackup`.
 * **PROJLOCK_01 — a locked file is not a damaged file.** `ProjectStore` reads through `AtomicJsonFile.ReadObjectOrThrowOnAccess`; a sharing violation or access denial returns an "in use / not allowed" error and does NOT open the `.bak`, which would label a healthy file damaged and let the next two saves overwrite the newer work. Only unparseable or empty content falls back.
 * **NEWERREFUSE_01 — a newer-version file never falls back.** When the live file is refused because its `schema_version` is above `SchemaVersion`, `Load` returns that refusal and does NOT open the `.bak` (which may be an older format): opening it would label a healthy file "damaged" and the next saves would overwrite the newer work.
@@ -162,7 +167,10 @@ fixed by muting it again — the rule is fix, or annotate one statement with a r
   and the open dialog's filter will not show — which reads to the user as "my save vanished".
 * ⚠ **THREADING.** All of `ProjectStore` and `RecentProjects` performs synchronous disk I/O and MUST
   NOT run on the Avalonia dispatcher (North Star #6). Call via `Task.Run`; marshal only the result
-  back.
+  back. **RECENTASYNC_01 (2026-11-29, QA #4):** File › Open Recent shows "Looking for recent projects…" and
+  fills itself from `Task.Run(session.RecentProjectList)` (`MainWindow.FillOpenRecentMenuAsync`; a fill
+  counter drops a stale result), so `File.Exists` on an offline share never freezes the window. Tests:
+  `QaEditorStateTests.OpenRecentMenu_*`.
 * **Session commands (PROJSESSION_04 / PROJSESSION_05):** Ctrl+S / Ctrl+Shift+S / Ctrl+O / Ctrl+Z / Ctrl+Y work with the dirty flag and the unsaved-changes prompt; `MainWindow.RefreshProjectTitle` appends " •" while `ProjectSession.IsDirty`.
 * **Recovery holds one document (RECOVERYDOC_01..12, `05` SYS-RECOVERY):** the crash-recovery file holds exactly ONE `ProjectDocument`; legacy `schemaVersion:1` payloads never carried the mask or the merger queue.
 ---
@@ -247,6 +255,7 @@ The model and its persistence exist and are unit-tested
 * **`DONECLEAN_01` — a finished export closes without questions.** See 05 SYS-RECOVERY: after a successful PROCESS (or MERGE in the Merger) with no edit since, closing skips the save question and leaves an empty state for the next start.
 * **`PROJECTLABEL_01`** — the Save/Open project picker's file type is named "Free Video Studio project".
 * **`VMVIDEO_01` — the editor's loaded video lives in the view model.** `MainWindow._loadedVideoPath` is a proxy of `MainViewModel.LoadedVideoPath`. It used to be a separate field, so the view model never knew a video was loaded: `HasUnsavedWork` was always false (no save question on close, new video or tool switch; crash recovery cleared instead of saved), Save As refused with "Load a video before saving a project." and autosave never ran.
+* **`TRIMAPPLY_01` (2026-11-29, QA #1) — applying a document sets BOTH marks, never only the ones it has.** `ProjectSession.ApplyTrimMarks` (used by Undo/Redo, Open and crash restore) sets the start to `SourceCutStartMs` (0 when the document has none) and the end to `SourceCutStartMs + TrimmedDurationMs`, or clears `IsTrimEndSet` when `TrimmedDurationMs` is 0, so `Capture()` after `Apply(doc)` gives back the same marks. Before, a document without marks left the live ones in place: Ctrl+Z after MARK START kept the start, and opening a project kept the previous video's marks and saved them into it. Tests: `QaEditorStateTests`.
 * **`NEWVIDEOPATH_01`:** `ProjectSession.BeginHistory` (a new video loaded) starts an untitled, clean document (`CurrentPath = null`), so Ctrl+S and autosave never write a new video's edits into the previous project file.
 * **`PROJVIDEO_01`:** opening a project binds the editor to the project's video (`LoadedVideoPath`, duration) before applying its edits and raises `ProjectVideoChanged`; `MainWindow.ShowProjectVideoAsync` loads it in the player WITHOUT resetting the just-applied edits or the history. Saving afterwards keeps the project linked to its own footage.
 * **Tests:** `tests/FreeVideoStudio.App.Tests/ProjectSafetyQaTests.cs` (QAREG_01).

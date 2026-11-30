@@ -18,6 +18,7 @@ using System.Security.Cryptography;
 using System.Threading.Tasks;
 
 using System.Globalization;
+using FreeVideoStudio.Core.Abstractions;
 namespace FreeVideoStudio.App;
 
 public class FileNameConverter : Avalonia.Data.Converters.IValueConverter
@@ -119,9 +120,9 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
         InitializeControls();
         WireUpEvents();
         InitializeSliders();
-        _ = LoadOutputDirectoryAsync();
+        LoadOutputDirectoryAsync().Forget();
 
-        Win32FileDropInterop.Attach(this, paths => _ = AddExternalVideosAsync(paths));
+        Win32FileDropInterop.Attach(this, paths => AddExternalVideosAsync(paths).Forget());
     }
 
     private void InitializeControls()
@@ -237,7 +238,7 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
             {
                 TakeManualControl();
                 if (_videoHost?.IpcClient != null)
-                    _ = _videoHost.IpcClient.SetPropertyAsync("pause", _videoHost.IpcClient.IsPaused ? "no" : "yes");
+                    _videoHost.IpcClient.SetPropertyAsync("pause", _videoHost.IpcClient.IsPaused ? "no" : "yes").Forget();
             };
         }
 
@@ -367,7 +368,7 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
             removeBtn.Click += (s, e) =>
             {
                 OnToolbarRemoveFlyoutOpened();
-                _ = RequestRemoveClipsAsync(TakeToolbarRemoveIds());
+                RequestRemoveClipsAsync(TakeToolbarRemoveIds()).Forget();
             };
         }
 
@@ -440,14 +441,14 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
             speedSlider.SetLabels(speedLabels);
             speedSlider.Value = 10;
             MainSpeedSliderValue = 10.0;
-            SpeedPresetButtons.ConfigureBaseButton(this, 1.0, "Set speed to the default 1.0x");
-            SpeedPresetButtons.WirePresetButtons(this, 1.0, ApplySpeedPreset);
+            SpeedPresetButtons.ConfigureBaseButton(this, SpeedPresetButtons.NativeDefaultSpeed, "Set speed to the app default 1.1x");
+            SpeedPresetButtons.WirePresetButtons(this, SpeedPresetButtons.NativeDefaultSpeed, ApplySpeedPreset);
             speedSlider.ValueChanged += (s, v) =>
             {
                 _baseSpeed = v / 10.0;
                 MainSpeedSliderValue = v;
                 if (_videoHost?.IpcClient != null)
-                    _ = _videoHost?.IpcClient?.SetPropertyAsync("speed", _baseSpeed.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
+                    _videoHost?.IpcClient?.SetPropertyAsync("speed", _baseSpeed.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)).Forget();
                 UpdateSpeedLabel();
                 UpdateEstimatedSize();
                 UpdateNormalizeInfo();
@@ -521,10 +522,10 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
     {
         var speedSlider = this.FindControl<FreeVideoStudio.App.Controls.SpinningWheelSlider>("MainSpeedSlider");
         SpeedPresetButtons.SetSpinningWheelValue(speedSlider, speed);
-        _baseSpeed = Math.Clamp(speed, 0.1, 4.0);
+        _baseSpeed = PlaybackSpeed.Clamp(speed);
         MainSpeedSliderValue = (int)Math.Round(_baseSpeed * 10.0, MidpointRounding.AwayFromZero);
         if (_videoHost?.IpcClient != null)
-            _ = _videoHost.IpcClient.SetPropertyAsync("speed", _baseSpeed.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
+            _videoHost.IpcClient.SetPropertyAsync("speed", _baseSpeed.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)).Forget();
         UpdateSpeedLabel();
         UpdateEstimatedSize();
     }
@@ -967,7 +968,7 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
             _outputDirectory = picked;
 
             try { await new StateTransferStore(_paths).UpdatePropertiesAsync(new System.Text.Json.Nodes.JsonObject { ["MergerOutputDirectory"] = _outputDirectory }); } catch (System.Exception ex) { RuntimeLog.Swallowed(ex); }
-            Infrastructure.SettingsManager.Update(s => { s.MergerOutputDirectory = _outputDirectory; s.MainOutputDirectory = _outputDirectory; });
+            await Infrastructure.SettingsManager.UpdateOrReportAsync(s => { s.MergerOutputDirectory = _outputDirectory; s.MainOutputDirectory = _outputDirectory; }, "Your output folder");
 
             var btn = MenuOutputFolderCtl;
             if (btn != null) btn.Header = $"Output Folder: {System.IO.Path.GetFileName(_outputDirectory)}";
@@ -1001,7 +1002,7 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
         SetQueueStatus("Merge in progress. Keep this window open.", false);
 
         if (_videoHost?.IpcClient != null)
-            _ = _videoHost.IpcClient.SetPropertyAsync("pause", "yes");
+            _videoHost.IpcClient.SetPropertyAsync("pause", "yes").Forget();
 
         await Task.Yield();
 
@@ -1064,7 +1065,7 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
 
                 if (bedTracks.Count > 0)
                 {
-                    double speedFactor = _baseSpeed > 0.01 ? _baseSpeed : 1.0;
+                    double speedFactor = PlaybackSpeed.UsableOrNormal(_baseSpeed);
                     double timelineStartSec = MusicExportSec(_musicResult.TimelineStartSeconds, speedFactor);
                     double timelineEndSec = MusicExportSec(_musicResult.TimelineEndSeconds, speedFactor);
                     for (int i = 0; i < bedTracks.Count; i++)
@@ -1223,7 +1224,7 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
                 _musicQueueSignature = "";
                 addMusicBtn.Classes.Clear();
                 addMusicBtn.Classes.Add("Primary");
-                if (txt != null) txt.Text = " ADD MUSIC ";
+                if (txt != null) txt.Text = "ADD MUSIC";
                 ToolTip.SetTip(addMusicBtn, "Add at least one video before adding music");
             }
             else if (_musicIsStale)
@@ -1244,7 +1245,7 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
             {
                 addMusicBtn.Classes.Clear();
                 addMusicBtn.Classes.Add("Primary");
-                if (txt != null) txt.Text = " ADD MUSIC ";
+                if (txt != null) txt.Text = "ADD MUSIC";
                 ToolTip.SetTip(addMusicBtn, "Add background music to the merged video");
             }
         }
@@ -1314,7 +1315,7 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
         if (e.Key == Avalonia.Input.Key.Space)
         {
             TakeManualControl();
-            if (_videoHost?.IpcClient != null) _ = _videoHost.IpcClient.SetPropertyAsync("pause", _videoHost.IpcClient.IsPaused ? "no" : "yes");
+            if (_videoHost?.IpcClient != null) _videoHost.IpcClient.SetPropertyAsync("pause", _videoHost.IpcClient.IsPaused ? "no" : "yes").Forget();
             e.Handled = true;
         }
         else if (e.Key == Avalonia.Input.Key.Left) { TakeManualControl(); _ = SeekPreview(Math.Max(0, PreviewPositionSec() - Infrastructure.PreviewKeySeek.StepSeconds)); e.Handled = true; }
@@ -1350,7 +1351,7 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
         _isTimelineDrawn = false;
         this.FindControl<Avalonia.Controls.Canvas>("TimelineScaleCanvas")?.Children.Clear();
 
-        _ = ipc.SetPropertyAsync("mute", _previewMuted ? "yes" : "no");
+        ipc.SetPropertyAsync("mute", _previewMuted ? "yes" : "no").Forget();
 
         double? startAt = null;
         if (_clipDurations.TryGetValue(path, out double known) && known > 1.0)
@@ -1367,8 +1368,8 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
 
         _autoAdvanceArmed = true;
         _autoAdvanceGraceTicks = AutoAdvanceGraceTickCount;
-        _ = ipc.LoadFileAsync(path, startAt);
-        _ = ipc.SetPropertyAsync("pause", "no");
+        ipc.LoadFileAsync(path, startAt).Forget();
+        ipc.SetPropertyAsync("pause", "no").Forget();
     }
 
     private void TakeManualControl()
@@ -1376,7 +1377,7 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
         if (!_previewMuted) return;
 
         _previewMuted = false;
-        _ = _videoHost?.IpcClient?.SetPropertyAsync("mute", "no");
+        _videoHost?.IpcClient?.SetPropertyAsync("mute", "no").Forget();
         RuntimeLog.Info("MERGER", "User took manual control of the preview — sound on for the rest of the session.");
         Controls.FloatingNotice.Show(this, "Sound on.", Controls.NoticeKind.Info);
     }
@@ -1621,7 +1622,7 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
                     wired++;
                     break;
                 case "CtxRemoveButton":
-                    button.Click += (s, e) => { var ids = TakeContextMenuIds(); CloseQueueContextFlyout(); _ = RequestRemoveClipsAsync(ids); };
+                    button.Click += (s, e) => { var ids = TakeContextMenuIds(); CloseQueueContextFlyout(); RequestRemoveClipsAsync(ids).Forget(); };
                     wired++;
                     break;
             }
@@ -1868,7 +1869,7 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
             var dropped = e.DataTransfer.TryGetFiles();
             if (dropped != null)
             {
-                _ = AddExternalVideosAsync(dropped.Select(f => f.Path.LocalPath).ToArray());
+                AddExternalVideosAsync(dropped.Select(f => f.Path.LocalPath).ToArray()).Forget();
             }
         }
     }

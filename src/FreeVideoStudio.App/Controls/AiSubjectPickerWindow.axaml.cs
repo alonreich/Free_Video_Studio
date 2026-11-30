@@ -67,6 +67,7 @@ public partial class AiSubjectPickerWindow : Window
     public double ChosenZoomStrength { get; private set; } = ViewModels.AiZoomTuning.DefaultStrength;
 
     private readonly Bitmap?[] _fullBitmaps = new Bitmap?[3];
+    private readonly HashSet<Bitmap> _ownedBitmaps = new(ReferenceEqualityComparer.Instance);
 
     private StackPanel? _container;
 
@@ -173,7 +174,7 @@ public partial class AiSubjectPickerWindow : Window
             _zoomSliders[i] = scope?.Find($"Frame{frameIdx}ZoomSlider") as Slider;
             _nextImageBtns[i] = scope?.Find($"Frame{frameIdx}NextImageBtn") as Button;
 
-            _fullBitmaps[i] = LoadFrameBitmap(_framePaths[i]);
+            _fullBitmaps[i] = Own(LoadFrameBitmap(_framePaths[i]));
             if (_images[i] is { } frameImg) frameImg.Source = _fullBitmaps[i];
             _frameZoom[i] = Math.Clamp(DefaultFrameZoom, MinZoomOf(i), MaxFrameZoom);
             WireFrameView(i, scope?.Find($"Frame{frameIdx}HitGrid") as Grid, container);
@@ -229,8 +230,8 @@ public partial class AiSubjectPickerWindow : Window
                 var firstSelected = _anchors.FirstOrDefault(a => a != null) ?? _currentSelected;
                 if (firstSelected != null)
                 {
-                    SelectedSubject = firstSelected;
-                    SelectedSubject.AdditionalAnchors = _anchors.Where(a => a != null && a != firstSelected).ToList()!;
+                    var extraAnchors = _anchors.Where(a => a != null && a != firstSelected).Select(a => a!).ToList();
+                    SelectedSubject = extraAnchors.Count == 0 ? firstSelected : firstSelected with { AdditionalAnchors = extraAnchors };
                 }
                 if (firstSelected == null) return;
                 Choice = AiPickerChoice.Track;
@@ -422,19 +423,44 @@ public partial class AiSubjectPickerWindow : Window
         }
     }
 
-    private static void LoadFrameImage(Image? img, string path)
+    private static Bitmap? LoadFrameImage(Image? img, string path)
     {
-        if (img == null || string.IsNullOrEmpty(path) || !File.Exists(path)) return;
+        if (img == null || string.IsNullOrEmpty(path) || !File.Exists(path)) return null;
         try
         {
             using var stream = File.OpenRead(path);
-            img.Source = new Bitmap(stream);
+            var bitmap = new Bitmap(stream);
+            img.Source = bitmap;
+            return bitmap;
         }
         catch (Exception ex)
         {
             RuntimeLog.Swallowed(ex);
+            return null;
         }
     }
+
+    private Bitmap? Own(Bitmap? bitmap)
+    {
+        if (bitmap != null) _ownedBitmaps.Add(bitmap);
+        return bitmap;
+    }
+
+    private void Release(Bitmap? bitmap)
+    {
+        if (bitmap == null || Array.IndexOf(_fullBitmaps, bitmap) >= 0) return;
+        if (_ownedBitmaps.Remove(bitmap)) bitmap.Dispose();
+    }
+
+    private void ReleaseAllBitmaps()
+    {
+        foreach (var img in _images) if (img != null) img.Source = null;
+        foreach (var bitmap in _ownedBitmaps) bitmap.Dispose();
+        _ownedBitmaps.Clear();
+        Array.Clear(_fullBitmaps);
+    }
+
+    internal int OwnedBitmapCountForTesting => _ownedBitmaps.Count;
 
     private static Bitmap? RenderThumbnailWithRedOval(string path, DiscoveredSubject sub, Bitmap? fallback)
     {
@@ -668,7 +694,7 @@ public partial class AiSubjectPickerWindow : Window
         var thumbImg = new Image
         {
             Stretch = Stretch.Uniform,
-            Source = RenderThumbnailWithRedOval(_framePaths[frameIdx - 1], sub, fallbackBmp),
+            Source = Own(RenderThumbnailWithRedOval(_framePaths[frameIdx - 1], sub, fallbackBmp)),
         };
         var thumbCanvas = new Canvas { IsHitTestVisible = false, ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
         thumbCanvas.SizeChanged += (_, _) => DrawThumbnailEllipse(thumbCanvas, fallbackBmp, sub);

@@ -3144,3 +3144,21 @@ point_coords[1,N,2] (1024 space), point_labels[1,N], mask_input[1,1,256,256], ha
 object_scores[1,1] (logit: > 0 = the object is in the picture)
 Weights are stored as float16 (input/output stay float32), which DirectML runs on the GPU's tensor cores.
 SAM 2.1 is Apache-2.0 (Meta).
+
+---
+
+Added 2026-11-30 by `developer_tools/Find_and_Remove_Comments.cmd`.
+
+## build/sentinels.txt
+
+### near MusicKeepsPlaying — MEMEMUSIC_01, MEMEMUSIC_03 (line 287)
+
+RETIRED MEMEMUSIC_01 — the KEEP PLAYING / STOP question is gone; music is chosen per meme in the picker (MEMEMUSIC_03)
+
+### near DropMemesInsideCuts — MEMEMUSIC_02, MEMEMUSIC_03 (line 732)
+
+RETIRED MEMEMUSIC_02 — Speed Editor memes no longer trigger a music question; each meme carries its own music choice (MEMEMUSIC_03)
+
+### near SyncCameraViewToGame — SETZOOMONE_01, SETZOOMOUT_01 (line 868)
+
+RETIRED SETZOOMONE_01 — the Zoom strength slider left Settings; the Speed Editor picker's How close? slider sets and remembers it (SETZOOMOUT_01)

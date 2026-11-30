@@ -293,6 +293,7 @@ public sealed class ProjectSession
         _viewModel.LoadedVideoPath = document.Source.FilePath;
         if (document.Source.DurationMs > 0) _viewModel.Timeline.LoadedVideoDurationMs = document.Source.DurationMs;
         Apply(document);
+        ReportLoadRepairs(document);
         CurrentPath = chosen;
         _dirty = relinked;
         _history = new UndoStack<ProjectDocument>(document);
@@ -394,6 +395,15 @@ public sealed class ProjectSession
         }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
     }
 
+    private void ReportLoadRepairs(ProjectDocument document)
+    {
+        if (document.LoadRepairs.Count == 0) return;
+        _faults.Degraded("PROJECT",
+            "Some values in this project could not be used, so they were fixed while opening:" + Environment.NewLine
+          + string.Join(Environment.NewLine, document.LoadRepairs) + Environment.NewLine
+          + "Your other edits opened unchanged.");
+    }
+
     private void CompleteAutosave(ProjectIoResult result, string savePath, long generation, long session)
     {
         if (!result.Success)
@@ -442,6 +452,7 @@ public sealed class ProjectSession
         _sessionGeneration++;
         _probedSource = (document.Source.FilePath, document.Source.SizeBytes, document.Source.ModifiedUtcSeconds);
         Apply(document);
+        ReportLoadRepairs(document);
         CurrentPath = null;
         _dirty = false;
         _history = new UndoStack<ProjectDocument>(document);
@@ -586,17 +597,7 @@ public sealed class ProjectSession
             timeline.MemePlacements.Clear();
             timeline.MemePlacements.AddRange(document.Memes);
 
-            if (document.SourceCutStartMs > 0.001)
-            {
-                timeline.TrimStartMs = document.SourceCutStartMs;
-                timeline.IsTrimStartSet = true;
-            }
-
-            if (document.TrimmedDurationMs > 0.001)
-            {
-                timeline.TrimEndMs = document.SourceCutStartMs + document.TrimmedDurationMs;
-                timeline.IsTrimEndSet = true;
-            }
+            ApplyTrimMarks(timeline, document);
             timeline.MarkMemesAnchored();
             timeline.FreezeTimeMs = document.FreezeTimeMs;
             timeline.FreezeDurationS = document.FreezeDurationS;
@@ -635,6 +636,30 @@ public sealed class ProjectSession
         _editGeneration++;
         DocumentApplied?.Invoke(this, document);
         Raise();
+    }
+
+    private static void ApplyTrimMarks(TimelineViewModel timeline, ProjectDocument document)
+    {
+        if (document.SourceCutStartMs > 0.001)
+        {
+            timeline.TrimStartMs = document.SourceCutStartMs;
+            timeline.IsTrimStartSet = true;
+        }
+        else
+        {
+            timeline.TrimStartMs = 0;
+        }
+
+        if (document.TrimmedDurationMs > 0.001)
+        {
+            timeline.TrimEndMs = document.SourceCutStartMs + document.TrimmedDurationMs;
+            timeline.IsTrimEndSet = true;
+        }
+        else
+        {
+            timeline.TrimEndMs = 0;
+            timeline.IsTrimEndSet = false;
+        }
     }
 
     internal static ProjectMusicSong[] ProjectMusicSongs(MusicWizardResult music)

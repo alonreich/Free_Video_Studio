@@ -99,10 +99,12 @@ public static class MultiBlockZoomPlan
         AiVendor u2Vendor,
         string u2Model,
         string? u1Key = null,
-        string? u2Key = null)
+        string? u2Key = null,
+        bool pcTracks = true)
     {
         bool localOnly = useLocalFree || mode == AiMode.LocalOnly || !AiSetup.UsesOnline(mode);
-        bool localTrack = localOnly || mode == AiMode.Hybrid;
+        bool localTrack = localOnly || (pcTracks && AiSetup.UsesOnline(mode));
+        bool cloudTracks = !localTrack;
         if (selected.Count == 0)
         {
             return new MultiBlockBatchEstimate(
@@ -123,33 +125,33 @@ public static class MultiBlockZoomPlan
                 PlainSummary: $"{selected.Count} block(s) · free PC tracking · $0.00 (~{mins} min). Zero cloud calls.");
         }
 
-        AiVendor vendor = mode == AiMode.OnlineOnly ? u2Vendor : u1Vendor;
-        string model = mode == AiMode.OnlineOnly ? u2Model : u1Model;
-        string key = (mode == AiMode.OnlineOnly ? u2Key : u1Key) ?? string.Empty;
+        AiVendor vendor = cloudTracks ? u2Vendor : u1Vendor;
+        string model = cloudTracks ? u2Model : u1Model;
+        string key = (cloudTracks ? u2Key : u1Key) ?? string.Empty;
 
         var total = new AiEstimatedUsage(0, 0, 0m);
         int chunksTotal = 0;
         foreach (var entry in selected)
         {
-            var blockEst = mode == AiMode.OnlineOnly
+            var blockEst = cloudTracks
                 ? AiCostEstimator.EstimateSmartZoom(vendor, model, entry.DurationSec, includeDiscovery: true)
                 : AiCostEstimator.EstimateSmartZoomDiscoveryOnly(vendor, model, include: true);
             total = AiCostEstimator.Plus(total, blockEst, vendor, model);
-            chunksTotal += mode == AiMode.OnlineOnly
+            chunksTotal += cloudTracks
                 ? GeminiTrackingService.PlanChunks(entry.DurationSec).Count + 1
                 : 1;
         }
         if (!string.IsNullOrWhiteSpace(key))
             total = AiPreflight.WithCheck(total, vendor, key, model);
 
-        int estMinutes = mode == AiMode.OnlineOnly
+        int estMinutes = cloudTracks
             ? Math.Max(1, (int)Math.Ceiling(chunksTotal * 15 / 60.0))
             : Math.Max(1, (int)Math.Ceiling(selected.Sum(b => b.DurationSec) / 45.0));
 
         string costLine = AiCostEstimator.PlainCost(total, vendor, model);
-        string how = mode == AiMode.OnlineOnly
+        string how = cloudTracks
             ? $"Cloud AI ({AiVisionProviders.DisplayName(vendor)}) finds targets and tracks each block"
-            : $"Cloud AI ({AiVisionProviders.DisplayName(vendor)}) finds targets (3 stills/block); tracking runs free on this PC";
+            : $"Cloud AI ({AiVisionProviders.DisplayName(vendor)}) finds targets (3 stills/block); tracking runs free on your graphics card";
         return new MultiBlockBatchEstimate(
             total, vendor, model, estMinutes,
             UsesCloud: true, UsesLocalTracking: localTrack,

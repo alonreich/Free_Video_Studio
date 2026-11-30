@@ -8,6 +8,7 @@ using Avalonia.Input;
 
 using Avalonia.Threading;
 
+using FreeVideoStudio.Core.Abstractions;
 using FreeVideoStudio.Core.Infrastructure;
 using FreeVideoStudio.Core.Media;
 using System;
@@ -135,6 +136,14 @@ public partial class MusicWizardWindow : Window
 
     public string CurrentBoundsKey => _bounds.Key;
 
+    private bool FitStepToOwnerFirstTime(string key)
+    {
+        if (key == ChooseBoundsKey || Owner is not Window owner) return false;
+        Controls.OwnerSizedDialog.FitToOwner(this, owner);
+        RuntimeLog.Info("UI", $"{Controls.OwnerSizedDialog.FixTag}: '{key}' opened at 90% of the window that opened the music wizard.");
+        return true;
+    }
+
     private string BoundsKeyForView() => _currentStep != StepFit ? ChooseBoundsKey : Vm.IsReviewView ? ReviewBoundsKey : PartBoundsKey;
     private int _currentStep = 1;
 
@@ -211,7 +220,7 @@ public partial class MusicWizardWindow : Window
         InitializeComponent();
         WireViewModel();
         Controls.WindowResizeGrip.Attach(this, "Drag to resize the Add Music wizard");
-        _bounds = FreeVideoStudio.App.WindowBoundsHelper.Track(this, ChooseBoundsKey, fitDisplayOnFirstRun: true, firstRunMaxWidthDip: DefaultWidthDip);
+        _bounds = FreeVideoStudio.App.WindowBoundsHelper.Track(this, ChooseBoundsKey, fitDisplayOnFirstRun: true, firstRunMaxWidthDip: DefaultWidthDip, firstSwitchFit: FitStepToOwnerFirstTime);
         _playheadTimer = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
         _playheadTimer.Tick += PlayheadTimer_Tick;
         WirePreviewDetach();
@@ -354,14 +363,14 @@ public partial class MusicWizardWindow : Window
         if (!result.HasCrop) { ClearPhase3LiveZoomCrop(); return; }
         if (result.Crop == _lastLiveCrop) return;
         _lastLiveCrop = result.Crop;
-        _ = ipc.SetPropertyAsync("video-crop", result.Crop);
+        ipc.SetPropertyAsync("video-crop", result.Crop).Forget();
     }
 
     private void ClearPhase3LiveZoomCrop()
     {
         if (_lastLiveCrop.Length == 0) return;
         _lastLiveCrop = "";
-        _ = WizardVideoHost?.IpcClient?.SetPropertyAsync("video-crop", "");
+        WizardVideoHost?.IpcClient?.SetPropertyAsync("video-crop", "").Forget();
     }
 
     public MusicWizardWindow(System.Collections.Generic.List<string> mergerVideos, double totalDurationSec) : this()
@@ -490,12 +499,12 @@ public partial class MusicWizardWindow : Window
 
         _memePreview.MemeStarted += () =>
         {
-            if (_audioIpcClient != null) _ = _audioIpcClient.SetPropertyAsync("pause", "yes");
+            if (_audioIpcClient != null) _audioIpcClient.SetPropertyAsync("pause", "yes").Forget();
         };
         _memePreview.MemeEnded += () =>
         {
             if (_audioIpcClient != null && _isPreviewPlaying)
-                _ = _audioIpcClient.SetPropertyAsync("pause", "no");
+                _audioIpcClient.SetPropertyAsync("pause", "no").Forget();
         };
     }
 
@@ -511,7 +520,7 @@ public partial class MusicWizardWindow : Window
         double baseSpeed,
         System.Collections.Generic.IReadOnlyList<FreeVideoStudio.Core.Media.SpeedSegment>? speedSegments)
     {
-        _phase3BaseSpeed = baseSpeed > 0.001 ? baseSpeed : 1.0;
+        _phase3BaseSpeed = PlaybackSpeed.UsableOrNormal(baseSpeed);
         _phase3SpeedSegments.Clear();
         if (speedSegments != null)
             _phase3SpeedSegments.AddRange(speedSegments);
@@ -520,9 +529,9 @@ public partial class MusicWizardWindow : Window
     private void OnGlobalMasterVolumeChanged(int volume)
     {
         if (WizardVideoHost?.IpcClient != null)
-            _ = WizardVideoHost.IpcClient.ApplyPreviewGainAsync(GetPreviewVideoBalance());
+            WizardVideoHost.IpcClient.ApplyPreviewGainAsync(GetPreviewVideoBalance()).Forget();
         if (_audioIpcClient != null)
-            _ = _audioIpcClient.ApplyPreviewGainAsync(GetPreviewMusicBalance());
+            _audioIpcClient.ApplyPreviewGainAsync(GetPreviewMusicBalance()).Forget();
         _freezeSound.SetGameBalance(GetPreviewVideoBalance());
     }
     private void SharedInit()
@@ -541,7 +550,7 @@ public partial class MusicWizardWindow : Window
             catch (System.Exception __ex) { RuntimeLog.Swallowed(__ex); }
         }
 
-        FreeVideoStudio.Core.Media.MpvIpcClient.GlobalMasterVolumeChanged += OnGlobalMasterVolumeChanged;
+        Opened += (_, _) => { FreeVideoStudio.Core.Media.MpvIpcClient.GlobalMasterVolumeChanged -= OnGlobalMasterVolumeChanged; FreeVideoStudio.Core.Media.MpvIpcClient.GlobalMasterVolumeChanged += OnGlobalMasterVolumeChanged; };
 
         this.Closing += (s, e) => {
             WindowBoundsHelper.SaveBoundsOnClose(this, _bounds.Key);
@@ -769,7 +778,7 @@ public partial class MusicWizardWindow : Window
                     {
                         var wizardVideoHost = WizardVideoHost;
                         if (wizardVideoHost?.IpcClient != null)
-                            _ = wizardVideoHost.IpcClient.ApplyPreviewGainAsync(GetPreviewVideoBalance());
+                            wizardVideoHost.IpcClient.ApplyPreviewGainAsync(GetPreviewVideoBalance()).Forget();
                         _freezeSound.SetGameBalance(GetPreviewVideoBalance());
                         SaveWizardVolumes();
                         UpdateProblemFlags();
@@ -1617,7 +1626,7 @@ public partial class MusicWizardWindow : Window
         if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
         {
             e.Handled = true;
-            if (_backBtn is { IsEnabled: true }) _ = OnBackClickedAsync(this, new RoutedEventArgs());
+            if (_backBtn is { IsEnabled: true }) OnBackClickedAsync(this, new RoutedEventArgs()).Forget();
             return;
         }
 
@@ -1805,15 +1814,15 @@ public partial class MusicWizardWindow : Window
         UpdatePhase3FreezeSound(outputRelativeSec);
         if (speed <= 0.001)
         {
-            _ = wizardVideoHost.IpcClient.SetPropertyAsync("time-pos", sourceAbsSec.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            _ = wizardVideoHost.IpcClient.SetPropertyAsync("pause", "yes");
+            wizardVideoHost.IpcClient.SetPropertyAsync("time-pos", sourceAbsSec.ToString(System.Globalization.CultureInfo.InvariantCulture)).Forget();
+            wizardVideoHost.IpcClient.SetPropertyAsync("pause", "yes").Forget();
             return;
         }
 
-        _ = wizardVideoHost.IpcClient.SetPropertyAsync("speed", speed.ToString("0.0###", System.Globalization.CultureInfo.InvariantCulture));
+        wizardVideoHost.IpcClient.SetPropertyAsync("speed", speed.ToString("0.0###", System.Globalization.CultureInfo.InvariantCulture)).Forget();
         if (Math.Abs(wizardVideoHost.IpcClient.CurrentTime - sourceAbsSec) > 0.15)
-            _ = wizardVideoHost.IpcClient.SetPropertyAsync("time-pos", sourceAbsSec.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        _ = wizardVideoHost.IpcClient.SetPropertyAsync("pause", "no");
+            wizardVideoHost.IpcClient.SetPropertyAsync("time-pos", sourceAbsSec.ToString(System.Globalization.CultureInfo.InvariantCulture)).Forget();
+        wizardVideoHost.IpcClient.SetPropertyAsync("pause", "no").Forget();
     }
     private void UpdateNextButtonState()
     {
@@ -2523,13 +2532,13 @@ public partial class MusicWizardWindow : Window
         if (wizardVideoHost?.IpcClient != null)
         {
             double endTime = (_trimStartMs / 1000.0) + MapPhase3OutputToSourceRelativeSeconds(videoDuration);
-            _ = wizardVideoHost.IpcClient.SetPropertyAsync("time-pos", endTime.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            wizardVideoHost.IpcClient.SetPropertyAsync("time-pos", endTime.ToString(System.Globalization.CultureInfo.InvariantCulture)).Forget();
         }
         StopPreview();
         if (PartLanesActive && _editIndex >= 0 && _editIndex < _playlist.Count && EntryOverflowSec(_editIndex) > 0)
         {
             _partCursorSec = PartSongSecAt(videoDuration);
-            _ = StartPartAuditionAsync(_playlist[_editIndex].Path, _partCursorSec);
+            StartPartAuditionAsync(_playlist[_editIndex].Path, _partCursorSec).Forget();
         }
         UpdatePlayhead();
     }
@@ -2708,7 +2717,7 @@ public partial class MusicWizardWindow : Window
     private void ApplyPreviewMusicFilters()
     {
         if (_audioIpcClient == null) return;
-        _ = _audioIpcClient.SetPropertyAsync("af", "");
+        _audioIpcClient.SetPropertyAsync("af", "").Forget();
     }
 
     private void ApplyMixSwitchesFromSettings()
@@ -2749,7 +2758,7 @@ public partial class MusicWizardWindow : Window
     private void ApplyPreviewMusicVolume()
     {
         if (_audioIpcClient == null) return;
-        _ = _audioIpcClient.ApplyPreviewGainAsync(GetPreviewMusicBalance());
+        _audioIpcClient.ApplyPreviewGainAsync(GetPreviewMusicBalance()).Forget();
     }
     private void UpdateProblemFlags()
     {
@@ -2873,9 +2882,16 @@ public partial class MusicWizardWindow : Window
         }
     }
 
-    private async void StartPreviewInternal(double startOffset, bool fadeIn = false)
+    private int _previewStartGeneration;
 
+    private void StartPreviewInternal(double startOffset, bool fadeIn = false)
+        => StartPreviewAsync(startOffset, fadeIn).Forget("The music preview could not start. Press Play to try again.");
+
+    private bool PreviewStartIsStale(int generation) => generation != _previewStartGeneration || !_isPreviewPlaying;
+
+    private async Task StartPreviewAsync(double startOffset, bool fadeIn)
     {
+        int generation = ++_previewStartGeneration;
         _previewFadeStartUtc = fadeIn ? DateTime.UtcNow : null;
 
         SetPlayButtonPlaying(true);
@@ -2905,6 +2921,7 @@ public partial class MusicWizardWindow : Window
                 return;
             }
             await EnsureAudioPreviewClientAsync();
+            if (PreviewStartIsStale(generation)) return;
             var audioClient = _audioIpcClient;
             if (audioClient == null)
                 return;
@@ -2916,13 +2933,14 @@ public partial class MusicWizardWindow : Window
             }
 
             var previewTrack = _rowPreviewTrack;
-            if (previewTrack == null || !_isPreviewPlaying) return;
+            if (previewTrack == null || PreviewStartIsStale(generation)) return;
             double clampLimit = previewTrack.DurationSec;
             double audioStartOffset = clampLimit > 0 ? Math.Clamp(startOffset, 0, clampLimit) : Math.Max(0, startOffset);
             string targetPath = previewTrack.FilePath.Replace("\\", "/");
             if (_lastLoadedTrackPath != targetPath)
             {
                 await audioClient.SetPropertyAsync("start", audioStartOffset.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                if (PreviewStartIsStale(generation)) return;
                 await audioClient.SendCommandAsync("loadfile", targetPath, "replace");
                 _lastLoadedTrackPath = targetPath;
             }
@@ -2930,8 +2948,10 @@ public partial class MusicWizardWindow : Window
             {
                 await audioClient.SendCommandAsync("seek", audioStartOffset.ToString(System.Globalization.CultureInfo.InvariantCulture), "absolute");
             }
+            if (PreviewStartIsStale(generation)) return;
 
             await audioClient.ApplyPreviewGainAsync(GetPreviewMusicBalance());
+            if (PreviewStartIsStale(generation)) return;
             ApplyPreviewMusicFilters();
             await audioClient.SetPropertyAsync("pause", "no");
         }
@@ -2944,6 +2964,7 @@ public partial class MusicWizardWindow : Window
 
     private void StopPreview()
     {
+        ++_previewStartGeneration;
         ++_songPreviewVersion;
         ++_partAuditionVersion;
         _partAuditionActive = false;
@@ -2976,7 +2997,7 @@ public partial class MusicWizardWindow : Window
         if (_audioIpcClient != null)
 
         {
-            _ = _audioIpcClient.SetPropertyAsync("pause", "yes");
+            _audioIpcClient.SetPropertyAsync("pause", "yes").Forget();
         }
 
         if (_currentStep == 3)
@@ -2986,7 +3007,7 @@ public partial class MusicWizardWindow : Window
 
             if (wizardVideoHost?.IpcClient != null)
 
-                _ = wizardVideoHost.IpcClient.SetPropertyAsync("pause", "yes");
+                wizardVideoHost.IpcClient.SetPropertyAsync("pause", "yes").Forget();
         }
 
         SetPlayButtonPlaying(false);
@@ -3176,7 +3197,7 @@ public partial class MusicWizardWindow : Window
                     IsRecent = _recentMusicPaths.Contains(path)
                 };
                 _allTracks.Add(track);
-                _ = ProbeTrackInfoAsync(track);
+                ProbeTrackInfoAsync(track).Forget();
             }
             first ??= track;
             RuntimeLog.Debug("MUSIC_WIZARD", $"Dropped music path: {path}");
@@ -3245,6 +3266,7 @@ public partial class MusicWizardWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        FreeVideoStudio.Core.Media.MpvIpcClient.GlobalMasterVolumeChanged -= OnGlobalMasterVolumeChanged;
         _freezeSound.Dispose();
         CancelAiAutoFit();
         CancelSilenceAnalysis();
@@ -3253,7 +3275,6 @@ public partial class MusicWizardWindow : Window
         Controls.CoachOverlay.Cancel(this);
         Controls.FloatingNotice.Clear(this);
         if (_playheadTimer != null) { _playheadTimer.Stop(); _playheadTimer.Tick -= PlayheadTimer_Tick; _playheadTimer = null; }
-        FreeVideoStudio.Core.Media.MpvIpcClient.GlobalMasterVolumeChanged -= OnGlobalMasterVolumeChanged;
         CancelAudioAnalysis();
         CancelMusicScan();
         if (_lastWaveformFile != null && File.Exists(_lastWaveformFile))
@@ -3297,7 +3318,7 @@ public partial class MusicWizardWindow : Window
             this, "Downloading songs",
             (progress, ct) => MemeCatalog.SyncSongsFromCloudAsync(targetDir, progress, ct));
 
-        _ = ScanDirectoryForMusicAsync(targetDir);
+        ScanDirectoryForMusicAsync(targetDir).Forget();
 
         if (error != null)
         {

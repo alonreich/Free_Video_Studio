@@ -15,6 +15,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using FreeVideoStudio.App.Infrastructure;
 using FreeVideoStudio.Core.Infrastructure;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App.Controls;
 
@@ -371,32 +372,7 @@ public sealed class AiZoomPreviewModalWindow : Window
 
     public async Task ShowOverAsync(Window owner)
     {
-        bool hasSaved = false;
-        try
-        {
-            hasSaved = Services.InProcessSessionState.ReadSnapshot().TryGetPropertyValue(BoundsKey, out var node) && node is JsonObject;
-        }
-        catch (Exception ex)
-        {
-            RuntimeLog.Swallowed(ex);
-        }
-        if (!hasSaved)
-        {
-            if (owner.WindowState is WindowState.Maximized or WindowState.FullScreen)
-            {
-                WindowState = WindowState.Maximized;
-            }
-            else if (owner.Bounds.Width > 0 && owner.Bounds.Height > 0)
-            {
-                WindowStartupLocation = WindowStartupLocation.Manual;
-                Position = owner.Position;
-                MinWidth = Math.Min(MinWidth, owner.Bounds.Width);
-                MinHeight = Math.Min(MinHeight, owner.Bounds.Height);
-                Width = owner.Bounds.Width;
-                Height = owner.Bounds.Height;
-            }
-        }
-        WindowBoundsHelper.Track(this, BoundsKey, capFraction: WindowPlacement.EditorCap);
+        OwnerSizedDialog.Prepare(this, owner, BoundsKey);
         await ShowDialog(owner);
     }
 
@@ -422,7 +398,7 @@ public sealed class AiZoomPreviewModalWindow : Window
         double target = Math.Clamp(absSec, _startSec, _startSec + Math.Max(0, _durationSec - 0.05));
         SyncTimeline(target);
         if (_videoHost?.IpcClient == null) return;
-        _ = _videoHost.IpcClient.SetPropertyAsync("time-pos", target.ToString(CultureInfo.InvariantCulture));
+        _videoHost.IpcClient.SetPropertyAsync("time-pos", target.ToString(CultureInfo.InvariantCulture)).Forget();
     }
 
     private void SyncTimeline(double absSec)
@@ -443,7 +419,7 @@ public sealed class AiZoomPreviewModalWindow : Window
         SyncTimeline(cur);
         if (cur >= loopEndSec && !_videoHost.IpcClient.IsPaused)
         {
-            _ = _videoHost.IpcClient.SetPropertyAsync("pause", "yes");
+            _videoHost.IpcClient.SetPropertyAsync("pause", "yes").Forget();
             SetPlaybackEnded();
         }
         if (_cropAtTime != null)
@@ -453,7 +429,7 @@ public sealed class AiZoomPreviewModalWindow : Window
             if (crop != _lastCrop)
             {
                 _lastCrop = crop;
-                _ = _videoHost.IpcClient.SetPropertyAsync("video-crop", crop);
+                _videoHost.IpcClient.SetPropertyAsync("video-crop", crop).Forget();
             }
         }
     }
@@ -466,16 +442,16 @@ public sealed class AiZoomPreviewModalWindow : Window
             double loopEndSec = _startSec + _durationSec;
             if (!_videoHost.IpcClient.IsPaused && cur < loopEndSec - 0.1)
             {
-                _ = _videoHost.IpcClient.SetPropertyAsync("pause", "yes");
+                _videoHost.IpcClient.SetPropertyAsync("pause", "yes").Forget();
                 TogglePlaybackState(false);
                 return;
             }
             if (cur >= loopEndSec - 0.1)
             {
-                _ = _videoHost.IpcClient.SetPropertyAsync("time-pos", _startSec.ToString(CultureInfo.InvariantCulture));
+                _videoHost.IpcClient.SetPropertyAsync("time-pos", _startSec.ToString(CultureInfo.InvariantCulture)).Forget();
                 SyncTimeline(_startSec);
             }
-            _ = _videoHost.IpcClient.SetPropertyAsync("pause", "no");
+            _videoHost.IpcClient.SetPropertyAsync("pause", "no").Forget();
             TogglePlaybackState(true);
             return;
         }

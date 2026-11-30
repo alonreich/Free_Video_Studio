@@ -67,7 +67,7 @@ public sealed class FreezeSoundParityTests
     public void FreezeSoundFollowsEachScreensGameVolume_LikeTheVideoItself()
     {
         string main = Read("FreeVideoStudio.App", "MainWindow.axaml.cs");
-        Assert.Contains("ApplyPreviewGainAsync(videoBase * PreviewGameDuckGain());\n        _freezeSound.SetGameBalance(videoBase * PreviewGameDuckGain());", main.Replace("\r\n", "\n"));
+        Assert.Contains("ApplyPreviewGainAsync(videoBase * PreviewGameDuckGain()).Forget();\n        _freezeSound.SetGameBalance(videoBase * PreviewGameDuckGain());", main.Replace("\r\n", "\n"));
         Assert.Contains("_freezeSound.SetGameBalance(_voPreviewGameGain);", Read("FreeVideoStudio.App", "VoiceOverWindow.axaml.cs"));
         Assert.Contains("_freezeSound.SetGameBalance(gain);", Read("FreeVideoStudio.App", "VoiceOverWindow.PreviewProtection.cs"));
         Assert.Contains("_freezeSound.SetGameBalance(SpeedEditorGameBalance);", Read("FreeVideoStudio.App", "GranularSpeedEditorWindow.axaml.cs"));

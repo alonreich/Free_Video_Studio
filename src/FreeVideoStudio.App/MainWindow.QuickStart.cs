@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using FreeVideoStudio.App.Infrastructure;
 using FreeVideoStudio.App.Services;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -49,7 +50,7 @@ public partial class MainWindow
     }
 
     private void OnKillTrackerQuickToggleClick(object? sender, RoutedEventArgs e)
-        => _ = RunQuickStartActionAsync(OnKillTrackerQuickToggleAsync);
+        => RunQuickStartActionAsync(OnKillTrackerQuickToggleAsync).Forget();
 
     private static async Task RunQuickStartActionAsync(Func<Task> action)
     {
@@ -97,7 +98,7 @@ public partial class MainWindow
                     return;
                 }
             }
-            SettingsManager.Update(s => s.AiEliminationTrackerEnabled = turnOn);
+            await SettingsManager.UpdateOrReportAsync(s => s.AiEliminationTrackerEnabled = turnOn, "The Kill Tracker switch");
             RuntimeLog.Info("AIElimination", $"{KillQuickToggleTag}: quick switch set Mark my kills to {(turnOn ? "on" : "off")}.");
             if (turnOn)
                 Controls.FloatingNotice.Success(this, "AI Kill Tracker is on. Open a video and your kills get a red ✕ on the timeline.");

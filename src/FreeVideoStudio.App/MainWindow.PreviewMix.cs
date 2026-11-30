@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -71,7 +72,7 @@ public partial class MainWindow
         string filter = wanted && PeakSafety.TamerFilter(_gameplayLoudnessLufs) is string t ? $"lavfi=[{t}]" : "";
         if (filter == _liveGameFilter) return;
         _liveGameFilter = filter;
-        _ = ActiveVideoHost?.IpcClient?.SetPropertyAsync("af", filter);
+        ActiveVideoHost?.IpcClient?.SetPropertyAsync("af", filter).Forget();
     }
 
     private void EnsurePreviewMixScheduler()
@@ -90,7 +91,7 @@ public partial class MainWindow
 
         string? sig = _mixGate.CurrentSignature;
         if (sig == null || !_mixGate.ShouldStart(Environment.TickCount64, MixDebounceMs)) return;
-        _ = RenderPreviewMixAsync(sig);
+        RenderPreviewMixAsync(sig).Forget();
     }
 
     private async Task RenderPreviewMixAsync(string sig)
@@ -165,7 +166,7 @@ public partial class MainWindow
         }
         else
         {
-            _ = StopPreviewMixPlaybackAsync();
+            StopPreviewMixPlaybackAsync().Forget();
         }
         ApplyPreviewPlayersVolume();
     }
@@ -176,7 +177,7 @@ public partial class MainWindow
         RefreshPreviewMixState();
         if (!PreviewMixActive)
         {
-            if (_mixPlaying) _ = StopPreviewMixPlaybackAsync();
+            if (_mixPlaying) StopPreviewMixPlaybackAsync().Forget();
             return;
         }
 
@@ -188,7 +189,7 @@ public partial class MainWindow
             if (_mixPlaying)
             {
                 _mixPlaying = false;
-                _ = _mixClient?.SetPropertyAsync("pause", "yes");
+                _mixClient?.SetPropertyAsync("pause", "yes").Forget();
             }
             return;
         }
@@ -197,7 +198,7 @@ public partial class MainWindow
         double want = _mixGate.Map!.MixSecFor(PreviewOutputSeconds(sourceTimeSec));
         if (!_mixPlaying || !string.Equals(_mixLoadedPath, _mixGate.RenderedPath, StringComparison.OrdinalIgnoreCase))
         {
-            _ = StartPreviewMixPlaybackAsync(_mixGate.RenderedPath!, want);
+            StartPreviewMixPlaybackAsync(_mixGate.RenderedPath!, want).Forget();
             return;
         }
 
@@ -212,7 +213,7 @@ public partial class MainWindow
         if (nowMs - _mixDriftSinceMs < Infrastructure.PreviewAudioSync.DriftConfirmMs) return;
         _mixDriftSinceMs = 0;
         _mixClock.Reset();
-        _ = _mixClient.SendCommandAsync("seek", want, "absolute");
+        _mixClient.SendCommandAsync("seek", want, "absolute").Forget();
         _mixHoldUntilTicks = Environment.TickCount64 + MixSyncSettleMs;
     }
 
@@ -267,7 +268,7 @@ public partial class MainWindow
         _mixLoadedPath = null;
     }
 
-    private void ApplyPreviewMixVolume() => _ = _mixClient?.ApplyPreviewGainAsync();
+    private void ApplyPreviewMixVolume() => _mixClient?.ApplyPreviewGainAsync().Forget();
 
     private void DisposePreviewMix()
     {

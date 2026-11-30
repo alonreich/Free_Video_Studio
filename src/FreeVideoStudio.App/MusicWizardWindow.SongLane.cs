@@ -10,6 +10,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -401,7 +402,7 @@ public partial class MusicWizardWindow
         if (string.IsNullOrWhiteSpace(path)) return;
         if (string.Equals(_songStripPath, path, StringComparison.OrdinalIgnoreCase) && !_waveformRenderInFlight) return;
         _songStripPath = path;
-        _ = RenderWaveformAsync(path);
+        RenderWaveformAsync(path).Forget();
     }
 
     private (double W, double Full, double In, double Out)? StripGeometry(Canvas canvas)

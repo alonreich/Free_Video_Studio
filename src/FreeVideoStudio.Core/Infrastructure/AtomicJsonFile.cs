@@ -70,6 +70,35 @@ public static class AtomicJsonFile
         }
     }
 
+    public static readonly TimeSpan DefaultAccessPatience = TimeSpan.FromMilliseconds(1500);
+
+    public static JsonObject? ReadObjectWhenAvailable(string path, TimeSpan patience)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return ReadObjectOrThrowOnAccess(path);
+            }
+            catch (FileNotFoundException ex)
+            {
+                CoreLogger.Swallowed(ex);
+                return null;
+            }
+            catch (DirectoryNotFoundException ex)
+            {
+                CoreLogger.Swallowed(ex);
+                return null;
+            }
+            catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException) && clock.Elapsed < patience)
+            {
+                CoreLogger.Swallowed(ex);
+                Thread.Sleep(Math.Min(100, 10 * attempt));
+            }
+        }
+    }
+
     public static void WriteObject(string path, JsonObject payload)
         => WriteCore(path, stream =>
         {

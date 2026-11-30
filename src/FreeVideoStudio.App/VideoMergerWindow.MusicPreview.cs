@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -37,7 +38,7 @@ public partial class VideoMergerWindow
 
     private void UpdateMergerMusicPreview(double outputSec, bool videoPlaying)
     {
-        double speed = _baseSpeed > 0.01 ? _baseSpeed : 1.0;
+        double speed = PlaybackSpeed.UsableOrNormal(_baseSpeed);
         (string Path, double PositionSec, int SegmentIndex)? want = null;
         if (videoPlaying && !_previewMuted && !_musicIsStale && _musicResult != null && _clipLoadGraceTicks == 0)
             want = MusicBedPlan.Locate(GetMergerMusicPlan(speed), outputSec);
@@ -64,7 +65,7 @@ public partial class VideoMergerWindow
         }
         if (++_mergerMusicStrikes < Infrastructure.PreviewAudioSync.DriftStrikes) return;
         _mergerMusicStrikes = 0;
-        _ = _mergerMusicClient.SendCommandAsync("seek", w.PositionSec, "absolute");
+        _mergerMusicClient.SendCommandAsync("seek", w.PositionSec, "absolute").Forget();
         _mergerMusicHoldUntil = Environment.TickCount64 + MergerMusicSettleMs;
     }
 

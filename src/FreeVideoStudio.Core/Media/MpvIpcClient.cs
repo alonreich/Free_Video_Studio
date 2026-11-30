@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using FreeVideoStudio.Core.Infrastructure;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.Core.Media;
 
@@ -281,7 +282,7 @@ public class MpvIpcClient : IDisposable
                     if (++widthCounter >= 100)
                     {
                         widthCounter = 0;
-                        _ = PollDimensionsAsync();
+                        PollDimensionsAsync().Forget();
                     }
                 }
                 catch (Exception swallowed2)
@@ -588,7 +589,7 @@ public class MpvIpcClient : IDisposable
         lock (_seekGate)
         {
             if (name == "pause" && value == "no" && IsEof && !_seekInProgress && (Duration <= 0 || CurrentTime >= Duration - 0.05))
-                _ = SendCommandAsync("seek", 0, "absolute");
+                SendCommandAsync("seek", 0, "absolute").Forget();
             return Enqueue(["set", name, value]);
         }
     }

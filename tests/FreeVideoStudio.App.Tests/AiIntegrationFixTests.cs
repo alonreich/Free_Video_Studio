@@ -80,10 +80,10 @@ public sealed class AiIntegrationFixTests
     }
 
     [Fact]
-    public void SmartZoom_AlwaysFollowsTheTargetOnThisPc()
+    public void SmartZoom_FollowsTheTargetOnThisPc_OnlyWithAGraphicsCardAndThePcAi()
     {
         foreach (AiMode mode in Enum.GetValues<AiMode>())
-            Assert.True(AiSetup.TracksOnPc(mode));
+            Assert.Equal(AiSetup.PcTrackingReady, AiSetup.TracksOnPc(mode));
         Assert.DoesNotContain("mode != AiMode.OnlineOnly;\n", Src("GranularSpeedEditorWindow.AiZoom.cs").Replace("\r\n", "\n").Split("bool localTracking =").Skip(1).Select(s => s.Split('\n')[0] + "\n").Aggregate("", (a, b) => a + b));
     }
 

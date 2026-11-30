@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App.Controls;
 
@@ -50,7 +51,7 @@ public partial class MusicAttributionDialogWindow : Window
             var top = TopLevel.GetTopLevel(this);
             if (top?.Clipboard != null && !string.IsNullOrEmpty(_attributionText))
             {
-                _ = top.Clipboard.SetTextAsync(_attributionText);
+                top.Clipboard.SetTextAsync(_attributionText).Forget();
             }
 
             var icon = this.FindNameScope()?.Find("CopyIcon") as TextBlock;

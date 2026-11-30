@@ -71,7 +71,16 @@ public static class MaskOverlayManager
 
             if (p == "Fortnite" && File.Exists(pPath))
             {
-                var existing = AtomicJsonFile.ReadObject(pPath);
+                JsonObject? existing;
+                try
+                {
+                    existing = AtomicJsonFile.ReadObjectWhenAvailable(pPath, AtomicJsonFile.DefaultAccessPatience);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    RuntimeLog.Fail("MASK PROFILE", $"The Fortnite profile is in use ({ex.Message}); it was left unchanged.");
+                    continue;
+                }
                 if (existing == null || !CropConfigStore.IsUsableConfig(existing))
                 {
                     File.Copy(pPath, pPath + $".invalid.{DateTime.UtcNow:yyyyMMddHHmmssfff}.{Guid.NewGuid():N}.bak");
@@ -175,7 +184,9 @@ public static class MaskOverlayManager
         return ProfileLoadResult.Succeeded(safeName, sanitized);
     }
 
-    public static void ApplyProfile(string profileName)
+    internal const string ProfileSaveTag = "SETMASKTX_01";
+
+    public static string? WriteProfileLayout(string profileName)
     {
         try
         {
@@ -183,20 +194,29 @@ public static class MaskOverlayManager
             if (!loadResult.Success)
             {
                 RuntimeLog.Info("MASK PROFILE", $"Profile '{profileName}' not found or invalid: {loadResult.ErrorMessage}. Keeping current crop configuration.");
-                return;
+                return $"The mask profile '{profileName}' could not be loaded ({loadResult.ErrorMessage}).";
             }
 
             using (AcquireConfigLock())
             {
                 AtomicJsonFile.WriteObject(ApplicationPaths.CreateDefault().CropCoordinatesFile, loadResult.Config!);
             }
-
-            SettingsManager.Update(s => s.ActiveMaskOverlay = loadResult.ProfileName!);
+            return null;
         }
         catch (Exception ex)
         {
-            RuntimeLog.Fail("MASK PROFILE", $"ApplyProfile('{profileName}') failed: {ex.Message}");
+            RuntimeLog.Fail("MASK PROFILE", $"WriteProfileLayout('{profileName}') failed: {ex.Message}");
+            return $"The mask profile '{profileName}' could not be applied: {ex.Message}";
         }
+    }
+
+    public static bool ApplyProfile(string profileName)
+    {
+        if (WriteProfileLayout(profileName) != null) return false;
+        string resolved = LoadProfile(profileName).ProfileName ?? profileName;
+        if (SettingsManager.Update(s => s.ActiveMaskOverlay = resolved)) return true;
+        RuntimeLog.Fail("MASK PROFILE", $"ApplyProfile('{profileName}') could not save the active profile.");
+        return false;
     }
 
     public static ProjectMask? ReadLiveMask()
@@ -380,6 +400,6 @@ public static class MaskOverlayManager
 
         AtomicJsonFile.WriteObject(pPath, current);
 
-        SettingsManager.Update(s => s.ActiveMaskOverlay = safeName);
+        SettingsManager.UpdateOrReport(s => s.ActiveMaskOverlay = safeName, "The new HUD mask choice");
     }
 }

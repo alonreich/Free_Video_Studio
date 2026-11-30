@@ -75,7 +75,7 @@ public partial class AiSubjectPickerWindow
 
         var grid = new Grid { Cursor = new Cursor(StandardCursorType.Hand) };
         var img = new Image { Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
-        LoadFrameImage(img, framePath);
+        Bitmap? correctionBitmap = LoadFrameImage(img, framePath);
         var canvas = new Canvas { IsHitTestVisible = false, ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
         grid.Children.Add(img);
         grid.Children.Add(canvas);
@@ -177,7 +177,15 @@ public partial class AiSubjectPickerWindow
 
         dlg.Content = DialogChrome.Wrap(dlg, "AI SMART ZOOM — TRACKING CORRECTION", root);
         DialogFit.Apply(dlg, owner);
-        await dlg.ShowDialog(owner);
+        try
+        {
+            await dlg.ShowDialog(owner);
+        }
+        finally
+        {
+            img.Source = null;
+            correctionBitmap?.Dispose();
+        }
         return finalResult;
     }
 

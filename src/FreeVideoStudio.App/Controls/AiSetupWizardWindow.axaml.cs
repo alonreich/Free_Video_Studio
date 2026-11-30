@@ -10,6 +10,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using FreeVideoStudio.App.Infrastructure;
 using FreeVideoStudio.App.Services;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App.Controls;
 
@@ -482,7 +483,7 @@ public partial class AiSetupWizardWindow : Window
                 if (ViewModels.SettingsViewModel.DetectKeyVendor(raw) is { } detected && detected != _vendor)
                     SelectVendor(detected, clearKeyInput: false);
                 if (LooksPasted(previous, raw))
-                    Dispatcher.UIThread.Post(() => _ = ConnectAsync());
+                    Dispatcher.UIThread.Post(() => ConnectAsync().Forget());
             };
         }
 
@@ -553,7 +554,7 @@ public partial class AiSetupWizardWindow : Window
             if (_clipboardTimer == null)
             {
                 _clipboardTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-                _clipboardTimer.Tick += (_, _) => _ = CheckClipboardAsync();
+                _clipboardTimer.Tick += (_, _) => CheckClipboardAsync().Forget();
             }
             _clipboardTimer.Start();
             Status("Copy the key in your browser. This window picks it up by itself (only while it is open).", "AppTextMutedBrush");
@@ -564,7 +565,7 @@ public partial class AiSetupWizardWindow : Window
             OpenKeyPage(_vendor);
             StartWatchingClipboard();
         };
-        Activated += (_, _) => _ = CheckClipboardAsync();
+        Activated += (_, _) => CheckClipboardAsync().Forget();
 
         if (refreshModelsBtn != null)
         {
@@ -766,7 +767,7 @@ public partial class AiSetupWizardWindow : Window
             ? chosenModel
             : AiVisionProviders.GetDefaultModel(readyVendor.Value);
 
-        SettingsManager.Update(s =>
+        if (!await SettingsManager.UpdateOrReportAsync(s =>
         {
             var cfg = new AiUsageConfig(readyVendor.Value, finalModel);
             s.AiDefaultUsage = cfg.Clone();
@@ -776,7 +777,7 @@ public partial class AiSetupWizardWindow : Window
             {
                 s.SetUsageConfig(usage.Value, cfg.Clone());
             }
-        });
+        }, "Your AI company and model choice")) return false;
 
         var verified = SettingsManager.Instance;
         AiVendor effectiveVendor = usage.HasValue ? verified.GetUsageConfig(usage.Value).Vendor : readyVendor.Value;

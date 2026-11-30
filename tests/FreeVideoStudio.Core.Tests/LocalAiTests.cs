@@ -126,6 +126,17 @@ public sealed class LocalAiTests
     }
 
     [Fact]
+    public void Candidates_LeaveOutTheSingleMaskToken_LikeSam2Multimask()
+    {
+        int plane = 8 * 8;
+        var masks = new float[4 * plane];
+        Array.Fill(masks, 1f);
+        var list = Sam2BoxTracker.Candidates(masks, new long[] { 1, 4, 8, 8 }, new[] { 0.99f, 0.5f, 0.8f, 0.3f }, 800, 800);
+        Assert.Equal(3, list.Count);
+        Assert.Equal(new[] { 1, 2, 3 }, list.Select(c => c.Index));
+    }
+
+    [Fact]
     public void Choose_PrefersTheMaskWhereTheTargetIsExpectedOverALargerConfidentBackgroundMask()
     {
         var last = new PixelBox(600, 270, 680, 410);
@@ -386,7 +397,8 @@ public sealed class LocalAiTests
         File.SetLastWriteTimeUtc(yoloPath, DateTime.UtcNow.AddMinutes(1));
         Assert.Equal(LocalDetectorState.Damaged, LocalAiPack.CheckDetector(dir, pinned, readyStatus).State);
 
-        Assert.False(LocalAiPackFiles.Released);
+        Assert.True(LocalAiPackFiles.Released);
+        Assert.True(LocalAiPackManifest.IsPublished);
     }
 
     [MediaFact]

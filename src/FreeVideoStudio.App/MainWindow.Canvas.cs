@@ -14,6 +14,7 @@ using FreeVideoStudio.App.Infrastructure;
 using FreeVideoStudio.App.Models;
 using FreeVideoStudio.Core.Infrastructure;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -152,18 +153,18 @@ public partial class MainWindow
 
         if (!_thumbnailSet)
         {
-            label = " SET THUMBNAIL ";
+            label = "SET THUMBNAIL";
             tip = "Save the exact frame you are looking at right now as the cover image for your video.";
         }
         else if (IsPlayheadOnThumbnail())
         {
-            label = " REMOVE THUMBNAIL ";
+            label = "REMOVE THUMBNAIL";
             tip = "You are parked on your cover frame. Press to clear it and go back to the automatic choice.";
             destructive = true;
         }
         else
         {
-            label = " MOVE THUMBNAIL HERE ";
+            label = "MOVE THUMBNAIL HERE";
             tip = "Move the cover image to the frame you are looking at now. Your old choice is replaced, not deleted twice.";
         }
 
@@ -254,7 +255,7 @@ public partial class MainWindow
 
         _isCurrentlyFrozen = false;
         TransportTrace("marker-seek", "pause");
-        _ = ActiveVideoHost.IpcClient.SetPropertyAsync("pause", "yes");
+        ActiveVideoHost.IpcClient.SetPropertyAsync("pause", "yes").Forget();
         _ = SeekInternal(markerMs / 1000.0);
     }
 

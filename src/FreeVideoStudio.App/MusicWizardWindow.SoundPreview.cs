@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -58,7 +59,7 @@ public partial class MusicWizardWindow
     private void OnMixDebounceTick(object? sender, EventArgs e)
     {
         _mixDebounce?.Stop();
-        _ = RenderSoundPreviewNowAsync();
+        RenderSoundPreviewNowAsync().Forget();
     }
 
     private async Task RenderSoundPreviewNowAsync()
@@ -113,7 +114,7 @@ public partial class MusicWizardWindow
         if (live == _mixWasLive) return;
         _mixWasLive = live;
         if (!live && _mixSig != null && Vm.IsReviewView) QueueSoundPreviewRender();
-        if (WizardVideoHost?.IpcClient is { } video) _ = video.ApplyPreviewGainAsync(GetPreviewVideoBalance());
+        if (WizardVideoHost?.IpcClient is { } video) video.ApplyPreviewGainAsync(GetPreviewVideoBalance()).Forget();
         _freezeSound.SetGameBalance(GetPreviewVideoBalance());
         ResyncPreviewMusic();
     }

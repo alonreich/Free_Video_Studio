@@ -16,6 +16,7 @@ using System.Threading.Tasks;
 using System.Threading;
 using System;
 using static FreeVideoStudio.App.Infrastructure.GranularEditorVisuals;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -50,7 +51,7 @@ public partial class GranularSpeedEditorWindow
 
     private void AttachMemeBandInteractions(Control band, string memeId, Avalonia.Controls.Canvas timelineCanvas)
     {
-        band.DoubleTapped += (_, e) => { e.Handled = true; _ = EditMemeAsync(memeId); };
+        band.DoubleTapped += (_, e) => { e.Handled = true; EditMemeAsync(memeId).Forget(); };
         band.PointerPressed += (_, e) =>
         {
             if (!e.GetCurrentPoint(band).Properties.IsLeftButtonPressed) return;
@@ -79,7 +80,7 @@ public partial class GranularSpeedEditorWindow
             if (_memePreview != null) _memePreview.Suspended = true;
 
             _memeDragWasPlaying = _videoHost?.IpcClient != null && !_videoHost.IpcClient.IsPaused;
-            if (_memeDragWasPlaying) _ = _videoHost!.IpcClient!.SetPropertyAsync("pause", "yes");
+            if (_memeDragWasPlaying) _videoHost!.IpcClient!.SetPropertyAsync("pause", "yes").Forget();
             _edit.SelectedMemeId = memeId;
 
             _edit.SelectedSegmentIndex = -1;
@@ -302,11 +303,11 @@ public partial class GranularSpeedEditorWindow
         if (_memeDragWasPlaying && _videoHost?.IpcClient != null)
         {
             _memeCaretSticky = false;
-            _ = _videoHost.IpcClient.SetPropertyAsync("pause", "no");
+            _videoHost.IpcClient.SetPropertyAsync("pause", "no").Forget();
         }
         _memeDragWasPlaying = false;
 
-        _ = RefreshMemePreviewAsync("", stall: false);
+        RefreshMemePreviewAsync("", stall: false).Forget();
         return true;
     }
 

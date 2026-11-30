@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using FreeVideoStudio.App.ViewModels;
 using FreeVideoStudio.App.Infrastructure;
 using FreeVideoStudio.Core.Infrastructure;
+using FreeVideoStudio.Core.Abstractions;
 namespace FreeVideoStudio.App.Controls;
 public partial class MemePickerWindow
 {
@@ -43,7 +44,7 @@ public partial class MemePickerWindow
         {
             if (e.PropertyName == nameof(MemeChoiceViewModel.IsPlaying))
             {
-                if (_resultValid && Choice.IsResultPreview && _resultView?.IpcClient is { } player) _ = player.SetPropertyAsync("pause", Choice.IsPlaying ? "no" : "yes");
+                if (_resultValid && Choice.IsResultPreview && _resultView?.IpcClient is { } player) player.SetPropertyAsync("pause", Choice.IsPlaying ? "no" : "yes").Forget();
                 return;
             }
             if (e.PropertyName is nameof(MemeChoiceViewModel.HasMeme) or nameof(MemeChoiceViewModel.MemePath) or nameof(MemeChoiceViewModel.Mode)
@@ -57,7 +58,7 @@ public partial class MemePickerWindow
         {
             if (_previewCloseReady || (_resultView == null && _resultTask == null)) return;
             e.Cancel = true;
-            if (!_previewClosePending) { _previewClosePending = true; IsEnabled = false; _ = CloseResultPreviewAsync(); }
+            if (!_previewClosePending) { _previewClosePending = true; IsEnabled = false; CloseResultPreviewAsync().Forget(); }
         };
     }
     private void InvalidateResultPreview()
@@ -68,7 +69,7 @@ public partial class MemePickerWindow
         if (_resultView != null)
         {
             _resultView.IsVisible = false;
-            if (_resultView.IpcClient is { } player) _ = player.SetPropertyAsync("pause", "yes");
+            if (_resultView.IpcClient is { } player) player.SetPropertyAsync("pause", "yes").Forget();
         }
         if (_placementPreview != null) _placementPreview.IsVisible = true;
     }

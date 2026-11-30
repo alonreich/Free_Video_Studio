@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -15,7 +16,7 @@ public partial class VideoMergerWindow
     private void InitializeMergerGranular()
     {
         var btn = GranularButtonCtl;
-        if (btn != null) btn.Click += (s, e) => _ = OpenMergeGranularEditorAsync();
+        if (btn != null) btn.Click += (s, e) => OpenMergeGranularEditorAsync().Forget();
         UpdateMergerGranularButton();
     }
 
@@ -85,7 +86,7 @@ public partial class VideoMergerWindow
             if (source.Clips.Count == 0) return;
             var state = source.ToEditor(edl);
 
-            _ = _videoHost?.IpcClient?.SetPropertyAsync("pause", "yes");
+            _videoHost?.IpcClient?.SetPropertyAsync("pause", "yes").Forget();
 
             var first = source.Clips[0];
             string res = "1920x1080";
@@ -107,7 +108,7 @@ public partial class VideoMergerWindow
             editor.AvailableMemes = memes;
             editor.MergeSource = source;
             using var killScanCts = new System.Threading.CancellationTokenSource();
-            _ = ScanMergeClipsForKillsAsync(source, editor, killScanCts);
+            ScanMergeClipsForKillsAsync(source, editor, killScanCts).Forget();
             await editor.ShowDialog(this);
             killScanCts.Cancel();
 
@@ -212,7 +213,7 @@ public partial class VideoMergerWindow
                     if (ct.IsCancellationRequested) return;
                     editor.SetKillScanStatus($"AI kill scan: click ▶ Start ({price}, estimate)",
                         $"{costNote}\nScans under ${Services.AiEliminationTrackerService.AutoScanUnderUsd.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)} start by themselves.",
-                        false, null, () => _ = ScanMergeClipsForKillsAsync(source, editor, cts, userAsked: true));
+                        false, null, () => ScanMergeClipsForKillsAsync(source, editor, cts, userAsked: true).Forget());
                 });
                 return;
             }

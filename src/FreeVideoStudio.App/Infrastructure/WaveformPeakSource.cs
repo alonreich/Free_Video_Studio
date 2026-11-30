@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using FreeVideoStudio.Core.Infrastructure;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App.Infrastructure;
 
@@ -43,7 +44,7 @@ internal sealed class WaveformPeakSource : IDisposable
             {
                 shared = FetchAsync(tile, _cts.Token);
                 _inFlight[tile.CacheKey] = shared;
-                _ = ForgetWhenDoneAsync(tile.CacheKey, shared);
+                ForgetWhenDoneAsync(tile.CacheKey, shared).Forget();
             }
         }
         return shared.WaitAsync(ct);

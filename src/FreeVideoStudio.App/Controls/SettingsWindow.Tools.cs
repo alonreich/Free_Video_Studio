@@ -9,6 +9,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using FreeVideoStudio.App.Infrastructure;
 using FreeVideoStudio.App.ViewModels;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App.Controls;
 
@@ -25,7 +26,7 @@ public partial class SettingsWindow
         _ => "General",
     };
 
-    private void OnRestoreTab(object? sender, RoutedEventArgs e) => _ = RestoreTabAsync();
+    private void OnRestoreTab(object? sender, RoutedEventArgs e) => RestoreTabAsync().Forget();
 
     private async System.Threading.Tasks.Task RestoreTabAsync()
     {
@@ -42,10 +43,14 @@ public partial class SettingsWindow
         if (!ok) return;
         Vm.RestoreSection(section);
         Vm.OutputFilesStatus = "";
-        SetFooterStatus($"'{SectionName(section)}' is back to the original settings. Press SAVE to keep this, or CANCEL to undo.");
+        SetFooterStatus($"'{SectionName(section)}' is back to the original settings.{KeptCompanyNote()} Press SAVE to keep this, or CANCEL to undo.");
     }
 
-    private void OnResetAllSettings(object? sender, RoutedEventArgs e) => _ = ResetAllSettingsAsync();
+    private string KeptCompanyNote() => Vm.LastRestoreKeptCompany is { } v
+        ? $" The AI company stays {Services.AiVisionProviders.DisplayName(v)}, because that is the one you have a key for."
+        : "";
+
+    private void OnResetAllSettings(object? sender, RoutedEventArgs e) => ResetAllSettingsAsync().Forget();
 
     private async System.Threading.Tasks.Task ResetAllSettingsAsync()
     {
@@ -55,7 +60,7 @@ public partial class SettingsWindow
             "Reset all settings?", "RESET ALL", "CANCEL", destructive: true);
         if (!ok) return;
         Vm.RestoreAll();
-        SetFooterStatus("All settings are back to the original values. Press SAVE to keep this, or CANCEL to undo.");
+        SetFooterStatus($"All settings are back to the original values.{KeptCompanyNote()} Press SAVE to keep this, or CANCEL to undo.");
     }
 
     private void SetBackupStatus(string text)
@@ -63,9 +68,9 @@ public partial class SettingsWindow
         if (this.FindNameScope()?.Find("BackupStatusText") is TextBlock t) t.Text = text;
     }
 
-    private void OnBackupSettings(object? sender, RoutedEventArgs e) => _ = BackupSettingsAsync();
+    private void OnBackupSettings(object? sender, RoutedEventArgs e) => BackupSettingsAsync().Forget();
 
-    private async System.Threading.Tasks.Task BackupSettingsAsync()
+    private async System.Threading.Tasks.Task<string> BackupSettingsAsync()
     {
         try
         {
@@ -77,18 +82,21 @@ public partial class SettingsWindow
                 FileTypeChoices = new[] { new FilePickerFileType("Settings backup") { Patterns = new[] { "*.json" } } },
             });
             string? path = file?.TryGetLocalPath();
-            if (string.IsNullOrWhiteSpace(path)) return;
+            if (string.IsNullOrWhiteSpace(path)) return "";
             string message = await Vm.WriteBackupFileAsync(path);
             if (message.Length > 0) SetBackupStatus(message);
+            return message;
         }
         catch (Exception ex)
         {
-            SetBackupStatus("⚠ The backup could not be saved. Try a different folder.");
+            const string failed = "⚠ The backup could not be saved. Try a different folder.";
+            SetBackupStatus(failed);
             RuntimeLog.Fail("Settings", $"Settings backup failed: {ex.Message}");
+            return failed;
         }
     }
 
-    private void OnImportSettings(object? sender, RoutedEventArgs e) => _ = ImportSettingsAsync();
+    private void OnImportSettings(object? sender, RoutedEventArgs e) => ImportSettingsAsync().Forget();
 
     private async System.Threading.Tasks.Task ImportSettingsAsync()
     {
@@ -146,6 +154,15 @@ public partial class SettingsWindow
                 }
             };
         }
+        AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (scope.Find("SearchResultsBorder") is not Border border || !border.IsVisible) return;
+            for (var v = e.Source as Avalonia.Visual; v != null; v = Avalonia.VisualTree.VisualExtensions.GetVisualParent(v))
+                if (ReferenceEquals(v, border) || ReferenceEquals(v, SearchBox)) return;
+            border.IsVisible = false;
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        if (SearchBox is { } focusBox)
+            focusBox.GotFocus += (_, _) => { if ((focusBox.Text ?? "").Trim().Length >= 2) UpdateSearchResults(focusBox.Text); };
         if (scope.Find("SearchResultsList") is ListBox list)
         {
             list.Tapped += (_, _) => { if (list.SelectedItem is SearchEntry hit) JumpTo(hit); };

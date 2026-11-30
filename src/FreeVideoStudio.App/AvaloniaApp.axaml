@@ -220,6 +220,10 @@
         <ResourceDictionary.ThemeDictionaries>
             <ResourceDictionary x:Key="Dark">
                 <SolidColorBrush x:Key="AppSurfaceBrush" Color="#1e293b" />
+                <SolidColorBrush x:Key="AppStatusOkTextBrush" Color="#4ade80" />
+                <SolidColorBrush x:Key="AppStatusBadTextBrush" Color="#f87171" />
+                <SolidColorBrush x:Key="AppDangerTextBrush" Color="#f87171" />
+                <SolidColorBrush x:Key="AppOnRailInfoBrush" Color="#38bdf8" />
                 <Color x:Key="AppPopupShadowColor">#66000000</Color>
                 <SolidColorBrush x:Key="AppSurfaceAlpha80Brush" Color="#CC1e293b" />
                 <SolidColorBrush x:Key="AppPanelBrush" Color="#334155" />
@@ -287,6 +291,10 @@
             </ResourceDictionary>
             <ResourceDictionary x:Key="Light">
                 <SolidColorBrush x:Key="AppSurfaceBrush" Color="#f8fafc" />
+                <SolidColorBrush x:Key="AppStatusOkTextBrush" Color="#2c6b47" />
+                <SolidColorBrush x:Key="AppStatusBadTextBrush" Color="#b91c1c" />
+                <SolidColorBrush x:Key="AppDangerTextBrush" Color="#a83232" />
+                <SolidColorBrush x:Key="AppOnRailInfoBrush" Color="#075985" />
                 <Color x:Key="AppPopupShadowColor">#2A0F172A</Color>
                 <SolidColorBrush x:Key="AppSurfaceAlpha80Brush" Color="#CCf8fafc" />
                 <SolidColorBrush x:Key="AppPanelBrush" Color="#e2e8f0" />

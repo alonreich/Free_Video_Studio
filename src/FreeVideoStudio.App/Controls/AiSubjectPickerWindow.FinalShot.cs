@@ -142,6 +142,12 @@ public partial class AiSubjectPickerWindow
         }
         var box = BoxFor(target);
         int pw = bmp.PixelSize.Width, ph = bmp.PixelSize.Height;
+        if (pw < 2 || ph < 2)
+        {
+            img.Source = null;
+            if (hint != null) hint.IsVisible = true;
+            return;
+        }
         int x = Math.Clamp((int)Math.Round(box.X * pw), 0, Math.Max(0, pw - 2));
         int y = Math.Clamp((int)Math.Round(box.Y * ph), 0, Math.Max(0, ph - 2));
         int w = Math.Clamp((int)Math.Round(box.W * pw), 2, pw - x);

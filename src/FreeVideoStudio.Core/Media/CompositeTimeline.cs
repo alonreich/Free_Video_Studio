@@ -50,7 +50,7 @@ public sealed class CompositeTimeline
     public static CompositeTimeline Build(MergeEdl edl)
     {
         var clips = new List<CompositeClip>(edl.Clips.Count);
-        double baseSpeed = edl.BaseSpeed > 0.001 && double.IsFinite(edl.BaseSpeed) ? edl.BaseSpeed : 1.0;
+        double baseSpeed = PlaybackSpeed.UsableOrNormal(edl.BaseSpeed);
         long frameCursor = 0;
         double outCursor = 0;
         for (int i = 0; i < edl.Clips.Count; i++)

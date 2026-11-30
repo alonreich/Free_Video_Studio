@@ -97,7 +97,7 @@ public partial class VideoMergerWindow
         _previewInitCts?.Dispose();
         _previewInitCts = new System.Threading.CancellationTokenSource();
 
-        _ = RunPreviewInitializationAsync(_previewInitCts.Token);
+        RunPreviewInitializationAsync(_previewInitCts.Token).Forget();
     }
     private async Task RunPreviewInitializationAsync(CancellationToken cancellationToken)
     {

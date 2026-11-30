@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using FreeVideoStudio.Core.Infrastructure;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -141,7 +142,7 @@ public partial class VideoMergerWindow
             Services.ToolNavigator.PublishMergeEdl(edl);
             if (changed) MergerAutosave.Value.Schedule(edl);
             if (changed) { UpdateEstimatedSize(); PaintMergedLength(); }
-            if (flush) _ = MergerAutosave.Value.FlushAsync();
+            if (flush) MergerAutosave.Value.FlushAsync().Forget();
         }
         catch (Exception ex)
         {

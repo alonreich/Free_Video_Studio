@@ -56,25 +56,20 @@ public sealed class CropConfigStore
 
     private JsonObject LoadUnlocked()
     {
+        JsonObject? config;
         try
         {
-            JsonObject? config = AtomicJsonFile.ReadObject(Paths.CropCoordinatesFile);
-            if (config is not null && IsUsableConfig(config))
-            {
-                return config;
-            }
+            config = AtomicJsonFile.ReadObjectWhenAvailable(Paths.CropCoordinatesFile, AtomicJsonFile.DefaultAccessPatience);
         }
-        catch (JsonException swallowed7)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            global::FreeVideoStudio.Core.Infrastructure.CoreLogger.Swallowed(swallowed7);
+            CoreLogger.Fail("CropConfig", $"The crop settings file is in use or not readable right now ({ex.Message}); it was left unchanged.");
+            throw new IOException("The crop settings file is being used by another program, so it was left unchanged. Try again in a moment.", ex);
         }
-        catch (IOException swallowed9)
+
+        if (config is not null && IsUsableConfig(config))
         {
-            global::FreeVideoStudio.Core.Infrastructure.CoreLogger.Swallowed(swallowed9);
-        }
-        catch (UnauthorizedAccessException swallowed)
-        {
-            global::FreeVideoStudio.Core.Infrastructure.CoreLogger.Swallowed(swallowed);
+            return config;
         }
 
         for (int i = 1; i <= 5; i++)

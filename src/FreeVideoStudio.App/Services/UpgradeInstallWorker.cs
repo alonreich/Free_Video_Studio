@@ -4,6 +4,7 @@ using System.Security.Principal;
 using System.Text.Json.Nodes;
 using FreeVideoStudio.Core.Infrastructure;
 using Microsoft.Win32;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App.Services;
 
@@ -230,8 +231,8 @@ internal static class UpgradeInstallWorker
             using var probe = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "backend", "ffprobe.exe"), "-version")
                 { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true })
                 ?? throw new IOException("Could not check the media runtime.");
-            _ = probe.StandardOutput.ReadToEndAsync();
-            _ = probe.StandardError.ReadToEndAsync();
+            probe.StandardOutput.ReadToEndAsync().Forget();
+            probe.StandardError.ReadToEndAsync().Forget();
             if (!probe.WaitForExit(30000)) { probe.Kill(); throw new IOException("The media runtime check timed out."); }
             if (probe.ExitCode != 0) throw new IOException("The media runtime check failed.");
             if (OperatingSystem.IsWindows() &&

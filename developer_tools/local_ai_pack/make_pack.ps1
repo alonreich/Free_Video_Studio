@@ -45,10 +45,14 @@ Step "5/5 Publish to the GitHub pre-release $tag"
 Write-Host "This uploads $($files.Count) files (about 110 MB) to https://github.com/$repoSlug/releases/tag/$tag as a PRE-RELEASE."
 Write-Host 'It is not an app release: the app update channel never picks up a pre-release.'
 $answer = Read-Host 'Publish now? [Y/N]'
-if ($answer -notmatch '^(y|yes)$') { Write-Host 'Not published. Run this again when you are ready.'; exit 2 }
+if ($answer.Trim() -notmatch '^(y|yes)$') { Write-Host 'Not published. Run this again when you are ready.'; exit 2 }
 
+$previousPreference = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
 & gh release view $tag --repo $repoSlug *> $null
-if ($LASTEXITCODE -ne 0) {
+$releaseExists = $LASTEXITCODE -eq 0
+$ErrorActionPreference = $previousPreference
+if (-not $releaseExists) {
     Run 'gh' @('release', 'create', $tag, '--repo', $repoSlug, '--title', 'Local AI pack v1', '--notes', 'Optional Local AI pack for AI Smart Zoom (not an app release).', '--prerelease')
 }
 $paths = $files | ForEach-Object { Join-Path $pack $_ }

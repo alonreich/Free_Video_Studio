@@ -44,8 +44,9 @@ public sealed class AiEaseOfUseTests
     [Theory]
     [InlineData(false, AiMode.NotChosen, true)]
     [InlineData(true, AiMode.NotChosen, false)]
-    [InlineData(false, AiMode.LocalOnly, false)]
-    [InlineData(false, AiMode.Hybrid, false)]
+    [InlineData(false, AiMode.LocalOnly, true)]
+    [InlineData(false, AiMode.Hybrid, true)]
+    [InlineData(true, AiMode.Hybrid, false)]
     public void TheModeQuestion_IsSkippedOnlyWhenThereIsNothingToChoose(bool pcAvailable, AiMode saved, bool skipped)
         => Assert.Equal(skipped, AiModeWindow.SkipsChoice(pcAvailable, saved));
 
@@ -53,14 +54,15 @@ public sealed class AiEaseOfUseTests
     public void LocalAiCard_SaysWhetherThePcAiIsReallyUsed()
     {
         var ready = new LocalAiPackStatus(LocalAiPackState.Ready, "f", "ok", true);
-        Assert.Contains("in use", SettingsWindow.LocalAiStatusLine(ready, AiMode.Hybrid, ""));
-        Assert.Contains("not in use", SettingsWindow.LocalAiStatusLine(ready, AiMode.OnlineOnly, ""));
+        Assert.Contains("graphics card", SettingsWindow.LocalAiStatusLine(ready, AiMode.Hybrid, ""));
+        Assert.Contains("graphics card", SettingsWindow.LocalAiStatusLine(ready, AiMode.OnlineOnly, ""));
         var missing = new LocalAiPackStatus(LocalAiPackState.NotInstalled, "f", "Not installed.", false);
         string line = SettingsWindow.LocalAiStatusLine(missing, AiMode.OnlineOnly, "about 108 MB");
-        Assert.Contains("Change…", line);
+        Assert.Contains("Press Download", line);
         Assert.Contains("108 MB", line);
-        Assert.Contains("Both (PC + online)", SettingsWindow.LocalAiRemoveQuestion(AiMode.Hybrid, true));
-        Assert.Contains("built-in basic", SettingsWindow.LocalAiRemoveQuestion(AiMode.LocalOnly, true));
+        Assert.DoesNotContain("built-in basic", line);
+        Assert.Contains("ask to download it again", SettingsWindow.LocalAiRemoveQuestion(AiMode.Hybrid, true));
+        Assert.DoesNotContain("built-in basic", SettingsWindow.LocalAiRemoveQuestion(AiMode.LocalOnly, true));
     }
 
     [Fact]

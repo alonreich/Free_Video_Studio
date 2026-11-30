@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -19,7 +20,7 @@ public partial class MainWindow
         _viewModel.HudTogglesChanged += () =>
         {
             UpdateHudPanelVisibility();
-            _ = RefreshFinalLayoutPreviewAsync();
+            RefreshFinalLayoutPreviewAsync().Forget();
         };
         _viewModel.HudHoverChanged += key =>
         {

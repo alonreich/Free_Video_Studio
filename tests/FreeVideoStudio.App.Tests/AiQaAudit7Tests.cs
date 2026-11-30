@@ -160,14 +160,17 @@ public sealed class AiQaAudit7Tests
         => Assert.Equal(Math.Max(1, Environment.ProcessorCount / 2), FreeVideoStudio.Core.LocalAi.OrtRuntime.CpuThreads);
 
     [Fact]
-    public void LocalAi_FallsBackToTheProcessor_WhenTheGraphicsCardFails()
+    public void LocalAi_RunsOnlyOnTheGraphicsCard_AndNeverRetriesOnTheProcessor()
     {
         string ort = System.IO.File.ReadAllText(System.IO.Path.Combine(RepoRoot.Path, "src", "FreeVideoStudio.Core", "LocalAi", "OrtRuntime.cs"));
-        Assert.Contains("CreateSessionOnce(modelPath, tryGpu: false, out onGpu)", ort);
-        Assert.Contains("if (!onGpu)", ort);
-        Assert.DoesNotContain("else\n            {\n                Check(((delegate* unmanaged<nint, int, nint>)_api[SlotSetIntraOpNumThreads])", ort.Replace("\r\n", "\n"));
+        Assert.Contains("catch (OrtException ex) when (!requireGpu)", ort);
+        Assert.Contains("if (requireGpu && !onGpu)", ort);
+        Assert.Contains("(options, (int)gpuDeviceId)", ort);
         string service = System.IO.File.ReadAllText(System.IO.Path.Combine(RepoRoot.Path, "src", "FreeVideoStudio.App", "Services", "LocalAiPackService.cs"));
-        Assert.Contains("new Sam2BoxTracker(s_runtime, status.Folder, preferGpu: false)", service);
+        Assert.Contains("requireGpu: true", service);
+        Assert.DoesNotContain("preferGpu: false", service);
         Assert.Contains("UnloadModelLocked();", service);
+        string tracking = System.IO.File.ReadAllText(System.IO.Path.Combine(RepoRoot.Path, "src", "FreeVideoStudio.App", "Services", "LocalTrackingService.cs"));
+        Assert.DoesNotContain("TrackBuiltInAsync", tracking);
     }
 }

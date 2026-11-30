@@ -64,6 +64,8 @@ public partial class SettingsWindow : Window
         BuildWindowBehavior();
 
         AddHandler(KeyDownEvent, OnCaptureKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(PointerPressedEvent, OnCapturePointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        Closed += (_, _) => _clickPreviewTimer?.Stop();
         KeyDown += OnWindowKeyDown;
         AttachTitleBarDrag();
     }
@@ -100,6 +102,8 @@ public partial class SettingsWindow : Window
             ThemeManager.ApplyFontScale(Vm.P.FontScale);
         if (n == nameof(SettingsViewModel.FreezeSoundIndex))
             PlayFreezeSoundPreview();
+        if (n == nameof(SettingsViewModel.UiSoundVolume))
+            ScheduleClickPreview();
     }
 
     private readonly Services.FreezeSoundPreview _freezeSoundPreview = new();
@@ -120,7 +124,7 @@ public partial class SettingsWindow : Window
 
     private void OnSaveClicked(object? sender, RoutedEventArgs e) => SaveAndClose();
 
-    private void OnCancelClicked(object? sender, RoutedEventArgs e) => _ = RequestCloseAsync();
+    private void OnCancelClicked(object? sender, RoutedEventArgs e) => FreeVideoStudio.Core.Abstractions.TaskForget.Forget(RequestCloseAsync());
 
     internal async Task RequestCloseAsync()
     {
@@ -156,7 +160,7 @@ public partial class SettingsWindow : Window
     {
         RevertLivePreview();
         _isSafeToClose = true;
-        Close(false);
+        Close(Vm.SavedInstantly);
     }
 
     protected override void OnClosing(WindowClosingEventArgs e)
@@ -171,7 +175,7 @@ public partial class SettingsWindow : Window
             else
             {
                 e.Cancel = true;
-                Dispatcher.UIThread.Post(() => _ = RequestCloseAsync());
+                Dispatcher.UIThread.Post(() => FreeVideoStudio.Core.Abstractions.TaskForget.Forget(RequestCloseAsync()));
                 return;
             }
         }
@@ -185,28 +189,6 @@ public partial class SettingsWindow : Window
         base.OnClosing(e);
     }
 
-    private void OnKeyBindButtonClick(object? sender, RoutedEventArgs e)
-    {
-        if ((sender as Control)?.DataContext is not KeyBindRowViewModel row) return;
-        if (_waitingRow != null) _waitingRow.IsWaiting = false;
-        _waitingRow = row;
-        row.IsWaiting = true;
-        Vm.KeyBindStatus = "";
-        e.Handled = true;
-    }
-
-    private void OnCaptureKeyDown(object? sender, KeyEventArgs e)
-    {
-        var row = _waitingRow;
-        if (row == null) return;
-        e.Handled = true;
-        if (KeyBindRowViewModel.IsModifierOnly(e.Key)) return;
-        _waitingRow = null;
-        row.IsWaiting = false;
-        if (e.Key == Key.Escape || e.Key == Key.Tab) { Vm.KeyBindStatus = ""; return; }
-        Vm.KeyBindStatus = Vm.TryAssignKey(row, e.Key) ?? "";
-    }
-
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Handled) return;
@@ -214,7 +196,7 @@ public partial class SettingsWindow : Window
         {
             e.Handled = true;
             if (ClearSearchIfActive()) return;
-            _ = RequestCloseAsync();
+            FreeVideoStudio.Core.Abstractions.TaskForget.Forget(RequestCloseAsync());
         }
         else if (e.Key == Key.Enter && (e.KeyModifiers == KeyModifiers.Control
                  || (e.KeyModifiers == KeyModifiers.None && FocusManager?.GetFocusedElement() is not TextBox)))
@@ -238,28 +220,6 @@ public partial class SettingsWindow : Window
         _ => SettingsSection.General,
     };
 
-    private void RestoreLastTab()
-    {
-        try
-        {
-            var state = _services.State.ReadSnapshot();
-            if (state.TryGetPropertyValue(LastTabStateKey, out var node) && node != null && Tabs is { } tc)
-            {
-                int i = node.GetValue<int>();
-                if (i >= 0 && i < tc.ItemCount) tc.SelectedIndex = i;
-            }
-        }
-        catch (Exception ex) { RuntimeLog.Swallowed(ex); }
-    }
-
-    private void RememberLastTab()
-    {
-        if (Tabs is not { } tc || tc.SelectedIndex < 0) return;
-        if (_forcedSection == CurrentSection) return;
-        try { _services.State.Enqueue(new JsonObject { [LastTabStateKey] = tc.SelectedIndex }); }
-        catch (Exception ex) { RuntimeLog.Swallowed(ex); }
-    }
-
     public void SelectTab(string tabHeader)
     {
         var tabControl = Tabs;
@@ -281,7 +241,7 @@ public partial class SettingsWindow : Window
     {
         if (this.FindNameScope()?.Find("FooterStatusText") is not TextBlock t) return;
         t.Text = text;
-        t.Foreground = ThemeResources.Brush(this, isError ? "AppDangerBrush" : "AppTextMutedBrush", t.Foreground ?? Avalonia.Media.Brushes.Gray);
+        t.Foreground = ThemeResources.Brush(this, isError ? "AppDangerTextBrush" : "AppTextMutedBrush", t.Foreground ?? Avalonia.Media.Brushes.Gray);
     }
 
     private void AttachTitleBarDrag()

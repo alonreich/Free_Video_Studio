@@ -11,6 +11,7 @@ using FreeVideoStudio.App.Infrastructure;
 using FreeVideoStudio.App.Services;
 using FreeVideoStudio.Core.Infrastructure;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -46,7 +47,7 @@ public partial class MusicWizardWindow
         {
             _aiAutoFitStatusText ??= (button.Parent as Panel)?.Children.OfType<TextBlock>()
                 .FirstOrDefault(t => t.Name == "AiAutoFitStatusText");
-            _ = ApplyAiAutoFitAsync(button);
+            ApplyAiAutoFitAsync(button).Forget();
         }
     }
 
@@ -269,7 +270,7 @@ public partial class MusicWizardWindow
         if (retryAfterFix)
         {
             SetAiAutoFitStatus("AI connected. Starting AI Auto-Fit again…", "AppTextMutedBrush");
-            Dispatcher.UIThread.Post(() => _ = ApplyAiAutoFitAsync(button));
+            Dispatcher.UIThread.Post(() => ApplyAiAutoFitAsync(button).Forget());
         }
     }
 

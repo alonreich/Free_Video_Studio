@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using FreeVideoStudio.Core.Media;
 
 using CoreMeme = FreeVideoStudio.Core.Media.MemePlacement;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App.Infrastructure;
 
@@ -185,7 +186,7 @@ public sealed class MemePreviewDirector
             if (atEnd && _suppressId == m.Id) continue;
 
             CurrentPhase = Phase.LoadingMeme;
-            _ = RunMemeAsync(ipc, m, anchor);
+            RunMemeAsync(ipc, m, anchor).Forget();
             return;
         }
     }
@@ -205,7 +206,7 @@ public sealed class MemePreviewDirector
         if (!done) return;
 
         CurrentPhase = Phase.Returning;
-        _ = ReturnToSourceAsync(ipc);
+        ReturnToSourceAsync(ipc).Forget();
     }
 
     private async Task RunMemeAsync(MpvIpcClient ipc, CoreMeme meme, double anchorAbs)

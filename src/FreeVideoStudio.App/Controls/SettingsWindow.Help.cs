@@ -42,7 +42,12 @@ public partial class SettingsWindow
             else if (targets.Count == 0 && row.Parent is Panel panel)
             {
                 int i = panel.Children.IndexOf(row);
-                if (i >= 0 && i + 1 < panel.Children.Count) targets = InputsIn(panel.Children[i + 1]).ToList();
+                for (int j = i + 1; i >= 0 && j < panel.Children.Count && targets.Count == 0; j++)
+                {
+                    Control next = panel.Children[j];
+                    if (next is Separator || (next is StackPanel sp && sp.Classes.Contains("LabelRow"))) break;
+                    targets = InputsIn(next).ToList();
+                }
             }
             foreach (var t in targets) MapHelp(t, row);
         }

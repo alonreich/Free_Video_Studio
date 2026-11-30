@@ -4,6 +4,7 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Media;
 using Avalonia.Threading;
 using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App.Infrastructure;
 
@@ -110,7 +111,7 @@ public static class MasterVolumePersistence
             if (_timer != null) return;
             _savedLevel = MpvIpcClient.GlobalMasterVolume;
             _savedMuted = MpvIpcClient.GlobalMuted;
-            _timer = new System.Threading.Timer(_ => _ = FlushAsync(), null, System.Threading.Timeout.Infinite, System.Threading.Timeout.Infinite);
+            _timer = new System.Threading.Timer(_ => FlushAsync().Forget(), null, System.Threading.Timeout.Infinite, System.Threading.Timeout.Infinite);
         }
         MpvIpcClient.GlobalMasterVolumeChanged += _ =>
         {
@@ -126,15 +127,15 @@ public static class MasterVolumePersistence
         {
             if (level != _savedLevel)
             {
-                _savedLevel = level;
                 await new FreeVideoStudio.Core.Ipc.StateTransferStore(FreeVideoStudio.Core.Infrastructure.ApplicationPaths.CreateDefault())
                     .UpdatePropertiesAsync(new System.Text.Json.Nodes.JsonObject { ["MainVolume"] = (double)level })
                     .ConfigureAwait(false);
+                _savedLevel = level;
             }
             if (_savedMuted != muted)
             {
-                _savedMuted = muted;
-                SettingsManager.Update(s => s.PreviewMuted = muted);
+                if (SettingsManager.Update(s => s.PreviewMuted = muted)) _savedMuted = muted;
+                else FreeVideoStudio.Core.Abstractions.Faults.Recoverable("Volume", "The preview mute switch could not be saved yet; it is retried on the next volume change.");
             }
         }
         catch (Exception ex) { RuntimeLog.Swallowed(ex); }

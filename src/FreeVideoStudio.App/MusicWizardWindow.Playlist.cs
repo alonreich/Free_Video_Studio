@@ -10,6 +10,7 @@ using Avalonia.Threading;
 using FreeVideoStudio.App.ViewModels;
 using FreeVideoStudio.Core.Media;
 using static FreeVideoStudio.App.Infrastructure.AudioPeakMath;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -55,7 +56,7 @@ public partial class MusicWizardWindow
 
     private void WireViewModel()
     {
-        Vm.AddSongCommand = new RelayCommand(() => _ = GoBackToAddSongAsync());
+        Vm.AddSongCommand = new RelayCommand(() => GoBackToAddSongAsync().Forget());
         Vm.FillRestCommand = new RelayCommand(BuildAutoFillQueue);
         Vm.MoveEarlierCommand = new RelayCommand(() => MoveQueuedTrack(_selectedSongIndex, -1));
         Vm.MoveLaterCommand = new RelayCommand(() => MoveQueuedTrack(_selectedSongIndex, 1));
@@ -253,7 +254,7 @@ public partial class MusicWizardWindow
         if (_playlist.Count == 0 && _currentStep == StepFit)
         {
             ShowToast("That was your last song — pick another one.");
-            _ = OnBackClickedAsync(this, new RoutedEventArgs());
+            OnBackClickedAsync(this, new RoutedEventArgs()).Forget();
         }
         OnPlaylistChanged();
         ShowToast($"Removed: {name}");
@@ -488,7 +489,7 @@ public partial class MusicWizardWindow
         foreach (var p in pending) _silenceQueued.Add(p);
         _silenceCts ??= new CancellationTokenSource();
         var token = _silenceCts.Token;
-        _ = RunSilenceAnalysisAsync(pending, token);
+        RunSilenceAnalysisAsync(pending, token).Forget();
     }
 
     private async Task RunSilenceAnalysisAsync(List<string> paths, CancellationToken token)

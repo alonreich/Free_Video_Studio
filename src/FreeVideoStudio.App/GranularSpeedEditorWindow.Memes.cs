@@ -16,6 +16,7 @@ using System.Threading.Tasks;
 using System.Threading;
 using System;
 using static FreeVideoStudio.App.Infrastructure.GranularEditorVisuals;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App;
 
@@ -62,7 +63,7 @@ public partial class GranularSpeedEditorWindow
         preview.Click += (_, _) => PreviewSelectedMeme();
         var change = new Button { Content = "Change", Margin = new Thickness(4, 0) };
         change.Classes.Add("Secondary");
-        change.Click += (_, _) => { if (_edit.SelectedMemeId is { } id) _ = EditMemeAsync(id); };
+        change.Click += (_, _) => { if (_edit.SelectedMemeId is { } id) EditMemeAsync(id).Forget(); };
         _selectedMemeActions.Children.Add(preview);
         _selectedMemeActions.Children.Add(change);
         _removeMemeBtn.Content = "Remove";
@@ -88,7 +89,7 @@ public partial class GranularSpeedEditorWindow
         _selectedMemeLease?.Dispose();
         _selectedMemeLease = null;
         int generation = ++_selectedMemeGeneration;
-        if (meme != null) _ = LoadSelectedMemeThumbnailAsync(meme.FilePath, generation);
+        if (meme != null) LoadSelectedMemeThumbnailAsync(meme.FilePath, generation).Forget();
     }
     private async Task LoadSelectedMemeThumbnailAsync(string path, int generation)
     {
@@ -301,7 +302,7 @@ public partial class GranularSpeedEditorWindow
         Notify(moved.Count == 1
             ? $"Meme '{moved[0]}' moved to the edge of the speed block — a full-screen meme cannot interrupt a block"
             : $"{moved.Count} memes moved to the edge of a speed block — a full-screen meme cannot interrupt a block");
-        _ = RefreshMemePreviewAsync("", stall: false);
+        RefreshMemePreviewAsync("", stall: false).Forget();
     }
 
     private (double Start, double End, bool CutByClip)? CornerGameplaySpan(MemePlacement m, OutputTimeline game)
@@ -401,7 +402,7 @@ public partial class GranularSpeedEditorWindow
 
     private void AttachCornerStripInteractions(Control strip, string id, Canvas timelineCanvas)
     {
-        strip.DoubleTapped += (_, e) => { e.Handled = true; _ = EditMemeAsync(id); };
+        strip.DoubleTapped += (_, e) => { e.Handled = true; EditMemeAsync(id).Forget(); };
         strip.PointerPressed += (_, e) =>
         {
             if (!e.GetCurrentPoint(strip).Properties.IsLeftButtonPressed) return;
@@ -425,7 +426,7 @@ public partial class GranularSpeedEditorWindow
             _memeDragIsCorner = true;
             if (_memePreview != null) _memePreview.Suspended = true;
             _memeDragWasPlaying = _videoHost?.IpcClient != null && !_videoHost.IpcClient.IsPaused;
-            if (_memeDragWasPlaying) _ = _videoHost!.IpcClient!.SetPropertyAsync("pause", "yes");
+            if (_memeDragWasPlaying) _videoHost!.IpcClient!.SetPropertyAsync("pause", "yes").Forget();
             EnsureMemeCaptureLostHook(timelineCanvas);
             e.Pointer.Capture(timelineCanvas);
             SetStatus("Moving the corner meme — release to set. It plays over the gameplay, so nothing else moves.");
@@ -528,7 +529,7 @@ public partial class GranularSpeedEditorWindow
             var go = new MenuItem { Header = "Go to it" };
             go.Click += (_, _) => SelectAndShowMeme(id);
             var edit = new MenuItem { Header = "Change…" };
-            edit.Click += (_, _) => { SelectAndShowMeme(id); _ = EditMemeAsync(id); };
+            edit.Click += (_, _) => { SelectAndShowMeme(id); EditMemeAsync(id).Forget(); };
             var remove = new MenuItem { Header = "Remove" };
             remove.Click += (_, _) => { _edit.SelectedMemeId = id; RemoveSelectedMeme(); };
             item.Items.Add(go);

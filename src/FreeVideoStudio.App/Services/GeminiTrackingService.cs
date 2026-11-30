@@ -16,40 +16,47 @@ using SkiaSharp;
 
 namespace FreeVideoStudio.App.Services;
 
-public class DiscoveredSubject
+public sealed record DiscoveredSubject
 {
     [JsonPropertyName("id")]
-    public int Id { get; set; }
+    public int Id { get; init; }
 
     [JsonPropertyName("label")]
-    public string Label { get; set; } = "";
+    public string Label { get; init; } = "";
 
     [JsonPropertyName("ymin")]
-    public int Ymin { get; set; }
+    public int Ymin { get; init; }
 
     [JsonPropertyName("xmin")]
-    public int Xmin { get; set; }
+    public int Xmin { get; init; }
 
     [JsonPropertyName("ymax")]
-    public int Ymax { get; set; }
+    public int Ymax { get; init; }
 
     [JsonPropertyName("xmax")]
-    public int Xmax { get; set; }
+    public int Xmax { get; init; }
 
     [JsonPropertyName("frame_index")]
-    public int FrameIndex { get; set; } = 2;
+    public int FrameIndex { get; init; } = 2;
 
     [JsonIgnore]
-    public bool IsUserBox { get; set; }
+    public bool IsUserBox { get; init; }
 
     [JsonIgnore]
-    public bool IsDetectorMatch { get; set; }
+    public bool IsDetectorMatch { get; init; }
 
     [JsonIgnore]
-    public List<DiscoveredSubject>? AdditionalAnchors { get; set; }
+    public IReadOnlyList<DiscoveredSubject>? AdditionalAnchors { get; init; }
 
     [JsonIgnore]
-    public double? ExactTimeSec { get; set; }
+    public double? ExactTimeSec { get; init; }
+
+    public bool Equals(DiscoveredSubject? other) => ReferenceEquals(this, other);
+
+    public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
+
+    public DiscoveredSubject WithAnchor(DiscoveredSubject anchor)
+        => this with { AdditionalAnchors = [.. AdditionalAnchors ?? [], anchor] };
 }
 
 [JsonSerializable(typeof(List<RawSubjectWaypoint>))]
@@ -374,8 +381,7 @@ public static class GeminiTrackingService
                 consoleLog?.Invoke($"Excluded scenery '{sub.Label}'.");
                 continue;
             }
-            sub.Id = valid.Count + 1;
-            valid.Add(sub);
+            valid.Add(sub with { Id = valid.Count + 1 });
         }
         consoleLog?.Invoke($"Found {valid.Count} target candidate(s).");
         return valid;
@@ -396,16 +402,19 @@ public static class GeminiTrackingService
         }
         var result = new List<DiscoveredSubject>();
         if (subjects == null) return result;
-        foreach (DiscoveredSubject s in subjects)
+        foreach (DiscoveredSubject raw in subjects)
         {
-            if (s == null) continue;
-            s.Xmin = Math.Clamp(s.Xmin, 0, 1000);
-            s.Xmax = Math.Clamp(s.Xmax, 0, 1000);
-            s.Ymin = Math.Clamp(s.Ymin, 0, 1000);
-            s.Ymax = Math.Clamp(s.Ymax, 0, 1000);
+            if (raw == null) continue;
+            var s = raw with
+            {
+                Xmin = Math.Clamp(raw.Xmin, 0, 1000),
+                Xmax = Math.Clamp(raw.Xmax, 0, 1000),
+                Ymin = Math.Clamp(raw.Ymin, 0, 1000),
+                Ymax = Math.Clamp(raw.Ymax, 0, 1000),
+                FrameIndex = Math.Clamp(raw.FrameIndex, 1, 3),
+                Label = (raw.Label ?? string.Empty).Trim(),
+            };
             if (s.Xmax - s.Xmin < 4 || s.Ymax - s.Ymin < 4) continue;
-            s.FrameIndex = Math.Clamp(s.FrameIndex, 1, 3);
-            s.Label = (s.Label ?? string.Empty).Trim();
             result.Add(s);
         }
         return result;

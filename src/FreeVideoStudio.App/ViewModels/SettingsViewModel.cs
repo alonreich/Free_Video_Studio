@@ -18,7 +18,7 @@ public enum SettingsSection { General, Editing, Files, Sound, Shortcuts, Ai, Abo
 public sealed partial class SettingsViewModel : ViewModelBase
 {
     public static readonly string[] ThemeChoices = { "Match Windows", "Dark", "Light" };
-    public static readonly string[] FontScaleNames = { "Smallest", "Smaller", "Small", "Normal", "Large", "Largest" };
+    public static readonly string[] FontScaleNames = { "80%", "90%", "95%", "Normal (100%)", "112%", "125%" };
 
     public static readonly (string Label, EncoderPreference Value)[] EncoderChoices =
     {
@@ -34,7 +34,13 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private AppSettings _p;
     private string _gemini = "", _claude = "", _openAi = "";
     private string _musicFolder = "";
-    private string _openFingerprint = "";
+    private AppSettings _open;
+    private string _savedKeys = "";
+    private string _openMusic = "";
+
+    internal const string MergeTag = "SETMERGE_01";
+    internal const string InstantSaveTag = "SETINSTANT_01";
+    internal const string QualityDefaultTag = "SETQUALITYDEF_01";
 
     public SettingsViewModel(AppSettings source, string musicFolder, IReadOnlyList<string>? gameProfiles = null)
     {
@@ -52,9 +58,17 @@ public sealed partial class SettingsViewModel : ViewModelBase
         _claude = source.ClaudeApiKey ?? "";
         _openAi = source.OpenAiApiKey ?? "";
         _musicFolder = musicFolder ?? "";
+        _open = Clone(_p);
+        _savedKeys = KeysMark();
+        _openMusic = _musicFolder;
         SyncFromPending();
-        _openFingerprint = Fingerprint();
     }
+
+    public bool SavedInstantly { get; private set; }
+
+    internal void MarkSavedInstantly() => SavedInstantly = true;
+
+    private string KeysMark() => _gemini.Trim() + "\u0001" + _claude.Trim() + "\u0001" + _openAi.Trim();
 
     internal AppSettings P => _p;
 
@@ -256,7 +270,9 @@ public sealed partial class SettingsViewModel : ViewModelBase
             else FixStartDefaults(d, d);
             OnPropertyChanged(); OnPropertyChanged(nameof(StartWithDefaults));
             OnPropertyChanged(nameof(DefaultPortrait)); OnPropertyChanged(nameof(DefaultTeammates)); OnPropertyChanged(nameof(DefaultFade));
-            OnPropertyChanged(nameof(DefaultSpeed)); OnPropertyChanged(nameof(DefaultSpeedLabel)); OnPropertyChanged(nameof(QualityIndex));
+            OnPropertyChanged(nameof(DefaultSpeed)); OnPropertyChanged(nameof(DefaultSpeedLabel));
+            OnPropertyChanged(nameof(QualitySameAsLast)); RaiseQuality();
+            RefreshHudElementRows();
         }
     }
     public bool StartWithDefaults { get => !StartLikeLast; set { if (value) StartLikeLast = false; } }
@@ -269,13 +285,13 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private static void FixStartDefaults(DefaultValues from, DefaultValues to)
     {
         double speed = from.StartSpeed;
-        int quality = from.StartQualityIndex;
+        bool qualityLast = from.QualityBehavior == ValueDefaultBehavior.RememberLast;
+        int quality = QualityLadder.ClampIndex(from.QualityIndex);
         bool portrait = from.StartPortrait, teammates = from.StartShowTeammates, fade = from.StartEnableFade;
         to.DefaultSpeed = speed;
         to.QualityIndex = quality;
-        to.LastQualityIndex = quality;
         to.SpeedBehavior = ValueDefaultBehavior.FixedValue;
-        to.QualityBehavior = ValueDefaultBehavior.RememberLast;
+        to.QualityBehavior = qualityLast ? ValueDefaultBehavior.RememberLast : ValueDefaultBehavior.FixedValue;
         to.PortraitBehavior = portrait ? CheckboxDefaultBehavior.AlwaysOn : CheckboxDefaultBehavior.AlwaysOff;
         to.ShowTeammatesBehavior = teammates ? CheckboxDefaultBehavior.AlwaysOn : CheckboxDefaultBehavior.AlwaysOff;
         to.EnableFadeBehavior = fade ? CheckboxDefaultBehavior.AlwaysOn : CheckboxDefaultBehavior.AlwaysOff;
@@ -284,14 +300,53 @@ public sealed partial class SettingsViewModel : ViewModelBase
     public double DefaultSpeed
     {
         get => _p.Defaults.DefaultSpeed;
-        set { double v = Math.Round(Math.Clamp(value, 0.1, 4.0), 1); if (Math.Abs(_p.Defaults.DefaultSpeed - v) < 1e-9) return; _p.Defaults.DefaultSpeed = v; OnPropertyChanged(); OnPropertyChanged(nameof(DefaultSpeedLabel)); }
+        set { double v = Math.Round(PlaybackSpeed.Clamp(value), 1); if (Math.Abs(_p.Defaults.DefaultSpeed - v) < 1e-9) return; _p.Defaults.DefaultSpeed = v; OnPropertyChanged(); OnPropertyChanged(nameof(DefaultSpeedLabel)); }
     }
     public string DefaultSpeedLabel => $"{_p.Defaults.DefaultSpeed:0.0}x";
 
+    public static readonly double QualityMaxIndex = QualityLadder.Tiers.Length - 1;
+
+    public bool QualitySameAsLast
+    {
+        get => _p.Defaults.QualityBehavior == ValueDefaultBehavior.RememberLast;
+        set
+        {
+            if (value == QualitySameAsLast) return;
+            var d = _p.Defaults;
+            if (!value) d.QualityIndex = QualityLadder.ClampIndex(d.LastQualityIndex);
+            d.QualityBehavior = value ? ValueDefaultBehavior.RememberLast : ValueDefaultBehavior.FixedValue;
+            OnPropertyChanged();
+            RaiseQuality();
+        }
+    }
+
     public int QualityIndex
     {
-        get => QualityLadder.ClampIndex(_p.Defaults.QualityIndex);
-        set { if (value < 0) return; int v = QualityLadder.ClampIndex(value); if (_p.Defaults.QualityIndex == v && _p.Defaults.LastQualityIndex == v) return; _p.Defaults.QualityIndex = v; _p.Defaults.LastQualityIndex = v; OnPropertyChanged(); }
+        get => QualityLadder.ClampIndex(QualitySameAsLast ? _p.Defaults.LastQualityIndex : _p.Defaults.QualityIndex);
+        set
+        {
+            if (value < 0) return;
+            int v = QualityLadder.ClampIndex(value);
+            if (!QualitySameAsLast && _p.Defaults.QualityIndex == v) return;
+            bool wasLast = QualitySameAsLast;
+            _p.Defaults.QualityIndex = v;
+            _p.Defaults.QualityBehavior = ValueDefaultBehavior.FixedValue;
+            if (wasLast) OnPropertyChanged(nameof(QualitySameAsLast));
+            RaiseQuality();
+        }
+    }
+
+    public double QualitySliderValue { get => QualityIndex; set => QualityIndex = (int)Math.Round(value); }
+
+    public string QualityLabel => QualitySameAsLast
+        ? QualityLadder.Tiers[QualityIndex].Name + " (your last video)"
+        : QualityLadder.Tiers[QualityIndex].Name;
+
+    private void RaiseQuality()
+    {
+        OnPropertyChanged(nameof(QualityIndex));
+        OnPropertyChanged(nameof(QualitySliderValue));
+        OnPropertyChanged(nameof(QualityLabel));
     }
 
     public bool DefaultPortrait { get => _p.Defaults.StartPortrait; set => SetFixedCheck(value, d => d.StartPortrait, (d, b) => d.PortraitBehavior = b); }
@@ -446,14 +501,26 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private string _keyBindStatus = "";
     public string KeyBindStatus { get => _keyBindStatus; set => SetProperty(ref _keyBindStatus, value ?? ""); }
 
-    public string? TryAssignKey(KeyBindRowViewModel row, Key key)
+    internal static string? KeyProblem(IEnumerable<KeyBindRowViewModel> rows, KeyBindRowViewModel row, Key key)
     {
         if (KeyBindRowViewModel.IsModifierOnly(key)) return "Press a normal key (letters, numbers, arrows…), not Ctrl, Shift or Alt on its own.";
         if (!row.IsCtrl && key == Key.OemQuestion) return "/ is already used to show the list of shortcuts.";
         if (row.IsCtrl ? KeyBindRowViewModel.ReservedWithCtrl.Contains(key) : KeyBindRowViewModel.ReservedPlain.Contains(key))
             return $"{KeyBindRowViewModel.Pretty(key, row.IsCtrl)} is already used by the app for something else.";
-        var other = KeyBindRows.FirstOrDefault(r => !ReferenceEquals(r, row) && r.IsCtrl == row.IsCtrl && r.Key == key);
+        var other = rows.FirstOrDefault(r => !ReferenceEquals(r, row) && r.IsCtrl == row.IsCtrl && r.Key == key);
         if (other != null) return $"{KeyBindRowViewModel.Pretty(key, row.IsCtrl)} is already used by \"{other.Label}\". Change that one first.";
+        return null;
+    }
+
+    internal const string CaptureTag = "SETCAPTURE_01";
+
+    public string? TryAssignKey(KeyBindRowViewModel row, Key key, KeyModifiers modifiers = KeyModifiers.None)
+    {
+        if (!row.IsCtrl && (modifiers.HasFlag(KeyModifiers.Control) || modifiers.HasFlag(KeyModifiers.Alt)))
+            return "This shortcut is one key on its own. Press it without Ctrl or Alt.";
+        if (row.IsCtrl && modifiers.HasFlag(KeyModifiers.Alt))
+            return "This shortcut is Ctrl + one key. Press the key without Alt.";
+        if (KeyProblem(KeyBindRows, row, key) is { } problem) return problem;
         row.Key = key;
         _p.KeyBinds = KeyBindRowViewModel.ToKeyBinds(KeyBindRows);
         return null;
@@ -538,23 +605,69 @@ public sealed partial class SettingsViewModel : ViewModelBase
         return !string.IsNullOrWhiteSpace(PendingKey(v)) || (v == AiVendor.OpenAI && ChatGptAuth.IsSignedIn);
     }
     public bool AiViralReady => KeyReadyFor(AiUsage.ViralPost);
+    public bool AiOnlineReady => KeyReadyFor(AiUsage.Commentary);
     public bool AiKillTrackerReady => KeyReadyFor(AiUsage.EliminationTracker);
     public bool AiNeedsKey => !_onlineAiOff && !KeyReadyFor(AiUsage.ViralPost);
 
     public void RaiseAiReady()
     {
-        foreach (string n in new[] { nameof(AiViralReady), nameof(AiKillTrackerReady), nameof(AiNeedsKey), nameof(HasAnyKey) })
+        foreach (string n in new[] { nameof(AiViralReady), nameof(AiKillTrackerReady), nameof(AiOnlineReady), nameof(AiNeedsKey), nameof(HasAnyKey) })
             OnPropertyChanged(n);
     }
 
-    public bool SaveKeysNow() => Services.Store.TryUpdate(s =>
+    public bool SaveKeysNow()
     {
-        WriteKeys(s);
-        AiVendor stored = s.AiDefaultUsage?.Vendor ?? AiVendor.Google;
-        AiVendor pending = DefaultAi.Vendor;
-        if (stored != pending && !s.HasAiCredential(stored) && s.HasAiCredential(pending))
-            CopyAiRouting(_p, s);
-    });
+        bool routed = false;
+        bool ok = Services.Store.TryUpdate(s =>
+        {
+            routed = false;
+            WriteKeys(s);
+            AiVendor stored = s.AiDefaultUsage?.Vendor ?? AiVendor.Google;
+            AiVendor pending = DefaultAi.Vendor;
+            if (stored != pending && !s.HasAiCredential(stored) && s.HasAiCredential(pending))
+            {
+                CopyAiRouting(_p, s);
+                routed = true;
+            }
+        });
+        if (!ok) return false;
+        _savedKeys = KeysMark();
+        if (routed) CopyAiRouting(_p, _open);
+        SavedInstantly = true;
+        return true;
+    }
+
+    public void AdoptStoredAi(AppSettings stored)
+    {
+        ArgumentNullException.ThrowIfNull(stored);
+        GeminiApiKey = stored.GeminiApiKey ?? string.Empty;
+        ClaudeApiKey = stored.ClaudeApiKey ?? string.Empty;
+        OpenAiApiKey = stored.OpenAiApiKey ?? string.Empty;
+        _savedKeys = KeysMark();
+        OnlineAiOff = stored.AiMode == AiMode.LocalOnly;
+        if (stored.AiDefaultUsage is { } saved && HasCredential(saved.Vendor))
+        {
+            SetDefaultAi(saved.Vendor, saved.Model);
+            CopyAiRouting(_p, _open);
+        }
+        SavedInstantly = true;
+        RaiseAiReady();
+    }
+
+    private bool HasCredential(AiVendor vendor)
+        => !string.IsNullOrWhiteSpace(PendingKey(vendor)) || (vendor == AiVendor.OpenAI && ChatGptAuth.IsSignedIn);
+
+    public AiVendor? KeepAKeyedCompany()
+    {
+        if (HasCredential(DefaultAi.Vendor)) return null;
+        foreach (AiVendor v in new[] { AiVendor.Google, AiVendor.Anthropic, AiVendor.OpenAI })
+        {
+            if (!HasCredential(v)) continue;
+            SetDefaultAi(v, null);
+            return v;
+        }
+        return null;
+    }
 
     public bool AiViralPostHelperEnabled { get => _p.AiViralPostHelperEnabled; set { if (_p.AiViralPostHelperEnabled == value) return; _p.AiViralPostHelperEnabled = value; OnPropertyChanged(); } }
     internal const string AskBeforeRunTag = "AIASKTOGGLE_01";
@@ -572,19 +685,6 @@ public sealed partial class SettingsViewModel : ViewModelBase
     }
 
     public bool AiEliminationTrackerEnabled { get => _p.AiEliminationTrackerEnabled; set { if (_p.AiEliminationTrackerEnabled == value) return; _p.AiEliminationTrackerEnabled = value; OnPropertyChanged(); } }
-
-    public double AiZoomBaseScale
-    {
-        get => _p.AiZoomBaseScale;
-        set
-        {
-            double v = Math.Round(Math.Clamp(value, AiZoomTuning.MinStrength, AiZoomTuning.MaxStrength), 1);
-            if (Math.Abs(_p.AiZoomBaseScale - v) < 1e-9) return;
-            _p.AiZoomBaseScale = v;
-            OnPropertyChanged(); OnPropertyChanged(nameof(AiZoomBaseLabel));
-        }
-    }
-    public string AiZoomBaseLabel => $"{_p.AiZoomBaseScale:0.0}x";
 
     public string GeminiTestModel
     {
@@ -621,8 +721,6 @@ public sealed partial class SettingsViewModel : ViewModelBase
                 to.FontScale = from.FontScale;
                 to.AutoUpdateChecks = from.AutoUpdateChecks;
                 to.AutoDownloadUpdates = from.AutoDownloadUpdates;
-                to.UiSoundsEnabled = from.UiSoundsEnabled;
-                to.UiSoundVolume = Math.Clamp(from.UiSoundVolume, 0, 100);
                 to.VideoEncoderOverride = Enum.IsDefined(from.VideoEncoderOverride) ? from.VideoEncoderOverride : EncoderPreference.Auto;
                 break;
             case SettingsSection.Editing:
@@ -650,6 +748,8 @@ public sealed partial class SettingsViewModel : ViewModelBase
                 to.MemeDirectoryPath = from.MemeDirectoryPath ?? "";
                 break;
             case SettingsSection.Sound:
+                to.UiSoundsEnabled = from.UiSoundsEnabled;
+                to.UiSoundVolume = Math.Clamp(from.UiSoundVolume, 0, 100);
                 to.FreezeSound = FreezeSoundEffect.NameOf(FreezeSoundEffect.Parse(from.FreezeSound));
                 to.PeakFlatteningPrompt = from.PeakFlatteningPrompt;
                 to.Defaults.AutoSpikeFlattening = from.Defaults.AutoSpikeFlattening;
@@ -676,7 +776,6 @@ public sealed partial class SettingsViewModel : ViewModelBase
                 to.AiEliminationTrackerEnabled = from.AiEliminationTrackerEnabled;
                 to.AiViralPostHelperEnabled = from.AiViralPostHelperEnabled;
                 to.AiAutoApproveUnderUsd = from.AiAutoApproveUnderUsd;
-                to.AiZoomBaseScale = Math.Clamp(from.AiZoomBaseScale, AiZoomTuning.MinStrength, AiZoomTuning.MaxStrength);
                 to.AiTrackingGameProfile = Enum.IsDefined(from.AiTrackingGameProfile) ? from.AiTrackingGameProfile : AiGameProfiles.Default;
                 break;
         }
@@ -705,10 +804,40 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     public void WriteTo(AppSettings s)
     {
-        string mask = s.ActiveMaskOverlay;
-        foreach (var sec in SavedSections) CopySection(_p, s, sec);
-        s.ActiveMaskOverlay = mask;
-        WriteKeys(s);
+        ArgumentNullException.ThrowIfNull(s);
+        JsonNode? merged = MergeNode(SectionNode(s), SectionNode(_open), SectionNode(_p));
+        AppSettings m = (merged as JsonObject)?.Deserialize(SettingsJsonContext.Default.AppSettings) ?? Clone(_p);
+        foreach (var sec in SavedSections) CopySection(m, s, sec);
+        if (!string.Equals(KeysMark(), _savedKeys, StringComparison.Ordinal)) WriteKeys(s);
+        StampConsent(s);
+    }
+
+    public bool ChangedUpdateMode => _open.AutoUpdateChecks != _p.AutoUpdateChecks;
+
+    private static JsonObject SectionNode(AppSettings a)
+    {
+        var t = new AppSettings();
+        foreach (var sec in SavedSections) CopySection(a, t, sec);
+        return JsonSerializer.SerializeToNode(t, SettingsJsonContext.Default.AppSettings)!.AsObject();
+    }
+
+    internal static JsonNode? MergeNode(JsonNode? stored, JsonNode? open, JsonNode? pending)
+    {
+        if (pending is JsonObject p && open is JsonObject o)
+        {
+            var st = stored as JsonObject;
+            var keys = p.Select(k => k.Key).Concat(o.Select(k => k.Key))
+                .Concat(st?.Select(k => k.Key) ?? Enumerable.Empty<string>())
+                .Distinct(StringComparer.Ordinal).ToList();
+            var result = new JsonObject();
+            foreach (string k in keys)
+            {
+                JsonNode? v = MergeNode(st?[k], o[k], p[k]);
+                if (v != null) result[k] = v;
+            }
+            return result;
+        }
+        return JsonNode.DeepEquals(open, pending) ? stored?.DeepClone() : pending?.DeepClone();
     }
 
     private void WriteKeys(AppSettings s)
@@ -717,7 +846,11 @@ public sealed partial class SettingsViewModel : ViewModelBase
         if (!string.Equals(g, s.GeminiApiKey, StringComparison.Ordinal)) s.GeminiApiKey = g;
         if (!string.Equals(c, s.ClaudeApiKey, StringComparison.Ordinal)) s.ClaudeApiKey = c;
         if (!string.Equals(o, s.OpenAiApiKey, StringComparison.Ordinal)) s.OpenAiApiKey = o;
+        StampConsent(s);
+    }
 
+    private static void StampConsent(AppSettings s)
+    {
         AiVendor active = s.AiDefaultUsage?.Vendor ?? AiVendor.Google;
         if (!string.IsNullOrWhiteSpace(s.GetApiKey(active)))
         {
@@ -732,6 +865,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     public void RestoreSection(SettingsSection section)
     {
+        LastRestoreKeptCompany = null;
         var d = new AppSettings();
         d.EnsureAiDefault();
         if (section == SettingsSection.Files) MusicFolder = "";
@@ -739,8 +873,11 @@ public sealed partial class SettingsViewModel : ViewModelBase
             d.ActiveMaskOverlay = _p.ActiveMaskOverlay;
         CopySection(d, _p, section);
         if (section is SettingsSection.Editing or SettingsSection.Ai) SyncCameraViewToGame();
+        if (section == SettingsSection.Ai) LastRestoreKeptCompany = KeepAKeyedCompany();
         SyncFromPending();
     }
+
+    public AiVendor? LastRestoreKeptCompany { get; private set; }
 
     private void SyncCameraViewToGame()
     {
@@ -784,23 +921,43 @@ public sealed partial class SettingsViewModel : ViewModelBase
         if (!string.IsNullOrWhiteSpace(loaded.MainOutputDirectory) && !folderExists(loaded.MainOutputDirectory)) loaded.MainOutputDirectory = "";
         if (!string.IsNullOrWhiteSpace(loaded.MemeDirectoryPath) && !folderExists(loaded.MemeDirectoryPath)) loaded.MemeDirectoryPath = "";
         foreach (var sec in SavedSections) CopySection(loaded, _p, sec);
+        string note = RepairKeyBinds(_p);
+        if (KeepAKeyedCompany() is { } kept)
+            note = (note + " The AI company is set to " + AiVisionProviders.DisplayName(kept) + ", the one you have a key for.").Trim();
+        LastImportNote = note;
         if (music != null) MusicFolder = music.Length == 0 || folderExists(music) ? music : _musicFolder;
         SyncFromPending();
         return null;
     }
 
-    public bool HasUnsavedChanges => !string.Equals(Fingerprint(), _openFingerprint, StringComparison.Ordinal);
+    public string LastImportNote { get; private set; } = "";
 
-    private string Fingerprint()
+    internal const string ImportKeysTag = "SETIMPORTKEYS_01";
+
+    internal static string RepairKeyBinds(AppSettings s)
     {
-        var t = new AppSettings();
-        foreach (var sec in SavedSections) CopySection(_p, t, sec);
-        var node = JsonSerializer.SerializeToNode(t, SettingsJsonContext.Default.AppSettings)!.AsObject();
-        node["ActiveMaskOverlay"] = _p.ActiveMaskOverlay;
-        node["~keys"] = _gemini.Trim() + "\u0001" + _claude.Trim() + "\u0001" + _openAi.Trim();
-        node["~music"] = _musicFolder;
-        return node.ToJsonString();
+        var rows = KeyBindRowViewModel.CreateAll().ToList();
+        KeyBindRowViewModel.Load(rows, s.KeyBinds ?? new KeyBinds());
+        var defaults = KeyBindRowViewModel.CreateAll().ToList();
+        KeyBindRowViewModel.Load(defaults, new KeyBinds());
+        var repaired = new List<string>();
+        for (int pass = 0; pass < 2; pass++)
+        {
+            foreach (var row in rows)
+            {
+                if (KeyProblem(rows, row, row.Key) == null) continue;
+                row.Key = defaults.Single(r => r.Id == row.Id).Key;
+                if (!repaired.Contains(row.Label)) repaired.Add(row.Label);
+            }
+        }
+        s.KeyBinds = KeyBindRowViewModel.ToKeyBinds(rows);
+        return repaired.Count == 0 ? "" : "Some shortcuts clashed or used a key the app keeps for itself, so they are back to normal: " + string.Join(", ", repaired) + ".";
     }
+
+    public bool HasUnsavedChanges =>
+        !string.Equals(SectionNode(_p).ToJsonString(), SectionNode(_open).ToJsonString(), StringComparison.Ordinal)
+        || !string.Equals(KeysMark(), _savedKeys, StringComparison.Ordinal)
+        || !string.Equals(_musicFolder, _openMusic, StringComparison.Ordinal);
 
     private void SyncFromPending()
     {

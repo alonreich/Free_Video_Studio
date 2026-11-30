@@ -329,7 +329,16 @@ public sealed class RecoveryManager
     {
         lock (_saveLock)
         {
-            var state = AtomicJsonFile.ReadObject(_paths.RecoveryStateFile);
+            JsonObject? state;
+            try
+            {
+                state = AtomicJsonFile.ReadObjectWhenAvailable(_paths.RecoveryStateFile, AtomicJsonFile.DefaultAccessPatience);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                CoreLogger.Fail("Recovery", $"The recovery file is in use ({ex.Message}); the Speed Editor session update was skipped and the saved edits were left unchanged.");
+                return;
+            }
             if (state == null && session == null) return;
             state ??= new JsonObject();
             state["granular_session"] = session?.DeepClone();
@@ -369,7 +378,7 @@ public sealed class RecoveryManager
                 {
                     try
                     {
-                        var existing = AtomicJsonFile.ReadObject(_paths.RecoveryStateFile);
+                        var existing = AtomicJsonFile.ReadObjectWhenAvailable(_paths.RecoveryStateFile, AtomicJsonFile.DefaultAccessPatience);
                         if (existing != null && existing.TryGetPropertyValue("granular_session", out var gran) && gran != null)
                         {
                             state["granular_session"] = gran.DeepClone();

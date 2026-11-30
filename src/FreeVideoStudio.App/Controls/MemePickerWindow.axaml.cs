@@ -13,6 +13,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
+using FreeVideoStudio.Core.Abstractions;
 
 namespace FreeVideoStudio.App.Controls;
 
@@ -303,7 +304,7 @@ public partial class MemePickerWindow : Window
             };
             Opened += (_, _) => search.Focus();
         }
-        Choice.DownloadRequested += () => _ = DownloadAsync();
+        Choice.DownloadRequested += () => DownloadAsync().Forget();
         Choice.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(MemeChoiceViewModel.Placement) or nameof(MemeChoiceViewModel.Mode) or nameof(MemeChoiceViewModel.LengthSec)) UpdateLanding();
@@ -312,7 +313,7 @@ public partial class MemePickerWindow : Window
         Choice.ModeChanged += () => { foreach (var r in _rows) r.SetFullScreen(Choice.IsFullScreen); };
 
         MemeDirectory.Changed += OnMemeDirectoryChanged;
-        Opened += (_, _) => _ = RescanAsync();
+        Opened += (_, _) => RescanAsync().Forget();
         Closed += (_, _) =>
         {
             MemeDirectory.Changed -= OnMemeDirectoryChanged;
@@ -345,7 +346,7 @@ public partial class MemePickerWindow : Window
         foreach (var k in keys) _thumbs.Cleared(k);
     }
 
-    private void OnMemeDirectoryChanged() => Dispatcher.UIThread.Post(() => _ = RescanAsync());
+    private void OnMemeDirectoryChanged() => Dispatcher.UIThread.Post(() => RescanAsync().Forget());
 
     public void SetItems(IEnumerable<MemeItem> items, bool portrait = false)
     {

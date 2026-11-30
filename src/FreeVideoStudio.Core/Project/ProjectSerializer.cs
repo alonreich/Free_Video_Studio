@@ -381,7 +381,7 @@ public static class ProjectSerializer
         double freezeMs = ReadDouble(freezeObj, "time_ms", -1);
         double freezeSec = ReadDouble(freezeObj, "duration_s", 1.0);
 
-        return new ProjectDocument
+        return ProjectDocumentRepair.Normalize(new ProjectDocument
         {
             Source = clip,
             Title = ReadString(root, KeyTitle, "Untitled") ?? "Untitled",
@@ -403,7 +403,7 @@ public static class ProjectSerializer
             Audio = audio,
             Export = export,
             UnknownFields = unknown,
-        };
+        });
     }
 
     private static JsonArray WriteMusicSongs(IReadOnlyList<ProjectMusicSong> songs)

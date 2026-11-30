@@ -2,6 +2,7 @@
 using System.Linq;
 using System.Threading.Tasks;
 using FreeVideoStudio.App.Controls;
+using FreeVideoStudio.Core.Media;
 
 namespace FreeVideoStudio.App;
 
@@ -96,7 +97,7 @@ public partial class VideoMergerWindow
 {
     private void DrawMergedMusicSongs(Avalonia.Controls.Canvas markers, double w, double h, double total, MusicWizardResult music)
     {
-        double speed = _baseSpeed > 0.01 ? _baseSpeed : 1.0;
+        double speed = PlaybackSpeed.UsableOrNormal(_baseSpeed);
         var plan = GetMergerMusicPlan(speed);
         double mergedStart = Math.Clamp(music.TimelineStartSeconds, 0, total);
         double mergedEnd = Math.Clamp(music.TimelineEndSeconds > music.TimelineStartSeconds ? music.TimelineEndSeconds : total, mergedStart, total);
