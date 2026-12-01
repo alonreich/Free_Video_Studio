@@ -9,13 +9,13 @@
 
 ### 0.1 Non-negotiable mandates
 
-> ### 🛑 CRITICAL MANDATE FOR ALL AI AGENTS: NEVER EXECUTE `build.cmd`
-> Autonomous AI agents are **STRICTLY FORBIDDEN from ever executing `.\build.cmd` or `build.cmd`**.
+> ### 🛑 AI AGENTS RUN `build.cmd` ONLY WHEN THE OWNER ASKS FOR A RELEASE (AGENTBUILD_01, owner decision 2026-12-01)
 > `build.cmd` triggers `build/FvsBuild` in production release mode, which creates git release tags and **OFFICIALLY PUBLISHES A NEW VERSION DIRECTLY TO GITHUB CLOUD** for public download worldwide.
-> Agents may use `dotnet build` for compilation and `dotnet test` for tests. For a full local NativeAOT and installer check, use `.\dev_build.cmd`.
+> An agent runs it when the owner explicitly asks for an official release, and never on its own initiative (not as a check, not to "verify" a change).
+> For compilation use `dotnet build`, for tests `dotnet test`, and for a full local NativeAOT and installer check `.\dev_build.cmd`.
 > The release gate (`09` [DIST-RELEASEGATE](09_DISTRIBUTION_AND_RELEASE.md#DIST-RELEASEGATE)) makes `build.cmd` refuse
 > a dirty, unpushed or unreviewed release. There is no `PUBLISH` prompt any more: running `build.cmd` publishes
-> (RELNOPROMPT_01, owner decision 2026-11-22). The gate protects the release; it is NOT permission for an agent to run it.
+> (RELNOPROMPT_01, owner decision 2026-11-22). The gate protects the release; it is not by itself permission to run it.
 
 * **Stop-and-Read:** never inspect or edit code without first reading and citing its mapped specification
   in `docs/` ([`SPEC_GOVERNANCE.md`](SPEC_GOVERNANCE.md) §1–§2). Files marked `⚠` are co-governed: read every spec they name.
