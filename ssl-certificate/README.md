@@ -1,13 +1,13 @@
 # ssl-certificate — local code-signing certificate
 
-This folder holds a **code-signing certificate** (Authenticode) for `build.cmd`. It is not a TLS/HTTPS certificate: the app is a desktop program, so a TLS certificate would not sign anything.
+This folder holds the **scripts** for the code-signing certificate (Authenticode) used by `build.cmd`. Since SECRETSDIR_01 (2026-12-01) the secret files below live OUTSIDE the repository, in `C:\Software_Development\Projects_Sensitive_Data\FreeVideoStudio\ssl-certificate\` (or the folder named by `FVS_SECRETS_DIR`); the build falls back to this folder only when that one does not exist. It is not a TLS/HTTPS certificate: the app is a desktop program, so a TLS certificate would not sign anything.
 
 | File | Secret? | Purpose |
 |---|---|---|
 | `fvs-codesign.pfx` | **yes** | Signing certificate + private key (CN = Alon Reich (FVS local development)), valid 3 years |
 | `fvs-codesign.password.txt` | **yes** | Password for the PFX |
 | `fvs-dev-root-ca.key.pem` | **yes** | Private key of the local root CA (AES-256). Needed ONLY to issue a new signing certificate (about every 3 years, or after a leak). Give it its own passphrase (`--protect-root-key`, below) and keep a copy OFFLINE. **Never lose it** |
-| `fvs-dev-root-ca.cer` / `.pem` | no | Public certificate of the local root CA |
+| `fvs-dev-root-ca.cer` / `.pem` | no | Public certificate of the local root CA (kept with the secrets in the folder above; needed to issue a new signing certificate) |
 | `fvs-codesign.pem` | no | Public signing certificate |
 | `install-dev-root.cmd` | no | Trusts the local root for YOUR Windows account (run once) |
 | `remove-dev-root.cmd` | no | Removes that trust |

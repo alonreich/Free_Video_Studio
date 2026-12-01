@@ -52,17 +52,52 @@ public static class FloatingNotice
 
     private const string PreferredHostName = "OverlayCanvas";
 
+    public const string StackTag = "NOTICESTACK_01";
+
+    internal static readonly TimeSpan MergeWindow = TimeSpan.FromMilliseconds(1000);
+
+    internal const int MaxMergedLines = 4;
+
+    internal const double CentredFontSize = 16;
+
+    internal const double BottomShare = 0.86;
+
+    internal const double StackGap = 8;
+
+    internal const double FadeRise = 30;
+
+    private sealed class NoticeItem
+    {
+        public required Border Pill;
+        public required TextBlock Label;
+        public NoticeKind Kind;
+        public Control? Anchor;
+        public DateTime Born;
+        public DateTime HideAt;
+        public bool Fading;
+        public double BaseY;
+        public int Lines = 1;
+    }
+
     private sealed class HostState
     {
         public Canvas? Canvas;
         public string LastText = "";
         public DateTime LastShown = DateTime.MinValue;
-        public readonly List<Control> Live = new();
+        public readonly List<NoticeItem> Live = new();
     }
 
     private static readonly ConditionalWeakTable<Window, HostState> Hosts = new();
 
     internal static Action<Window, string, NoticeKind>? NoticeHookForTesting { get; set; }
+
+    internal static IReadOnlyList<(string Text, double Top)> LiveForTesting(Window window)
+    {
+        if (!Hosts.TryGetValue(window, out HostState? st) || st == null) return Array.Empty<(string, double)>();
+        var list = new List<(string, double)>();
+        foreach (var item in st.Live) list.Add((item.Label.Text ?? "", item.BaseY));
+        return list;
+    }
 
     public static void Show(Window? window, string text, NoticeKind kind = NoticeKind.Warning)
     {
@@ -101,7 +136,7 @@ public static class FloatingNotice
             if (!Hosts.TryGetValue(window, out HostState? st) || st == null) return;
             if (st.Canvas != null)
             {
-                foreach (Control c in st.Live.ToArray()) st.Canvas.Children.Remove(c);
+                foreach (var item in st.Live.ToArray()) st.Canvas.Children.Remove(item.Pill);
             }
             st.Live.Clear();
             st.LastText = "";
@@ -124,12 +159,15 @@ public static class FloatingNotice
 
             Canvas? host = EnsureHost(window, st);
             if (host == null) return;
+            int hold = HoldMsFor(kind, text);
+
+            if (anchor == null && TryMerge(st, host, text, kind, now, hold)) return;
 
             while (st.Live.Count >= MaxConcurrent)
             {
-                Control oldest = st.Live[0];
+                var oldest = st.Live[0];
                 st.Live.RemoveAt(0);
-                host.Children.Remove(oldest);
+                host.Children.Remove(oldest.Pill);
             }
 
             (IBrush accent, IBrush fill) = Palette(window, kind);
@@ -137,7 +175,7 @@ public static class FloatingNotice
             var label = new TextBlock
             {
                 Foreground = accent,
-                FontSize = Infrastructure.ThemeManager.ScaledFontSize(anchor != null ? 12 : 24),
+                FontSize = Infrastructure.ThemeManager.ScaledFontSize(anchor != null ? 12 : CentredFontSize),
                 FontWeight = FontWeight.Bold,
                 TextWrapping = TextWrapping.Wrap,
                 TextAlignment = TextAlignment.Center,
@@ -150,8 +188,8 @@ public static class FloatingNotice
                 BorderBrush = accent,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8),
-                Padding = anchor != null ? new Thickness(12, 7) : new Thickness(24, 12),
-                MaxWidth = anchor != null ? 340 : 620,
+                Padding = anchor != null ? new Thickness(12, 7) : new Thickness(16, 8),
+                MaxWidth = anchor != null ? 340 : 520,
                 IsHitTestVisible = false,
                 Opacity = 0,
                 Child = label
@@ -160,91 +198,151 @@ public static class FloatingNotice
             Avalonia.Automation.AutomationProperties.SetLiveSetting(label, LiveSettingFor(kind));
             Avalonia.Automation.AutomationProperties.SetLiveSetting(pill, LiveSettingFor(kind));
             host.Children.Add(pill);
-            st.Live.Add(pill);
+            var item = new NoticeItem
+            {
+                Pill = pill,
+                Label = label,
+                Kind = kind,
+                Anchor = anchor,
+                Born = now,
+                HideAt = now + TimeSpan.FromMilliseconds(hold),
+            };
+            st.Live.Add(item);
             label.Text = text;
             Avalonia.Automation.AutomationProperties.SetName(pill, text);
-            Place(host, pill, anchor);
-            AnimateAsync(st, host, pill, anchor, HoldMsFor(kind, text)).Forget();
+            if (anchor != null) item.BaseY = PlaceAnchored(host, pill, anchor);
+            else Restack(st, host);
+            pill.Transitions = new Avalonia.Animation.Transitions
+            {
+                new Avalonia.Animation.DoubleTransition { Property = Canvas.TopProperty, Duration = TimeSpan.FromMilliseconds(180) }
+            };
+            AnimateAsync(st, host, item).Forget();
         }
         catch (Exception ex) { SafeLog($"ShowCore failed: {ex.Message}"); }
     }
 
-    private static (double StartY, double EndY) Place(Canvas host, Border pill, Control? anchor)
+    private static bool TryMerge(HostState st, Canvas host, string text, NoticeKind kind, DateTime now, int hold)
     {
-        if (anchor != null)
+        NoticeItem? recent = null;
+        for (int i = st.Live.Count - 1; i >= 0; i--)
         {
-            try
-            {
-                if (anchor.GetVisualRoot() != null && anchor.Bounds.Width > 0)
-                {
-                    Point? tl = anchor.TranslatePoint(new Point(0, 0), host);
-                    if (tl.HasValue)
-                    {
-                        double hostWa = host.Bounds.Width;
-                        pill.Measure(new Size(hostWa > 0 ? hostWa : 340, double.PositiveInfinity));
-                        double pwA = pill.DesiredSize.Width;
-                        double phA = pill.DesiredSize.Height;
-
-                        double ax = tl.Value.X + (anchor.Bounds.Width - pwA) / 2.0;
-                        double ay = tl.Value.Y - phA - 10;
-
-                        if (ay < 4) ay = tl.Value.Y + anchor.Bounds.Height + 10;
-
-                        if (hostWa > 0) ax = Math.Max(4, Math.Min(hostWa - pwA - 4, ax));
-                        else ax = Math.Max(4, ax);
-
-                        double hostHa = host.Bounds.Height;
-                        if (hostHa > 0) ay = Math.Max(4, Math.Min(hostHa - phA - 4, ay));
-                        else ay = Math.Max(4, ay);
-
-                        Canvas.SetLeft(pill, ax);
-                        Canvas.SetTop(pill, ay);
-                        return (ay, Math.Max(4, ay - 26));
-                    }
-                }
-            }
-            catch (Exception ex) { SafeLog($"Anchored placement failed, centring instead: {ex.Message}"); }
+            if (st.Live[i].Anchor != null) continue;
+            recent = st.Live[i];
+            break;
         }
-
-        double hostW = host.Bounds.Width;
-        double hostH = host.Bounds.Height;
-
-        pill.Measure(new Size(hostW > 0 ? hostW : 900, double.PositiveInfinity));
-        double pw = pill.DesiredSize.Width;
-        double ph = pill.DesiredSize.Height;
-
-        double hw = hostW > 0 ? hostW : pw;
-        double hh = hostH > 0 ? hostH : ph * 6;
-
-        double x = Math.Max(8, (hw - pw) / 2);
-        double startY = Math.Max(8, hh * 0.55);
-        double endY = Math.Max(8, hh * 0.55 - hh / 3.0 - 40);
-
-        Canvas.SetLeft(pill, x);
-        Canvas.SetTop(pill, startY);
-        return (startY, endY);
+        if (recent == null || recent.Fading || recent.Kind != kind || now - recent.Born > MergeWindow || recent.Lines >= MaxMergedLines) return false;
+        recent.Label.Text = recent.Label.Text + Environment.NewLine + text;
+        recent.Lines++;
+        recent.Born = now;
+        DateTime until = now + TimeSpan.FromMilliseconds(hold);
+        if (until > recent.HideAt) recent.HideAt = until;
+        Avalonia.Automation.AutomationProperties.SetName(recent.Pill, recent.Label.Text);
+        Restack(st, host);
+        return true;
     }
 
-    private static async Task AnimateAsync(HostState st, Canvas host, Border pill, Control? anchor, int holdMs)
+    internal static IReadOnlyList<double> StackTops(IReadOnlyList<double> heightsOldestFirst, double hostHeight)
+    {
+        var tops = new double[heightsOldestFirst.Count];
+        double y = Math.Max(8, hostHeight * BottomShare);
+        for (int i = heightsOldestFirst.Count - 1; i >= 0; i--)
+        {
+            y -= heightsOldestFirst[i];
+            tops[i] = Math.Max(8, y);
+            y -= StackGap;
+        }
+        return tops;
+    }
+
+    private static void Restack(HostState st, Canvas host)
+    {
+        double hostW = host.Bounds.Width;
+        double hostH = host.Bounds.Height;
+        var centred = st.Live.FindAll(i => i.Anchor == null);
+        var heights = new List<double>(centred.Count);
+        foreach (var item in centred)
+        {
+            item.Pill.Measure(new Size(hostW > 0 ? hostW : 900, double.PositiveInfinity));
+            heights.Add(item.Pill.DesiredSize.Height);
+        }
+        double hh = hostH > 0 ? hostH : Math.Max(200, heights.Count * 60);
+        var tops = StackTops(heights, hh);
+        for (int i = 0; i < centred.Count; i++)
+        {
+            var item = centred[i];
+            double pw = item.Pill.DesiredSize.Width;
+            Canvas.SetLeft(item.Pill, Math.Max(8, ((hostW > 0 ? hostW : pw) - pw) / 2));
+            item.BaseY = tops[i];
+            if (!item.Fading) Canvas.SetTop(item.Pill, tops[i]);
+        }
+    }
+
+    private static double PlaceAnchored(Canvas host, Border pill, Control anchor)
     {
         try
         {
-            pill.Opacity = 1;
+            if (anchor.GetVisualRoot() != null && anchor.Bounds.Width > 0)
+            {
+                Point? tl = anchor.TranslatePoint(new Point(0, 0), host);
+                if (tl.HasValue)
+                {
+                    double hostWa = host.Bounds.Width;
+                    pill.Measure(new Size(hostWa > 0 ? hostWa : 340, double.PositiveInfinity));
+                    double pwA = pill.DesiredSize.Width;
+                    double phA = pill.DesiredSize.Height;
+
+                    double ax = tl.Value.X + (anchor.Bounds.Width - pwA) / 2.0;
+                    double ay = tl.Value.Y - phA - 10;
+
+                    if (ay < 4) ay = tl.Value.Y + anchor.Bounds.Height + 10;
+
+                    if (hostWa > 0) ax = Math.Max(4, Math.Min(hostWa - pwA - 4, ax));
+                    else ax = Math.Max(4, ax);
+
+                    double hostHa = host.Bounds.Height;
+                    if (hostHa > 0) ay = Math.Max(4, Math.Min(hostHa - phA - 4, ay));
+                    else ay = Math.Max(4, ay);
+
+                    Canvas.SetLeft(pill, ax);
+                    Canvas.SetTop(pill, ay);
+                    return ay;
+                }
+            }
+        }
+        catch (Exception ex) { SafeLog($"Anchored placement failed: {ex.Message}"); }
+        Canvas.SetLeft(pill, 8);
+        Canvas.SetTop(pill, 8);
+        return 8;
+    }
+
+    private static async Task AnimateAsync(HostState st, Canvas host, NoticeItem item)
+    {
+        try
+        {
+            item.Pill.Opacity = 1;
 
             await Task.Delay(1);
-            if (!st.Live.Contains(pill)) return;
-            (double startY, double endY) = Place(host, pill, anchor);
+            if (!st.Live.Contains(item)) return;
+            if (item.Anchor != null) item.BaseY = PlaceAnchored(host, item.Pill, item.Anchor);
+            else Restack(st, host);
 
-            await Task.Delay(holdMs);
+            while (DateTime.UtcNow < item.HideAt)
+            {
+                int wait = (int)Math.Clamp((item.HideAt - DateTime.UtcNow).TotalMilliseconds, 16, 120);
+                await Task.Delay(wait);
+                if (!st.Live.Contains(item)) return;
+            }
 
+            item.Fading = true;
+            item.Pill.Transitions = null;
             for (int i = 1; i <= FadeFrames; i++)
             {
-                if (!st.Live.Contains(pill)) return;
+                if (!st.Live.Contains(item)) return;
 
                 double progress = (double)i / FadeFrames;
                 double eased = 1.0 - Math.Pow(1.0 - progress, 2.0);
-                pill.Opacity = 1.0 - progress;
-                Canvas.SetTop(pill, startY + (endY - startY) * eased);
+                item.Pill.Opacity = 1.0 - progress;
+                Canvas.SetTop(item.Pill, item.BaseY - FadeRise * eased);
                 await Task.Delay(16);
             }
         }
@@ -253,8 +351,9 @@ public static class FloatingNotice
         {
             try
             {
-                st.Live.Remove(pill);
-                host.Children.Remove(pill);
+                bool wasLive = st.Live.Remove(item);
+                host.Children.Remove(item.Pill);
+                if (wasLive && item.Anchor == null) Restack(st, host);
             }
             catch (Exception ex) { SafeLog($"Notice cleanup failed: {ex.Message}"); }
         }

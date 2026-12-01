@@ -12,6 +12,10 @@ using Xunit;
 
 namespace FreeVideoStudio.Core.Tests;
 
+[CollectionDefinition("State server lease", DisableParallelization = true)]
+public sealed class StateServerLeaseCollection { }
+
+[Collection("State server lease")]
 public class IpcTests : IDisposable
 {
     private readonly string _testDir;

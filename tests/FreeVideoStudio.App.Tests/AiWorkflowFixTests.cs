@@ -138,8 +138,8 @@ public sealed class AiWorkflowFixTests
         Assert.Equal(5, hybridRadios.Count);
         Assert.Empty(hybrid.GetLogicalDescendants().OfType<TextBox>());
         Assert.DoesNotContain(hybridRadios, r => (r.GetValue(Avalonia.Automation.AutomationProperties.NameProperty) ?? "").Contains("Draw a box"));
-        Assert.Contains(hybridRadios, r => (r.GetValue(Avalonia.Automation.AutomationProperties.NameProperty) ?? "").Contains("Cloud AI Tracker"));
-        Assert.Contains(hybridRadios, r => (r.GetValue(Avalonia.Automation.AutomationProperties.NameProperty) ?? "").Contains("Let me select"));
+        Assert.Contains(hybridRadios, r => (r.GetValue(Avalonia.Automation.AutomationProperties.NameProperty) ?? "").Contains("Cloud AI Model"));
+        Assert.Contains(hybridRadios, r => (r.GetValue(Avalonia.Automation.AutomationProperties.NameProperty) ?? "").Contains("Local AI Model (100% Free)"));
         Assert.Contains(hybridRadios, r => (r.GetValue(Avalonia.Automation.AutomationProperties.NameProperty) ?? "").Contains("Re-aim"));
         Assert.Contains(hybridRadios, r => (r.GetValue(Avalonia.Automation.AutomationProperties.NameProperty) ?? "").Contains("Follow my zoom box"));
         Assert.Contains(hybridRadios, r => (r.GetValue(Avalonia.Automation.AutomationProperties.NameProperty) ?? "").Contains("Zoom all 3 blocks"));
@@ -152,7 +152,7 @@ public sealed class AiWorkflowFixTests
         Assert.Empty(local.GetLogicalDescendants().OfType<TextBox>());
         var localRadios = local.GetLogicalDescendants().OfType<RadioButton>().ToList();
         Assert.Single(localRadios);
-        Assert.DoesNotContain(localRadios, r => (r.GetValue(Avalonia.Automation.AutomationProperties.NameProperty) ?? "").Contains("Cloud AI Tracker"));
+        Assert.DoesNotContain(localRadios, r => (r.GetValue(Avalonia.Automation.AutomationProperties.NameProperty) ?? "").Contains("Cloud AI Model"));
     }
 
     [AvaloniaFact]
@@ -168,7 +168,7 @@ public sealed class AiWorkflowFixTests
         var cloudScope = cloudPicker.FindNameScope()!;
         var cloudDescribe = (Button)cloudScope.Find("DescribeManuallyBtn")!;
         Assert.True(cloudDescribe.IsVisible);
-        Assert.Equal("Describe Manually", cloudDescribe.Content);
+        Assert.Equal("Describe it", cloudDescribe.Content);
 
         var localPicker = new AiSubjectPickerWindow(discovery, 0, 4.0, isLocalFreeMode: true, AiGameProfile.ThirdPerson, allowDescribeManually: false);
         var localScope = localPicker.FindNameScope()!;
@@ -266,7 +266,9 @@ public sealed class AiWorkflowFixTests
         for (int i = 0; i <= 10; i++)
             lowRes.Add(new RawSubjectWaypoint { Time = i * 0.5, Cx = 500, Cy = 500, W = 40, H = 80, Visible = true });
         var guarded = AiTrajectorySmoother.SmoothTrajectory(lowRes, 5.0, 640, 360, baseScale: 4.0, minScale: 1.3, deadbandPercent: 2.0, avoidHud: false);
-        Assert.All(guarded.Keyframes, k => Assert.True(k.Scale <= 2.05));
+        Assert.All(guarded.Keyframes, k => Assert.True(k.Scale <= AiTrajectorySmoother.MaxZoomLevel + 0.001));
+        Assert.Equal(AiTrajectorySmoother.MaxZoomLevel, AiTrajectorySmoother.ClarityCap(640, 360, false), 6);
+        Assert.Equal(AiTrajectorySmoother.MaxZoomLevel, AiTrajectorySmoother.ClarityCap(1920, 1080, false), 6);
 
         Assert.True(AiTrajectorySmoother.FastMoveLookaheadSec >= 0.85);
         var jump = new List<RawSubjectWaypoint>
@@ -481,7 +483,7 @@ public sealed class AiWorkflowFixTests
     }
 
     [AvaloniaFact]
-    public void SubjectPicker_HidesCardsStripAndSupportsMultiFrameAnchors()
+    public void SubjectPicker_ShowsSuggestionsWithoutPreselectingAndSupportsMultiFrameAnchors()
     {
         var subjects = new List<DiscoveredSubject>
         {
@@ -492,12 +494,16 @@ public sealed class AiWorkflowFixTests
         var picker = new AiSubjectPickerWindow(discovery, 0, 4.0, isLocalFreeMode: false);
         var scope = picker.FindNameScope()!;
         var container = (StackPanel)scope.Find("SubjectsContainer")!;
-        var parentBorder = container.FindLogicalAncestorOfType<Border>()!;
-        Assert.False(parentBorder.IsVisible);
+        Assert.True(((Border)scope.Find("SuggestionsRow")!).IsVisible);
+        Assert.Equal(2, container.Children.Count);
 
         var confirmBtn = (Button)scope.Find("ConfirmPickerBtn")!;
+        Assert.Null(picker.SelectedSubject);
+        Assert.False(confirmBtn.IsEnabled);
+        picker.SelectSuggestion(subjects[0]);
         Assert.NotNull(picker.SelectedSubject);
-        Assert.Equal(1, picker.SelectedSubject.Id);
+        Assert.Equal(1, picker.SelectedSubject!.Id);
+        Assert.True(confirmBtn.IsEnabled);
 
         var anchor2 = new DiscoveredSubject { Id = 99, Label = "Anchor Frame 2", FrameIndex = 2, Xmin = 410, Ymin = 210, Xmax = 560, Ymax = 510 };
         picker.GetType().GetField("_anchors", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
@@ -515,15 +521,15 @@ public sealed class AiWorkflowFixTests
     {
         string axaml = File.ReadAllText(RepoRoot.SourcePath("src", "FreeVideoStudio.App", "GranularSpeedEditorWindow.axaml"));
         Assert.Contains("Name=\"AiTrackingReplayBtn\"", axaml);
-        Assert.Contains("Content=\"▶ REPLAY\"", axaml);
-        Assert.Contains("AI SMART ZOOM PREVIEW", axaml);
+        Assert.Contains("Content=\"▶ Replay\"", axaml);
+        Assert.Contains("AI ZOOM PREVIEW", axaml);
 
         string cs = File.ReadAllText(RepoRoot.SourcePath("src", "FreeVideoStudio.App", "GranularSpeedEditorWindow.AiZoom.cs"));
         Assert.Contains("if (curPlaybackRelMs >= loopEndMs)", cs);
-        Assert.Contains("replayBtn.Content = \"▶ REPLAY\"", cs);
-        Assert.Contains("replayBtn.Content = \"⏸ PAUSE\"", cs);
+        Assert.Contains("replayBtn.Content = \"▶ Replay\"", cs);
+        Assert.Contains("replayBtn.Content = \"⏸ Pause\"", cs);
         Assert.Contains("private void ReplayAiPreview()", cs);
-        Assert.DoesNotContain("Notify(\"AI Smart Zoom ready", cs);
+        Assert.DoesNotContain("Notify(\"AI Zoom ready", cs);
     }
 
     [AvaloniaFact]
@@ -618,6 +624,51 @@ public sealed class AiWorkflowFixTests
     }
 
     [AvaloniaFact]
+    public void AiReviewPanel_SoftZoomSwitch_ShowsOnlyWhenOffered_AndReportsChanges()
+    {
+        var panel = new AiZoomReviewPanel(null, null, null, 0, 0, null, softZoom: false);
+        Assert.False(panel.SoftZoomOn);
+        bool? reported = null;
+        panel.SoftZoomChanged += on => reported = on;
+        var sw = panel.GetLogicalDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "AiReviewSoftZoomSwitch");
+        Assert.Equal(AiZoomReviewPanel.SoftZoomTip, ToolTip.GetTip(sw));
+        sw.IsChecked = true;
+        Assert.True(reported);
+        Assert.Equal("Check the results:", AiZoomReviewPanel.ReviewHeadline);
+    }
+
+    [Fact]
+    public void AiReviewPanel_FollowsTheShapeOfTheFinalVideo()
+    {
+        Assert.Equal(16.0 / 9.0, AiZoomReviewPanel.CropAspect("1920x1080+0+0")!.Value, 6);
+        Assert.Equal(720.0 / 1280.0, AiZoomReviewPanel.CropAspect("720x1280+600+0")!.Value, 6);
+        Assert.Null(AiZoomReviewPanel.CropAspect(""));
+        Assert.Equal((450.0, 800.0), AiZoomReviewPanel.FitAspect(1600, 800, 720.0 / 1280.0));
+    }
+
+    [Fact]
+    public void AiReviewRange_IncludesHalfASecondEachSideForTheSoftZoomGlide()
+    {
+        var (start, dur) = GranularSpeedEditorWindow.AiReviewRange(2000, 5000, 10.0, 60.0);
+        Assert.Equal(11.5, start, 6);
+        Assert.Equal(4.0, dur, 6);
+        var (edgeStart, edgeDur) = GranularSpeedEditorWindow.AiReviewRange(200, 5000, 0.0, 5.2);
+        Assert.Equal(0.0, edgeStart, 6);
+        Assert.Equal(5.2, edgeDur, 6);
+    }
+
+    [Fact]
+    public void SpeedEditorRightPane_IsDecluttered()
+    {
+        Assert.Equal("SPEED BLOCKS (3)", GranularSpeedEditorWindow.SpeedBlocksHeader(3));
+        string xaml = File.ReadAllText(RepoRoot.SourcePath("src", "FreeVideoStudio.App", "GranularSpeedEditorWindow.axaml"));
+        Assert.DoesNotContain("BottomStatusLabel", xaml);
+        Assert.DoesNotContain("UndoHintText", xaml);
+        Assert.DoesNotContain("WHAT THE COLOURS MEAN", xaml);
+        Assert.Contains("frozen", xaml);
+    }
+
+    [AvaloniaFact]
     public void AiSubjectPickerWindow_WizardStages_NextImageReplacesNotVisible()
     {
         var subjects = new List<DiscoveredSubject>
@@ -630,34 +681,41 @@ public sealed class AiWorkflowFixTests
         var headline = (TextBlock)scope.Find("PickerHeadlineText")!;
         var intro = (TextBlock)scope.Find("PickerIntroText")!;
         var confirmBtn = (Button)scope.Find("ConfirmPickerBtn")!;
-        var badge1 = (TextBlock)scope.Find("Frame1Badge")!;
+        var badge1 = (TextBlock)picker.PictureControl("Frame1Badge")!;
 
         Assert.Equal(AiSubjectPickerWindow.PickHeadline, headline.Text);
-        Assert.Equal(AiSubjectPickerWindow.PickIntro, intro.Text);
+        Assert.Equal("Mark which object to track/follow in each picture:", headline.Text);
+        Assert.Equal(Avalonia.Layout.HorizontalAlignment.Center, headline.HorizontalAlignment);
+        Assert.False(intro.IsVisible);
+        Assert.Contains("Choose what to track/follow", picker.Title);
         Assert.Equal(AiSubjectPickerWindow.TrackButtonText, confirmBtn.Content);
         Assert.Null(scope.Find("BackStageBtn"));
         Assert.Null(scope.Find("PickerZoomNormalBtn"));
-        Assert.NotNull(scope.Find("HowCloseSlider"));
-        Assert.Equal("Picture 1 (Start)", ((TextBlock)scope.Find("Frame1TimeLabel")!).Text);
+        Assert.NotNull(scope.Find("ZoomLevelSlider"));
+        Assert.Null(scope.Find("HowCloseSlider"));
+        Assert.StartsWith("Picture 1 · ", ((TextBlock)picker.PictureControl("Frame1TimeLabel")!).Text);
         for (int f = 1; f <= 3; f++)
         {
-            Assert.Null(scope.Find($"Frame{f}NotVisibleBtn"));
-            var next = (Button)scope.Find($"Frame{f}NextImageBtn")!;
-            Assert.Equal("Next Image", next.Content);
+            Assert.Null(picker.PictureControl($"Frame{f}NotVisibleBtn"));
+            var next = (Button)picker.PictureControl($"Frame{f}NextImageBtn")!;
+            Assert.Equal("Next image", ((TextBlock)((StackPanel)next.Content!).Children[0]).Text);
             Assert.False(next.IsEnabled);
-            Assert.NotNull(scope.Find($"Frame{f}ZoomSlider"));
-            Assert.NotNull(scope.Find($"Frame{f}ZoomInBtn"));
-            Assert.NotNull(scope.Find($"Frame{f}ZoomOutBtn"));
-            Assert.NotNull(scope.Find($"Frame{f}ZoomResetBtn"));
+            Assert.NotNull(picker.PictureControl($"Frame{f}ZoomSlider"));
+            Assert.NotNull(picker.PictureControl($"Frame{f}ZoomInBtn"));
+            Assert.NotNull(picker.PictureControl($"Frame{f}ZoomOutBtn"));
+            Assert.NotNull(picker.PictureControl($"Frame{f}ZoomResetBtn"));
             Assert.Equal(AiSubjectPickerWindow.DefaultFrameZoom, picker.FrameZoomOf(f), 6);
         }
         Assert.Equal(1.5, picker.FrameTimeAt(2), 6);
         Assert.Null(scope.Find("PickerViewToggleBtn"));
 
-        Assert.Equal("✓ Selected", badge1.Text);
+        Assert.Equal(AiSubjectPickerWindow.NotMarkedBadgeText, badge1.Text);
+        Assert.False(confirmBtn.IsEnabled);
+        picker.SelectSuggestion(subjects[0]);
+        Assert.Equal(AiSubjectPickerWindow.MarkedBadgeText, badge1.Text);
         Assert.True(confirmBtn.IsEnabled);
-        ((Button)scope.Find("Frame1ClearBtn")!).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal("Waiting for selection", badge1.Text);
+        ((Button)picker.PictureControl("Frame1ClearBtn")!).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(AiSubjectPickerWindow.NotMarkedBadgeText, badge1.Text);
         Assert.False(confirmBtn.IsEnabled);
         Assert.False(((Button)scope.Find("ResampleBtn")!).IsVisible);
     }
@@ -672,6 +730,8 @@ public sealed class AiWorkflowFixTests
         var discovery = new AiDiscoveryResult(subjects, "", "", "", 0.5, 1.5, 2.5, 0);
         var picker = new AiSubjectPickerWindow(discovery, 0, 3.0, isLocalFreeMode: true);
         var confirmBtn = (Button)picker.FindNameScope()!.Find("ConfirmPickerBtn")!;
+        Assert.False(confirmBtn.IsEnabled);
+        picker.SelectSuggestion(subjects[0]);
         Assert.True(confirmBtn.IsEnabled);
         confirmBtn.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Assert.Equal(AiPickerChoice.Track, picker.Choice);
@@ -679,35 +739,48 @@ public sealed class AiWorkflowFixTests
     }
 
     [AvaloniaFact]
-    public void AiSubjectPickerWindow_HowCloseIsDisabledWhereTheZoomCannotChange()
+    public void AiSubjectPickerWindow_ZoomLevelWakesUpAfterTheFirstMarkInEveryFormat()
     {
-        var discovery = new AiDiscoveryResult(new List<DiscoveredSubject>(), "", "", "", 0.5, 1.5, 2.5, 0);
-        var portrait = new AiSubjectPickerWindow(discovery, 0, 3.0, portrait: true, sourceWidth: 1920, sourceHeight: 1080);
-        Assert.False(portrait.HowCloseHasEffect);
-        Assert.False(((Slider)portrait.FindNameScope()!.Find("HowCloseSlider")!).IsEnabled);
-        Assert.True(((TextBlock)portrait.FindNameScope()!.Find("HowCloseNote")!).IsVisible);
-        var landscape = new AiSubjectPickerWindow(discovery, 0, 3.0, sourceWidth: 1920, sourceHeight: 1080);
-        Assert.True(landscape.HowCloseHasEffect);
-        Assert.True(((Slider)landscape.FindNameScope()!.Find("HowCloseSlider")!).IsEnabled);
+        var subjects = new List<DiscoveredSubject> { new() { Id = 1, Label = "Player", FrameIndex = 1, Xmin = 400, Ymin = 300, Xmax = 500, Ymax = 600 } };
+        foreach (bool portrait in new[] { true, false })
+        {
+            var discovery = new AiDiscoveryResult(new List<DiscoveredSubject>(subjects), "", "", "", 0.5, 1.5, 2.5, 0);
+            var picker = new AiSubjectPickerWindow(discovery, 0, 3.0, portrait: portrait, sourceWidth: 1920, sourceHeight: 1080);
+            var scope = picker.FindNameScope()!;
+            var slider = (Slider)scope.Find("ZoomLevelSlider")!;
+            Assert.True(picker.ZoomLevelHasEffect);
+            Assert.False(slider.IsEnabled);
+            Assert.Null(scope.Find("HowCloseNote"));
+            picker.SelectSuggestion(subjects[0]);
+            Assert.True(slider.IsEnabled);
+            Assert.Equal(picker.ZoomLevelMin, slider.Minimum, 6);
+            Assert.Equal(picker.ZoomLevelMax, slider.Maximum, 6);
+            slider.Value = slider.Minimum;
+            Assert.Equal(slider.Minimum, picker.EffectiveZoom, 6);
+            Assert.Equal(AiSubjectPickerWindow.FormatZoom(picker.EffectiveZoom), ((TextBlock)scope.Find("ZoomLevelValueText")!).Text);
+        }
     }
 
     [AvaloniaFact]
     public void AiZoomPreviewModal_HasPlayerControlsAndBeforeAfter()
     {
         var modal = new AiZoomPreviewModalWindow(() => { }, "Summary", 1);
-        var scope = modal.FindNameScope();
         Assert.True(modal.IsPlayingState);
         modal.TogglePlaybackState(false);
         Assert.False(modal.IsPlayingState);
-        Assert.False(modal.ShowsOriginal);
+        Assert.DoesNotContain(modal.Panel.GetLogicalDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>(), t => t.Name == "AiReviewOriginalViewBtn");
+        Assert.Null(modal.Panel.SoftZoomOn);
         Assert.Equal("0:03.5", AiZoomPreviewModalWindow.FormatClock(3.5));
         Assert.Equal((1600.0, 900.0), AiZoomPreviewModalWindow.FitSixteenNine(1600, 1000));
         Assert.Equal(2.0, AiZoomPreviewModalWindow.SeekStepSec);
         string src = File.ReadAllText(RepoRoot.SourcePath("src", "FreeVideoStudio.App", "Controls", "AiZoomPreviewModalWindow.cs"));
         Assert.Contains("OwnerSizedDialog.Prepare(this, owner, BoundsKey)", src);
-        Assert.Contains("\"KEEP IT\"", src);
-        Assert.Contains("\"TRY AGAIN\"", src);
-        Assert.Contains("new ReviewTimelineRuler", src);
+        string panelSrc = File.ReadAllText(RepoRoot.SourcePath("src", "FreeVideoStudio.App", "Controls", "AiZoomReviewPanel.cs"));
+        Assert.Contains("Content = KeepText", panelSrc);
+        Assert.Contains("Content = FixTrackingText", panelSrc);
+        Assert.Contains("new ReviewTimelineRuler", panelSrc);
+        Assert.Equal("Keep", AiZoomReviewPanel.KeepText);
+        Assert.Equal("Fix tracking", AiZoomReviewPanel.FixTrackingText);
     }
 
     [AvaloniaFact]
@@ -785,7 +858,7 @@ public sealed class AiWorkflowFixTests
     {
         var modal = new AiZoomPreviewModalWindow(() => { }, "Summary", 1);
         Assert.NotNull(modal.Content);
-        string src = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "FreeVideoStudio.App", "Controls", "AiZoomPreviewModalWindow.cs"));
+        string src = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "FreeVideoStudio.App", "Controls", "AiZoomReviewPanel.cs"));
         Assert.Contains("new MpvVideoView", src);
         Assert.DoesNotContain("player above", src);
         Assert.DoesNotContain("player outside", src);
@@ -826,15 +899,15 @@ public sealed class AiWorkflowFixTests
     [Fact]
     public void PreviewModal_EmptyCrop_ClearsPreviousCrop()
     {
-        string src = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "FreeVideoStudio.App", "Controls", "AiZoomPreviewModalWindow.cs"));
-        Assert.Contains("string crop = _cropAtTime(cur) ?? \"\";", src);
+        string src = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "FreeVideoStudio.App", "Controls", "AiZoomReviewPanel.cs"));
+        Assert.Contains("_cropAtTime(cur) ?? \"\";", src);
         Assert.Contains("if (crop != _lastCrop)", src);
     }
 
     [Fact]
     public void PreviewModal_HandleReplay_DoesNotTriggerEditorPlayerWhenVideoActive()
     {
-        string src = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "FreeVideoStudio.App", "Controls", "AiZoomPreviewModalWindow.cs"));
+        string src = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "FreeVideoStudio.App", "Controls", "AiZoomReviewPanel.cs"));
         Assert.Contains("TogglePlaybackState(true);", src);
         Assert.Contains("return;", src);
         Assert.Contains("_onReplay?.Invoke();", src);

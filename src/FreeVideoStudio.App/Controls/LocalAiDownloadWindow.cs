@@ -115,7 +115,7 @@ public sealed class LocalAiDownloadWindow : Window
             if (status.IsReady)
             {
                 Installed = true;
-                RuntimeLog.Info("LocalAi", $"{FixTag}: the PC AI was downloaded when Smart Zoom asked for it.");
+                RuntimeLog.Info("LocalAi", $"{FixTag}: the PC AI was downloaded when AI Zoom asked for it.");
                 Close();
                 return;
             }
@@ -145,12 +145,12 @@ public sealed class LocalAiDownloadWindow : Window
         if (AiSetup.PcTrackingReady) return true;
         if (!AiSetup.HasSuitableGpu)
         {
-            await ErrorReporter.ShowAsync(owner, "Free PC AI", LocalAiGpu.NoGpuReason + " Pick Cloud AI Tracker instead.");
+            await ErrorReporter.ShowAsync(owner, "Free PC AI", LocalAiGpu.NoGpuReason + " Pick Cloud AI Model instead.");
             return false;
         }
         if (!LocalAiPackManifest.IsPublished)
         {
-            await ErrorReporter.ShowAsync(owner, "Free PC AI", "The free PC AI is not available for download yet. Pick Cloud AI Tracker instead.");
+            await ErrorReporter.ShowAsync(owner, "Free PC AI", "The free PC AI is not available for download yet. Pick Cloud AI Model instead.");
             return false;
         }
         var dlg = new LocalAiDownloadWindow();

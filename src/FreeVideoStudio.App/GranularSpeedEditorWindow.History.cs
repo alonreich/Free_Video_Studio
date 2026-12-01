@@ -29,6 +29,7 @@ public partial class GranularSpeedEditorWindow
 
     private void PerformUndo()
     {
+        FlushZoomKeyCommit();
         if (_edit.Undo() is not { } step)
         {
             RefreshUndoRedoButtons();
@@ -48,6 +49,7 @@ public partial class GranularSpeedEditorWindow
 
     private void PerformRedo()
     {
+        FlushZoomKeyCommit();
         if (_edit.Redo() is not { } step)
         {
             RefreshUndoRedoButtons();
@@ -94,20 +96,10 @@ public partial class GranularSpeedEditorWindow
 
     private void RefreshUndoHintText()
     {
-        var hint = this.FindControl<TextBlock>("UndoHintText");
-        if (hint == null) return;
-
         string? undo = _edit.History.NextUndoLabel;
         string? redo = _edit.History.NextRedoLabel;
-
-        if (undo != null && redo != null)
-            hint.Text = $"Ctrl+Z: undo “{undo}”   ·   Ctrl+Y: redo “{redo}”";
-        else if (undo != null)
-            hint.Text = $"Press Ctrl + Z to undo “{undo}”";
-        else if (redo != null)
-            hint.Text = $"Press Ctrl + Y to redo “{redo}”";
-        else
-            hint.Text = "Every change can be taken back with Ctrl+Z";
+        if (UndoBtnCtl is { } u) ToolTip.SetTip(u, undo != null ? $"Undo “{undo}” (Ctrl+Z)" : "Undo the last change (Ctrl+Z)");
+        if (this.FindControl<Button>("RedoBtn") is { } r) ToolTip.SetTip(r, redo != null ? $"Redo “{redo}” (Ctrl+Y)" : "Redo the change you just undid (Ctrl+Y)");
     }
 
     private void NotifyUndoable(string what, string? anchorName = null)
@@ -159,7 +151,7 @@ public partial class GranularSpeedEditorWindow
 
         this.AddHandler(InputElement.KeyDownEvent, (_, e) =>
         {
-            if (e.KeyModifiers != KeyModifiers.Control) return;
+            if (e.KeyModifiers != KeyModifiers.Control || e.Handled || _aiTrackingRunning) return;
             if (e.Key == Key.Z) { PerformUndo(); e.Handled = true; }
             else if (e.Key == Key.Y) { PerformRedo(); e.Handled = true; }
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);

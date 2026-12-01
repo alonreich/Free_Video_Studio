@@ -8,6 +8,8 @@
 
         <SolidColorBrush x:Key="AppDangerBrush" Color="#a83232" />
         <SolidColorBrush x:Key="AppPlayheadBrush" Color="#ef4444" />
+        <Color x:Key="AppTargetColor">#ff1f1f</Color>
+        <SolidColorBrush x:Key="AppTargetBrush" Color="{StaticResource AppTargetColor}" />
 
         <Color x:Key="AppZoomColor">#2251c1</Color>
         <SolidColorBrush x:Key="AppZoomBrush" Color="{StaticResource AppZoomColor}" />
@@ -33,6 +35,7 @@
         <SolidColorBrush x:Key="AppOnAccentTextBrush" Color="#e8eaef" />
 
         <StreamGeometry x:Key="AppPlayIconGeometry">M3,1 L14,8 L3,15 Z</StreamGeometry>
+        <StreamGeometry x:Key="AppRefreshIconGeometry">M17.65,6.35C16.2,4.9 14.21,4 12,4c-4.42,0 -7.99,3.58 -7.99,8s3.57,8 7.99,8c3.73,0 6.84,-2.55 7.73,-6h-2.08c-0.82,2.33 -3.04,4 -5.65,4 -3.31,0 -6,-2.69 -6,-6s2.69,-6 6,-6c1.66,0 3.14,0.69 4.22,1.78L13,11h7V4l-2.35,2.35z</StreamGeometry>
         <StreamGeometry x:Key="AppPauseIconGeometry">M2,1 h4 v14 h-4 Z M10,1 h4 v14 h-4 Z</StreamGeometry>
         <StreamGeometry x:Key="AppMusicNoteIconGeometry">M12,3v10.55c-0.59-0.34-1.27-0.55-2-0.55c-2.21,0-4,1.79-4,4s1.79,4,4,4s4-1.79,4-4V7h4V3H12z</StreamGeometry>
         <StreamGeometry x:Key="AppFastBackwardIconGeometry">M6,2 L6,14 L0,8 Z M14,2 L14,14 L8,8 Z</StreamGeometry>
@@ -835,6 +838,11 @@
         </Style>
         <Style Selector="Slider:vertical /template/ RepeatButton#PART_IncreaseButton">
             <Setter Property="Margin" Value="0,22,0,-22" />
+        </Style>
+        <Style Selector="Slider.CenteredVertical:vertical /template/ TickBar">
+            <Setter Property="IsVisible" Value="False" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Width" Value="0" />
         </Style>
         <Style Selector="Slider /template/ Grid">
             <Setter Property="ClipToBounds" Value="False" />

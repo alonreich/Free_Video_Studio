@@ -28,7 +28,7 @@ public partial class AiSubjectPickerWindow
     {
         var dlg = new Window
         {
-            Title = "AI Smart Zoom — Check Tracking",
+            Title = "AI Zoom · Fix tracking",
             Width = 720,
             Height = 620,
             CanResize = true,
@@ -56,7 +56,7 @@ public partial class AiSubjectPickerWindow
             Padding = new Thickness(12, 8),
             Child = new TextBlock
             {
-                Text = "We lost track here. Click the same person or object, or choose Not visible.",
+                Text = "The AI lost the target here. Click it again, or press Not visible.",
                 FontWeight = FontWeight.SemiBold,
                 [!TextBlock.FontSizeProperty] = new DynamicResourceExtension("AppFontSize13"),
                 Foreground = ThemeResources.Brush(owner, "AppTextPrimaryBrush", Brushes.White),
@@ -84,7 +84,7 @@ public partial class AiSubjectPickerWindow
 
         PixelBox? clickedBox = null;
         (int Ymin, int Xmin, int Ymax, int Xmax)? clickedGridBox = null;
-        var trackBtn = new Button { Content = "APPLY CORRECTION & TRACK", MinWidth = 180, MinHeight = 38, IsEnabled = false };
+        var trackBtn = new Button { Content = "Track again", MinWidth = 160, MinHeight = 38, IsEnabled = false };
         trackBtn.Classes.Add("Success");
 
         void DrawCorrectionOval(PixelBox box)
@@ -103,13 +103,13 @@ public partial class AiSubjectPickerWindow
             double w = Math.Max(18, box.Width * scale);
             double h = Math.Max(18, box.Height * scale);
 
-            var brightRedBrush = new SolidColorBrush(Color.FromRgb(255, 18, 18));
+            var brightRedBrush = ThemeResources.Brush(owner, "AppTargetBrush", new SolidColorBrush(Color.FromRgb(0xff, 0x1f, 0x1f)));
             var halo = new Ellipse { Width = w + 10, Height = h + 10, Stroke = Brushes.White, StrokeThickness = 2.0, Opacity = 0.95 };
             Canvas.SetLeft(halo, Math.Max(0, x - 5));
             Canvas.SetTop(halo, Math.Max(0, y - 5));
             canvas.Children.Add(halo);
 
-            var glow = new Ellipse { Width = w + 6, Height = h + 6, Stroke = brightRedBrush, StrokeThickness = 6, Opacity = 0.5, Fill = new SolidColorBrush(Color.FromArgb(45, 255, 18, 18)) };
+            var glow = new Ellipse { Width = w + 6, Height = h + 6, Stroke = brightRedBrush, StrokeThickness = 6, Opacity = 0.5, Fill = new SolidColorBrush(Color.FromArgb(45, 0xff, 0x1f, 0x1f)) };
             Canvas.SetLeft(glow, Math.Max(0, x - 3));
             Canvas.SetTop(glow, Math.Max(0, y - 3));
             canvas.Children.Add(glow);
@@ -147,15 +147,15 @@ public partial class AiSubjectPickerWindow
 
         AiCorrectionResult finalResult = new(Proceed: false, NotVisible: false, CorrectedBox: null, ReviewAnyway: false);
 
-        var cancelBtn = new Button { Content = "CANCEL", MinWidth = 90, MinHeight = 38, IsCancel = true };
+        var cancelBtn = new Button { Content = AiZoomReviewPanel.CancelText, MinWidth = 90, MinHeight = 38, IsCancel = true };
         cancelBtn.Classes.Add("Secondary");
         cancelBtn.Click += (_, _) => { finalResult = new(Proceed: false, NotVisible: false, CorrectedBox: null, ReviewAnyway: false); dlg.Close(); };
 
-        var notVisBtn = new Button { Content = "NOT VISIBLE", MinWidth = 110, MinHeight = 38 };
+        var notVisBtn = new Button { Content = "Not visible", MinWidth = 110, MinHeight = 38 };
         notVisBtn.Classes.Add("Secondary");
         notVisBtn.Click += (_, _) => { finalResult = new(Proceed: true, NotVisible: true, CorrectedBox: null, ReviewAnyway: false); dlg.Close(); };
 
-        var reviewBtn = new Button { Content = "REVIEW ANYWAY", MinWidth = 130, MinHeight = 38 };
+        var reviewBtn = new Button { Content = "Check the result", MinWidth = 130, MinHeight = 38 };
         reviewBtn.Classes.Add("Secondary");
         reviewBtn.Click += (_, _) => { finalResult = new(Proceed: true, NotVisible: false, CorrectedBox: null, ReviewAnyway: true); dlg.Close(); };
 
@@ -175,7 +175,7 @@ public partial class AiSubjectPickerWindow
         btnBar.Children.Add(trackBtn);
         root.Children.Add(btnBar);
 
-        dlg.Content = DialogChrome.Wrap(dlg, "AI SMART ZOOM — TRACKING CORRECTION", root);
+        dlg.Content = DialogChrome.Wrap(dlg, "AI Zoom · Fix tracking", root);
         DialogFit.Apply(dlg, owner);
         try
         {
@@ -189,11 +189,28 @@ public partial class AiSubjectPickerWindow
         return finalResult;
     }
 
+    private static Bitmap? LoadFrameImage(Image? img, string path)
+    {
+        if (img == null || string.IsNullOrEmpty(path) || !File.Exists(path)) return null;
+        try
+        {
+            using var stream = File.OpenRead(path);
+            var bitmap = new Bitmap(stream);
+            img.Source = bitmap;
+            return bitmap;
+        }
+        catch (Exception ex)
+        {
+            RuntimeLog.Swallowed(ex);
+            return null;
+        }
+    }
+
     public static async Task<string?> AskManualDescriptionAsync(Window owner, string? initialDescription = null)
     {
         var dlg = new Window
         {
-            Title = "Describe Who to Follow",
+            Title = "Describe who to follow",
             Width = 520,
             SizeToContent = SizeToContent.Height,
             CanResize = false,
@@ -206,7 +223,7 @@ public partial class AiSubjectPickerWindow
         var root = new StackPanel { Margin = new Thickness(20), Spacing = 10 };
         root.Children.Add(new TextBlock
         {
-            Text = "Describe the character or object you want Cloud AI to mark in these pictures:",
+            Text = "Who or what should the camera follow?",
             FontWeight = FontWeight.Bold,
             TextWrapping = TextWrapping.Wrap,
             Foreground = ThemeResources.Brush(owner, "AppTextPrimaryBrush", Brushes.White),
@@ -220,7 +237,7 @@ public partial class AiSubjectPickerWindow
             Padding = new Thickness(12, 8),
             Child = new TextBlock
             {
-                Text = "Helpful hints — mention color, outfit, item, or where they appear in the picture:\n"
+                Text = "Mention a colour, outfit, item, or where it is in the picture:\n"
                      + "• \"Opponent in red jacket on the roof\"\n"
                      + "• \"Player gliding down from the upper right\"\n"
                      + "• \"White sports car in the middle lane\"\n"
@@ -241,9 +258,9 @@ public partial class AiSubjectPickerWindow
         root.Children.Add(box);
 
         string? submitted = null;
-        var cancel = new Button { Content = "CANCEL", MinWidth = 100, IsCancel = true, Margin = new Thickness(0, 0, 8, 0) };
+        var cancel = new Button { Content = AiZoomReviewPanel.CancelText, MinWidth = 100, IsCancel = true, Margin = new Thickness(0, 0, 8, 0) };
         cancel.Classes.Add("Secondary");
-        var search = new Button { Content = "SEARCH FRAMES", MinWidth = 140, IsDefault = true, IsEnabled = !string.IsNullOrWhiteSpace(box.Text) };
+        var search = new Button { Content = "Find it", MinWidth = 120, IsDefault = true, IsEnabled = !string.IsNullOrWhiteSpace(box.Text) };
         search.Classes.Add("Primary");
         box.TextChanged += (_, _) => search.IsEnabled = !string.IsNullOrWhiteSpace(box.Text);
         cancel.Click += (_, _) => dlg.Close();
@@ -258,7 +275,7 @@ public partial class AiSubjectPickerWindow
         buttons.Children.Add(search);
         root.Children.Add(buttons);
 
-        dlg.Content = DialogChrome.Wrap(dlg, "Describe Who to Follow", root);
+        dlg.Content = DialogChrome.Wrap(dlg, "Describe who to follow", root);
         DialogFit.Apply(dlg, owner);
         dlg.Opened += (_, _) =>
         {

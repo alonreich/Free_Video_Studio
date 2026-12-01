@@ -441,6 +441,19 @@
                                     <StackPanel Name="AiKeysTopHost"/>
 
                                     <TextBlock Classes="H1" Text="Features" Margin="0"/>
+                                    <Border Classes="Card" Name="AiZoomModelsCard">
+                                        <StackPanel Spacing="6">
+                                            <TextBlock FontWeight="SemiBold" Text="AI ZOOM uses"/>
+                                            <ComboBox Name="AiZoomModelsCombo" MinWidth="300" HorizontalAlignment="Left" SelectedIndex="{Binding Vm.AiZoomModelIndex, Mode=TwoWay}"
+                                                      AutomationProperties.Name="Which AI ZOOM models to offer"
+                                                      ToolTip.Tip="Pick one and AI ZOOM in the Speed Editor only offers that one, so you skip the choice.&#x0a;Local AI Model runs on your graphics card for free. Cloud AI Model sends pictures to your online AI.">
+                                                <ComboBoxItem Content="Both: Local AI Model and Cloud AI Model"/>
+                                                <ComboBoxItem Content="Local AI Model only (100% Free)"/>
+                                                <ComboBoxItem Content="Cloud AI Model only"/>
+                                            </ComboBox>
+                                            <TextBlock Classes="Hint" TextWrapping="Wrap" Text="Choose one and the other is hidden in AI ZOOM. If the one you chose cannot run on this PC, both are shown."/>
+                                        </StackPanel>
+                                    </Border>
                                     <Border Classes="Card">
                                         <StackPanel Spacing="6" IsEnabled="{Binding Vm.AiViralReady}">
                                             <CheckBox Name="AiViralPostHelperCheckBox" FontWeight="SemiBold" Content="Write my post (after export)"
@@ -461,11 +474,11 @@
                                         <StackPanel Spacing="6" IsEnabled="{Binding Vm.AiOnlineReady}">
                                             <CheckBox Name="AiAskBeforeRunCheckBox" FontWeight="SemiBold" Content="Ask me before each AI run"
                                                       IsChecked="{Binding Vm.AiAskBeforeEveryRun, Mode=TwoWay}"
-                                                      ToolTip.Tip="On: AI Smart Zoom and AI Commentary show what is sent and the estimated price before they start.&#x0a;Off: runs estimated under $0.05 start without asking (the same as the &quot;don't ask under $0.05&quot; button). A run whose price is not known always asks. The kill scan (Mark my kills) is separate: a scan under about 5 cents always starts by itself, a dearer one waits for your click."/>
+                                                      ToolTip.Tip="On: AI Zoom and AI Commentary show what is sent and the estimated price before they start.&#x0a;Off: runs estimated under $0.05 start without asking (the same as the &quot;don't ask under $0.05&quot; button). A run whose price is not known always asks. The kill scan (Mark my kills) is separate: a scan under about 5 cents always starts by itself, a dearer one waits for your click."/>
                                             <TextBlock Classes="Hint" Text="Shows what is sent and the price before an AI run starts."/>
                                         </StackPanel>
                                     </Border>
-                                    <TextBlock Classes="Hint" Text="Always available where you work: AI SMART ZOOM and AI COMMENTARY in the Speed Editor, MAGIC WAND in the Crop Tool, and AI Auto-Fit in the Add Music wizard. Saving a key lets them send pictures and short clips to that company."/>
+                                    <TextBlock Classes="Hint" Text="Always available where you work: AI ZOOM and AI COMMENTARY in the Speed Editor, MAGIC WAND in the Crop Tool, and AI Auto-Fit in the Add Music wizard. Saving a key lets them send pictures and short clips to that company."/>
 
                                     <TextBlock Classes="H1" Text="Your AI" Margin="0"/>
                                     <Border Classes="Card" Name="AiCompanyCard">
@@ -477,7 +490,7 @@
                                             </Grid>
                                             <StackPanel Orientation="Horizontal" Spacing="10">
                                                 <ComboBox Name="AiDefaultVendorCombo" MinWidth="200" AutomationProperties.Name="AI company"
-                                                          ToolTip.Tip="Which AI company the app asks for help (Smart Zoom, Commentary, Magic Wand, Write my post, Mark my kills…).&#x0a;You need a key from that company in 'AI keys' below. Takes effect when you press SAVE."/>
+                                                          ToolTip.Tip="Which AI company the app asks for help (AI Zoom, Commentary, Magic Wand, Write my post, Mark my kills…).&#x0a;You need a key from that company in 'AI keys' below. Takes effect when you press SAVE."/>
                                                 <Button Name="AiDefaultUseRecommendedBtn" Classes="Secondary" Content="Use recommended" Cursor="Hand"
                                                         ToolTip.Tip="Picks Google Gemini with the recommended model: fast, cheap and with a free plan. Takes effect when you press SAVE."/>
                                             </StackPanel>
@@ -531,10 +544,10 @@
                                                    AutomationProperties.Name="AI usage this session"/>
 
                                         <Expander Name="LocalAiExpander" Header="PC AI (follow targets on this computer)" HorizontalAlignment="Stretch"
-                                                  ToolTip.Tip="An optional download that lets AI SMART ZOOM follow the target on your own PC: free, and the video is not sent online. Switch it on with Change… at the top of this tab.">
+                                                  ToolTip.Tip="An optional download that lets AI ZOOM follow the target on your own PC: free, and the video is not sent online. Switch it on with Change… at the top of this tab.">
                                             <StackPanel Spacing="6" Margin="0,8,0,0">
                                                 <TextBlock Classes="Hint" TextWrapping="Wrap"
-                                                           Text="With the PC AI, AI SMART ZOOM follows the target on your own computer: no cost, and the video never leaves your PC. Online AI is then used only to find who is in the block (3 pictures), and not at all when you follow your own zoom box."/>
+                                                           Text="With the PC AI, AI ZOOM follows the target on your own computer: no cost, and the video never leaves your PC. Online AI is then used only to find who is in the block (3 pictures), and not at all when you follow your own zoom box."/>
                                                 <TextBlock Name="LocalAiStatusText" TextWrapping="Wrap" FontWeight="SemiBold"/>
                                                 <ProgressBar Name="LocalAiProgress" Minimum="0" Maximum="100" Height="6" IsVisible="False"/>
                                                 <StackPanel Orientation="Horizontal" Spacing="8">

@@ -13,9 +13,19 @@ namespace FreeVideoStudio.App.Services;
 
 internal static class LocalTrackingService
 {
-    public const string NeedsPcAiMessage = "Following a target on this PC needs the free PC AI and a dedicated graphics card. Download the PC AI in Settings › AI, or pick Cloud AI Tracker.";
+    public const string NeedsPcAiMessage = "Following a target on this PC needs the free PC AI and a dedicated graphics card. Download the PC AI in Settings › AI, or pick Cloud AI Model.";
+
+    public const string QuickPicturesTag = "AILOCALQUICK_01";
 
     public static bool IsReady => AiSetup.PcTrackingReady;
+
+    public sealed class RetrackState
+    {
+        public LocalTrackingResult? Previous { get; set; }
+        public double SourceStartSec { get; set; }
+        public double DurationSec { get; set; }
+        public IReadOnlyList<double>? NewAnchorTimes { get; set; }
+    }
 
     public static bool IsNeuralPackReady => LocalAiPackService.IsReady;
 
@@ -26,9 +36,23 @@ internal static class LocalTrackingService
         AiGameProfile profile,
         Action<string>? log,
         CancellationToken ct,
-        int attempt = 0)
+        int attempt = 0,
+        bool userPicks = false)
     {
         if (!File.Exists(videoPath)) throw new FileNotFoundException("Video file not found", videoPath);
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        if (userPicks)
+        {
+            int count = GeminiTrackingService.LocalPictureCount(sourceDurationSec);
+            log?.Invoke($"Taking {count} pictures of this block on your PC (nothing is sent online)…");
+            var pictures = await GeminiTrackingService.ExtractPicturesAsync(videoPath, sourceStartSec, sourceDurationSec, count, ct).ConfigureAwait(false);
+            CoreLogger.Info("LocalAI", $"{QuickPicturesTag}: {pictures.Count} pictures ready in {started.ElapsedMilliseconds} ms; no scan because the user marks the target.");
+            return new AiDiscoveryResult(new List<DiscoveredSubject>(), pictures[0].Path, pictures[1].Path, pictures[2].Path,
+                pictures[0].TimeSec, pictures[1].TimeSec, pictures[2].TimeSec, 0)
+            {
+                Pictures = pictures,
+            };
+        }
         log?.Invoke("Scanning 3 frames from this segment on your PC (free PC tracking — nothing sent online)…");
         var (f1, f2, f3, t1, t2, t3) = await GeminiTrackingService.ExtractThreeCandidateFramesAsync(
             videoPath, sourceStartSec, sourceDurationSec, ct, attempt).ConfigureAwait(false);
@@ -154,7 +178,7 @@ internal static class LocalTrackingService
     }
 
     public static async Task<AiTrajectorySmoother.SmoothedTrajectory> TrackAsync(
-        AiTrackingRequest req, IProgress<string>? status, Action<string>? log, CancellationToken ct, IProgress<double>? fraction = null, bool allowInOnlineMode = false)
+        AiTrackingRequest req, IProgress<string>? status, Action<string>? log, CancellationToken ct, IProgress<double>? fraction = null, RetrackState? retrack = null)
     {
         ArgumentNullException.ThrowIfNull(req);
         if (!AiSetup.PcTrackingReady)
@@ -166,7 +190,7 @@ internal static class LocalTrackingService
         if (box.IsEmpty) throw new InvalidOperationException("The target box is empty. Draw a zoom box around the target and try again.");
 
         string label = string.IsNullOrWhiteSpace(target.Label) ? "the target" : target.Label;
-        status?.Report($"Step 3 of 4 · Following '{label}' on this computer…");
+        status?.Report($"Following '{label}' on this computer…");
         var confirmedRefs = new List<TrackingReference>();
         double initialRefTime = target.ExactTimeSec ?? req.ReferenceTimeInSegmentSec;
         if (initialRefTime <= 0 && target.ExactTimeSec == null)
@@ -202,12 +226,28 @@ internal static class LocalTrackingService
             int pc = (int)Math.Round(p * 100);
             if (pc / 5 == lastPercent / 5) return;
             lastPercent = pc;
-            status?.Report($"Step 3 of 4 · Following '{label}' on your graphics card… {pc}%");
+            status?.Report($"Following '{label}' on your graphics card… {pc}%");
         });
 
         var started = DateTime.UtcNow;
+        var previous = retrack?.Previous;
+        var newTimes = retrack?.NewAnchorTimes;
+        bool partial = previous != null && newTimes is { Count: > 0 }
+            && Math.Abs(retrack!.SourceStartSec - req.SourceStartSec) < 1e-3 && Math.Abs(retrack.DurationSec - req.SourceDurationSec) < 1e-3;
+        if (partial)
+            log?.Invoke($"Following again only around the {newTimes!.Count} moment(s) you just marked…");
         LocalTrackingResult result = await LocalAiPackService.WithTrackerAsync(
-            model => Task.Run(() => LocalSubjectTracker.TrackAsync(request, model, percent, ct), ct), log, ct).ConfigureAwait(false);
+            model => Task.Run(() => partial
+                ? LocalSubjectTracker.RetrackAroundAsync(request, previous!, newTimes!, model, percent, ct)
+                : LocalSubjectTracker.TrackAsync(request, model, percent, ct), ct), log, ct).ConfigureAwait(false);
+        if (partial) CoreLogger.Info("LocalTrack", $"{LocalSubjectTracker.PartialRetrackTag}: re-tracked only around {newTimes!.Count} new mark(s).");
+        if (retrack != null)
+        {
+            retrack.Previous = result;
+            retrack.SourceStartSec = req.SourceStartSec;
+            retrack.DurationSec = req.SourceDurationSec;
+            retrack.NewAnchorTimes = null;
+        }
 
         var ci = CultureInfo.InvariantCulture;
         string engineKind = "the PC AI on your graphics card";
@@ -226,13 +266,17 @@ internal static class LocalTrackingService
             throw new InvalidOperationException($"The PC AI could not follow '{label}' in this block. Draw a tighter zoom box around the target, pick another frame, or switch to Online AI tracking.");
 
         ct.ThrowIfCancellationRequested();
-        status?.Report("Step 4 of 4 · Smoothing the camera path…");
+        status?.Report("Smoothing the camera path…");
         var trajectory = AiTrajectorySmoother.SmoothTrajectory(
             result.Waypoints, req.SourceDurationSec, req.SourceWidth, req.SourceHeight,
             req.BaseScale, req.MinScale, req.DeadbandPercent, req.AvoidHud, req.PortraitMode, req.HudZones);
         trajectory.IsUncertain = result.IsUncertain;
         trajectory.UncertainTimeSec = result.UncertainTimeSec;
+        trajectory.UnsureTimesSec = result.UnsureSpotsSec is { Count: > 0 } spots ? new List<double>(spots) : null;
+        if (trajectory.UnsureTimesSec != null)
+            CoreLogger.Info("LocalTrack", $"{LocalTrackingMath.UnsureSpotsTag}: unsure at {string.Join(", ", trajectory.UnsureTimesSec.ConvertAll(t => t.ToString("0.0", CultureInfo.InvariantCulture)))} s.");
         log?.Invoke($"Built {trajectory.Keyframes.Count} camera keyframes from {result.Waypoints.Count} tracking points.");
+        CoreLogger.Info("LocalTrack", AiTrajectorySmoother.CenteringSummary(trajectory));
         return trajectory;
     }
 }

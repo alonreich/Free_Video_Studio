@@ -19,7 +19,7 @@ public sealed class LocalAiGpuOnlyTests
         Assert.Equal(AiZoomStartChoice.FindForMe, AiZoomStartWindow.DefaultChoice(noGpu));
         var gpu = noGpu with { PcAiAvailable = true };
         Assert.Equal(AiZoomStartChoice.LocalSelect, AiZoomStartWindow.DefaultChoice(gpu));
-        Assert.Contains("if (options.PcAiAvailable)", Src("Controls", "AiZoomStartWindow.cs"));
+        Assert.Contains("AiZoomModels.Visible(options.ModelChoice, cloudPossible, options.PcAiAvailable)", Src("Controls", "AiZoomStartWindow.cs"));
     }
 
     [Fact]

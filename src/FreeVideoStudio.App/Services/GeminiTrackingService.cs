@@ -70,11 +70,15 @@ public sealed record AiDiscoveryResult(
     double T1, double T2, double T3,
     double LookaheadOffsetSec)
 {
+    public IReadOnlyList<PickerPicture>? Pictures { get; init; }
+    public IReadOnlyList<PickerPicture> AllPictures => Pictures is { Count: >= 1 } p ? p : new[] { new PickerPicture(F1, T1), new PickerPicture(F2, T2), new PickerPicture(F3, T3) };
     public int ProbesRun { get; init; }
     public FreeVideoStudio.Core.LocalAi.LocalDetectorStatus? DetectorStatus { get; init; }
     public bool UsedLocalFallback { get; init; }
     public string? FallbackReason { get; init; }
 }
+
+public sealed record PickerPicture(string Path, double TimeSec);
 
 public enum AiPartFailureChoice
 {
@@ -164,8 +168,7 @@ public static class GeminiTrackingService
         CancellationToken cancellationToken = default,
         int attempt = 0)
     {
-        string tempDir = ApplicationPaths.CreateDefault().TempDirectory;
-        Directory.CreateDirectory(tempDir);
+        string tempDir = CandidateDirectory();
 
         var (t1, t2, t3) = CandidateFrameTimes(sourceStartSec, sourceDurationSec);
         if (attempt > 0)
@@ -175,11 +178,59 @@ public static class GeminiTrackingService
         string f2Path = Path.Combine(tempDir, $"cand_f2_{Guid.NewGuid():N}.jpg");
         string f3Path = Path.Combine(tempDir, $"cand_f3_{Guid.NewGuid():N}.jpg");
 
-        await ExtractStillAsync(videoPath, t1, f1Path, cancellationToken).ConfigureAwait(false);
-        await ExtractStillAsync(videoPath, t2, f2Path, cancellationToken).ConfigureAwait(false);
-        await ExtractStillAsync(videoPath, t3, f3Path, cancellationToken).ConfigureAwait(false);
+        await Task.WhenAll(
+            ExtractStillAsync(videoPath, t1, f1Path, cancellationToken),
+            ExtractStillAsync(videoPath, t2, f2Path, cancellationToken),
+            ExtractStillAsync(videoPath, t3, f3Path, cancellationToken)).ConfigureAwait(false);
 
         return (f1Path, f2Path, f3Path, t1, t2, t3);
+    }
+
+    public const string PictureCountTag = "AILOCALPICS_01";
+
+    private static string CandidateDirectory()
+    {
+        string tempDir = ApplicationPaths.CreateDefault().TempDirectory;
+        Directory.CreateDirectory(tempDir);
+        return tempDir;
+    }
+
+    public const int MinLocalPictures = 3;
+
+    public const int MaxLocalPictures = 6;
+
+    public const double SecondsPerLocalPicture = 10.0;
+
+    public static int LocalPictureCount(double durationSec)
+        => !double.IsFinite(durationSec) || durationSec <= 0
+            ? MinLocalPictures
+            : Math.Clamp((int)Math.Ceiling(durationSec / SecondsPerLocalPicture - 1e-9), MinLocalPictures, MaxLocalPictures);
+
+    internal static IReadOnlyList<double> PictureTimes(double start, double duration, int count)
+    {
+        if (!double.IsFinite(start) || start < 0 || !double.IsFinite(duration) || duration <= 0)
+            throw new ArgumentOutOfRangeException(nameof(duration), "Select a non-empty video segment.");
+        count = Math.Max(1, count);
+        if (count == 3)
+        {
+            var (a, b, c) = CandidateFrameTimes(start, duration);
+            return new[] { a, b, c };
+        }
+        var times = new double[count];
+        for (int k = 0; k < count; k++) times[k] = start + duration * (k + 0.5) / count;
+        return times;
+    }
+
+    public static async Task<IReadOnlyList<PickerPicture>> ExtractPicturesAsync(
+        string videoPath, double sourceStartSec, double sourceDurationSec, int count, CancellationToken cancellationToken = default)
+    {
+        string tempDir = CandidateDirectory();
+        var times = PictureTimes(sourceStartSec, sourceDurationSec, Math.Max(MinLocalPictures, count));
+        var pictures = new PickerPicture[times.Count];
+        for (int k = 0; k < times.Count; k++)
+            pictures[k] = new PickerPicture(Path.Combine(tempDir, $"cand_f{k + 1}_{Guid.NewGuid():N}.jpg"), times[k]);
+        await Task.WhenAll(Array.ConvertAll(pictures, p => ExtractStillAsync(videoPath, p.TimeSec, p.Path, cancellationToken))).ConfigureAwait(false);
+        return pictures;
     }
 
     public const string SegmentBoundsTag = "AISEGMENTONLY_01";
@@ -476,7 +527,7 @@ public static class GeminiTrackingService
         if (!File.Exists(req.VideoPath)) throw new FileNotFoundException("Video file not found", req.VideoPath);
         if (!session.HasKey) throw new GeminiException(GeminiErrorKind.InvalidKey, $"No {session.VendorName} API key is configured. Add one in Settings › AI.");
         if (req.SourceDurationSec > MaxTrackSec + 0.01)
-            throw new InvalidOperationException($"AI SMART ZOOM can follow a target for up to {MaxTrackSec:0} seconds. Split this segment into shorter blocks and track each one.");
+            throw new InvalidOperationException($"AI Zoom can follow a target for up to {MaxTrackSec:0} seconds. Split this segment into shorter blocks and track each one.");
 
         DiscoveredSubject target = req.Target;
         byte[]? refCrop = null;
@@ -506,7 +557,7 @@ public static class GeminiTrackingService
             IReadOnlyList<AiImageInput>? preSampledFrames = null;
             if (directFrameSampling)
             {
-                statusProgress?.Report($"Step 3 of 4 · Taking pictures{part}…");
+                statusProgress?.Report($"Taking pictures{part}…");
                 consoleLog?.Invoke($"Phase 3: Extracting {TrackingFps:0.#} fps JPEG frames directly for {session.VendorName}{part} (skipping MP4 re-encode)...");
                 preSampledFrames = await AiFrameSequenceExtractor.SampleFramesAsync(
                     req.VideoPath,
@@ -523,7 +574,7 @@ public static class GeminiTrackingService
             }
             else
             {
-                statusProgress?.Report($"Step 3 of 4 · Preparing the clip{part}…");
+                statusProgress?.Report($"Preparing the clip{part}…");
                 mp4 = await SliceAsync(req.VideoPath, req.SourceStartSec + cs, sliceLen, consoleLog, cancellationToken).ConfigureAwait(false);
             }
 
@@ -532,7 +583,7 @@ public static class GeminiTrackingService
                 ? 0.0
                 : Math.Clamp(observedAt - cs, 0.0, sliceLen);
             bool anchorInThisSlice = boxAnchoredAtChunkStart || (observedAt >= cs - 0.05 && observedAt <= ce + 0.05);
-            statusProgress?.Report($"Step 3 of 4 · Following '{(string.IsNullOrWhiteSpace(target.Label) ? "the target" : target.Label)}'{part}…");
+            statusProgress?.Report($"Following '{(string.IsNullOrWhiteSpace(target.Label) ? "the target" : target.Label)}'{part}…");
 
             List<RawSubjectWaypoint>? waypoints = null;
             for (int partAttempt = 0; waypoints == null; partAttempt++)
@@ -599,11 +650,12 @@ public static class GeminiTrackingService
             throw new GeminiException(GeminiErrorKind.MalformedResponse, $"{session.VendorName} returned no tracking points for this target. Try a clearer segment.");
 
         cancellationToken.ThrowIfCancellationRequested();
-        statusProgress?.Report("Step 4 of 4 · Smoothing the camera path…");
+        statusProgress?.Report("Smoothing the camera path…");
         var trajectory = AiTrajectorySmoother.SmoothTrajectory(
             all, req.SourceDurationSec, req.SourceWidth, req.SourceHeight,
             req.BaseScale, req.MinScale, req.DeadbandPercent, req.AvoidHud, req.PortraitMode, req.HudZones);
         consoleLog?.Invoke($"Built {trajectory.Keyframes.Count} camera keyframes from {all.Count} tracking points.");
+        CoreLogger.Info("AiTracking", AiTrajectorySmoother.CenteringSummary(trajectory));
         return trajectory;
     }
 
@@ -759,8 +811,7 @@ public static class GeminiTrackingService
 
     private static async Task<byte[]> SliceAsync(string videoPath, double startSec, double durationSec, Action<string>? consoleLog, CancellationToken token)
     {
-        string tempDir = ApplicationPaths.CreateDefault().TempDirectory;
-        Directory.CreateDirectory(tempDir);
+        string tempDir = CandidateDirectory();
         string tempMp4Path = Path.Combine(tempDir, $"ai_track_{Guid.NewGuid():N}.mp4");
         var ci = CultureInfo.InvariantCulture;
         try

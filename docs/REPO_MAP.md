@@ -3,12 +3,9 @@
 Where things live. Paths are relative to the repository root. Rules and reading order: [`README.md`](README.md) §0.
 File → spec routing: [`INDEX.md`](INDEX.md) §1. Keep this map in step with the code (README §0.3 rule 3).
 
-Session lifecycle:    new video over unsaved edits -> three-way question (NEWVIDEOGUARD_01, MainWindow.Project.cs);
-                      after PROCESS / MERGE with no edit since -> close without asking, next start empty
-                      (DONECLEAN_01: MainWindow.Project.cs, VideoMergerWindow.Session.cs; companion tool clean exit via
-                      Services\ToolLaunchContracts.cs ToolNavigationResult.ExitApplication -> ToolNavigator.cs -> MainWindow.MarkExportedCleanExitForTool);
-                      crash restore keeps playhead, kill marks and audio choices (RECOVERYFULL_01: MainWindow.Recovery.cs / MainWindow.Restore.cs);
-                      a new video starts clean: no captions, cuts or memes survive (NEWVIDEOCLEAN_01, tests NewVideoCleanTests.cs).
+Session lifecycle:    MainWindow.Project.cs, VideoMergerWindow.Session.cs, Services\ToolLaunchContracts.cs, ToolNavigator.cs,
+                      MainWindow.Recovery.cs / MainWindow.Restore.cs; tests NewVideoCleanTests.cs
+                      (NEWVIDEOGUARD_01, DONECLEAN_01, RECOVERYFULL_01, NEWVIDEOCLEAN_01).
                       Spec: docs/05 SYS-RECOVERY, docs/06 NEWVIDEOGUARD_01, docs/08 COMP-ROOT.
 
 GPU preview texture lifetime: `MpvVideoView.cs` and `PreviewShutdownTests.cs` cover live texture rebuilds ([GPU presentation](04_UI_UX_AVALONIA_SPEC.md#UI-GPUPRESENT2)).
@@ -61,7 +58,7 @@ Development runtime:  .\dev.cmd -> build\FvsVerify, then build\DevRun.ps1 + buil
 Local packaging:      .\dev_build.cmd
 CI:                   .\.github\workflows\ci.yml (COMP-CI, Release records), lfs-guard.yml (DIST-REPOWEIGHT),
                       upgrade-smoke.yml (UPGRADESMOKE_01). Specs: docs/08 COMP-CI, docs/09 DIST-CIWATCH.
-Root config:          .\version.txt, .\Directory.Build.props, .\.agignore
+Root config:          .\version.txt, .\Directory.Build.props
 Comment removal:      .\developer_tools\CommentRemover\CommentRemover.csproj (folder name differs from the launcher
                       so tab completion of Fin... finds the .cmd)
                       (NOCOMMENTS_02/03; run: .\developer_tools\Find_and_Remove_Comments.cmd from anywhere or double-click it
@@ -90,7 +87,9 @@ AI source exporter:   .\developer_tools\Pull_Code_files.py (CODEEXPORT_01; docs/
 Codec binaries:       .\binaries\ (ffmpeg/ffprobe/mpv, libmpv-2 + av* DLLs; LFS; search order 03 FFM-BINPATH;
                       staged by .\build\FvsBuild\Staging.cs)
 Dev signing:          .\ssl-certificate\ (dev root/leaf scripts only; keys and passwords never tracked,
-                      05 SIGNLOCAL_01 / SECRETSCAN_01)
+                      05 SIGNLOCAL_01 / SECRETSCAN_01). The keys themselves live OUTSIDE the repo in
+                      C:\Software_Development\Projects_Sensitive_Data\FreeVideoStudio\ssl-certificate\
+                      (or FVS_SECRETS_DIR; 09 SECRETSDIR_01)
 Standalone output:    .\compiled\FreeVideoStudio.exe  (Inno Setup package, NODROPPER_01; holds exactly one local installer; GitHub retains latest 5 releases)
 Installer script:     .\build\installer\FreeVideoStudio.iss  (docs/09_DISTRIBUTION_AND_RELEASE.md, DIST-INSTALLER)
 App icon:             .\assets\icons\FreeVideoStudio.ico (APPICON_01, docs/09 DIST-IDENTITY)
@@ -141,7 +140,7 @@ Project persistence:  ProjectSession.cs ordered background save/load queue;
                       tests\FreeVideoStudio.App.Tests\ProjectSafetyQaTests.cs (QAREG_01: save/open/undo/recovery regression
                       tests from the 2026-11-22 QA audit) + UiQaFixTests.cs (SHAREFAIL_01, ESCDIALOG_01, FONTMIN_01, MENUDEDUPE_01, OPENVIDEO_01).
 UI accessibility:     tests/FreeVideoStudio.App.Tests/UiAccessibilityAuditTests.cs checks dial automation, tour focus/keys and action names (04 UI-SAFEGUARDS / UI-COACH).
-Editor helpers:       src\FreeVideoStudio.App\Infrastructure\ZoomBoxSnap.cs (zoom-box centre guides/snap, 01 TL-ZOOM),
+Editor helpers:       src\FreeVideoStudio.App\Infrastructure\ZoomBoxSnap.cs (zoom-box edge-and-centre guides/snap, also while resizing; Alt/Ctrl off; 01 TL-ZOOM, 04 UI-GRANULAR),
                       src\FreeVideoStudio.App\Infrastructure\PreviewKeySeek.cs (arrow-key step, 04 UI-GRANULAR),
                       src\FreeVideoStudio.App\Infrastructure\FinalLayoutPreview.cs + MainWindow.FinalLayout.cs (final-layout boxes, FINALLAYOUT_01),
                       src\FreeVideoStudio.App\Infrastructure\HudSnapshots.cs + HudPreviewController.cs (50% overlay snapshots in the phone preview, 3 background rounds, HUDSNAP_01; tests in App HudSnapshotTests.cs),
@@ -189,8 +188,6 @@ Add Music wizard:     .\src\FreeVideoStudio.App\MusicWizardWindow.axaml(.cs) + .
                       + .SoundPreview.cs (export-rendered sound on Check & finish, SOUNDMIX_01)
                       + .PartAxis.cs (proportional video/music lanes, animated cuts, PARTAXIS_01 / PARTCUT_01)
                       + .Guide.cs (gap warning overlay, first-time start-point demo, GAPWARN_01 / PARTDEMO_01)
-Background filmstrip: .\src\FreeVideoStudio.App\Services\WholeVideoFilmstrip.cs (whole-video quick + fine takes, WHOLESTRIP_01).
-Review timeline:      .\src\FreeVideoStudio.App\Controls\ReviewTimelineRuler.cs (Check & finish time ruler + song blocks).
                       + .AiAutoFit.cs (cloud AI song auto-fit: AI picks a song by NUMBER, start point measured
                       locally from the song's loudness, visible steps + seconds counter + cancel, 45 s / 120 s
                       limits — AIMUSIC_HONEST_01 / AIMUSIC_START_01 / AIMUSIC_PROGRESS_01) + .Scan.cs (folder scan & probes) +
@@ -203,6 +200,8 @@ Review timeline:      .\src\FreeVideoStudio.App\Controls\ReviewTimelineRuler.cs 
                       Saved windows: MusicWizardResult.Plan.cs (MusicStartsSeconds / MusicEndsSeconds, ToBedTracks).
                       Merger EDIT/REMOVE + named song blocks: VideoMergerWindow.MusicButton.cs (MERGERMUSIC_01/02).
                       Specs: docs/02 AUD-DIALOGS / AUD-MUSICWIN / AUD-MUSICFADE, docs/04 UI-MUSICWIZARD.
+Background filmstrip: .\src\FreeVideoStudio.App\Services\WholeVideoFilmstrip.cs (whole-video quick + fine takes, WHOLESTRIP_01).
+Review timeline:      .\src\FreeVideoStudio.App\Controls\ReviewTimelineRuler.cs (Check & finish time ruler + song blocks).
 Window placement:     .\src\FreeVideoStudio.App\WindowPlacement.cs (maths), WindowBoundsHelper.cs (remembered windows),
                       Controls\DialogFit.cs (every dialog); defaults table 04 UI-WINPLACE (WINPLACE_01);
                       tests\FreeVideoStudio.App.Tests\WindowPlacementTests.cs.
@@ -255,10 +254,11 @@ Local AI (optional):  Core\LocalAi\ (OrtRuntime.cs ONNX Runtime C API, LocalAiGp
                       export_sam2_onnx.py, build_pack.py; output in out\, git-ignored, used by the A/V gate). Installed pack: %LocalAppData%\FreeVideoStudio\LocalAi\v1.
                       Controls\OwnerSizedDialog.cs (90%-of-owner first size, DIALOG90_01). Published pack: GitHub pre-release localai-v1.
                       Specs: 01 TL-LOCALTRACK, 10 SYS-LOCALAI, 10 SYS-LOCALAIGPU, 09 DIST-LOCALAIPACK.
-AI ease of use:       Controls\AiZoomStartWindow.cs (clean Smart Zoom start choices: Cloud AI Tracker vs free PC AI on a dedicated graphics card, zero text box),
-                      Controls\AiSubjectPickerWindow.axaml(.cs/.Correction.cs/.FrameView.cs/.FinalShot.cs) (AIZOOMWIZARD_01 3-stage wizard, AIPICKERELLIPSE_01 glowing red oval target selection & guided AskManualDescriptionAsync failover; .FrameView.cs: per-picture zoom/pan, portrait 2:3 view, Next Image, editor-sized window; .FinalShot.cs: YOUR VIDEO box/panel and How close? slider),
+AI ease of use:       Controls\AiZoomStartWindow.cs (AI Zoom start choices: Cloud AI Model vs Local AI Model (100% Free); AiZoomModels = Settings filter),
+                      Controls\AiSubjectPickerWindow.axaml(.cs/.Correction.cs/.FrameView.cs/.FinalShot.cs/.Session.cs/.Pictures.cs) (.Session.cs: one-screen mark → track → review; .Pictures.cs: 3–6 code-built pictures, Refresh, ask-again on unsure moments; AIZOOMWIZARD_01 wizard, AIPICKERELLIPSE_01 glowing red oval target selection & guided AskManualDescriptionAsync failover; .FrameView.cs: per-picture zoom/pan, portrait 2:3 view, Next Image, editor-sized window; .FinalShot.cs: YOUR VIDEO box and ZOOM LEVEL panel),
+                      Controls\AiZoomReviewPanel.cs (review player shared by the picker and the preview modal),
                       Controls\AiMultiBlockZoomWindow.cs & Services\MultiBlockZoomPlan.cs (multi-block batch queue, atomic apply),
-                      Controls\AiZoomPreviewModalWindow.cs (dedicated Smart Zoom preview modal dialog, Stage 3 review Keep/Fix Tracking/Discard, AIPREVIEW_01),
+                      Controls\AiZoomPreviewModalWindow.cs (AI Zoom preview modal dialog for Cloud / box / batch runs, Stage 3 review Keep/Fix Tracking/Discard, AIPREVIEW_01),
                       Controls\DialogChrome.cs (title bar for code-built dialogs), tests\FreeVideoStudio.App.Tests\AiWorkflowFixTests.cs.
                       Spec: 04 UI-AIEASE / UI-AIZOOM, 07 AIUNDO_01.
 AI setup:             Controls\AiModeWindow.cs ("How should AI work?": PC only / Online only / Both; opens over its owner, not remembered), Services\AiSetup.cs
@@ -268,8 +268,8 @@ AI setup:             Controls\AiModeWindow.cs ("How should AI work?": PC only /
 ```
 Smart Zoom bounds/framing: GeminiTrackingService.CandidateFrameTimes and GranularSpeedEditorWindow.AiZoom enforce the selected interval; LocalTrackingService bounds motion bursts; AiTrajectorySmoother shares tighter zoom and bottom-HUD clearance across all engines (AISEGMENTONLY_01 / AIHUDCAMERA_01); AiZoomPreviewModalWindow provides dedicated preview dialog (AIPREVIEW_01).
 
-MUSICBROWSE_01: Add Music Choose screen has a full-width list, left USE SONG → buttons, no right pane, midpoint autoplay and ±20s transport (song list only). Tests: tests/FreeVideoStudio.App.Tests/MusicBrowserTests.cs, MusicWizardStepsTests.cs, MusicWizardPartAxisTests.cs, MusicWizardFlowTests.cs (whole 3-step wizard in a real off-screen window, MUSICWIZTEST_01).
+Music browser tests: tests/FreeVideoStudio.App.Tests/MusicBrowserTests.cs, MusicWizardStepsTests.cs, MusicWizardPartAxisTests.cs, MusicWizardFlowTests.cs (02/04 MUSICBROWSE_01, MUSICWIZTEST_01).
 
-NAUDIO3OUTPUT_01: audio output consumers (PreviewAudioSync, VoiceOverPreviewPlayer, FreezeSoundPreview, UiSoundEffect, MainWindow, VoiceOverWindow) use NAudio 3 WaveOut. UiThreadBlockingTests guards supported event-driven output, buffer settings and off-thread disposal; 02 AUD-IPCSTATE / 05 SYS-WINSTATE.
+Audio output guard: UiThreadBlockingTests (02 NAUDIO3OUTPUT_01, AUD-IPCSTATE; 05 SYS-WINSTATE).
 
-FRAMECANCELISO_01: tests/FreeVideoStudio.Core.Tests/LibAvFrameDecodeTests.cs checks cancellation cleanup against a private copy of the selected media under Core suite work (03 FFM-LIBAVFRAME).
+Frame-decode cancellation: tests/FreeVideoStudio.Core.Tests/LibAvFrameDecodeTests.cs (03 FFM-LIBAVFRAME, FRAMECANCELISO_01).

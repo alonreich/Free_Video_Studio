@@ -5,8 +5,8 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -16,6 +16,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using FreeVideoStudio.App.Infrastructure;
 using FreeVideoStudio.App.Services;
+using FreeVideoStudio.Core.Abstractions;
 using FreeVideoStudio.Core.Infrastructure;
 using FreeVideoStudio.Core.LocalAi;
 using FreeVideoStudio.Core.Media;
@@ -30,6 +31,7 @@ public enum AiPickerChoice
     SkipBlock,
     DescribeManually,
     ResampleMoments,
+    UseResult,
 }
 
 public enum FrameChoiceState
@@ -50,6 +52,8 @@ public partial class AiSubjectPickerWindow : Window
 {
     public const string EllipseGlowTag = "AIPICKERELLIPSE_01";
 
+    public const string SuggestionsTag = "AIPICKSUGGEST_01";
+
     public DiscoveredSubject? SelectedSubject { get; private set; }
 
     public AiPickerChoice Choice { get; private set; } = AiPickerChoice.Cancelled;
@@ -58,29 +62,36 @@ public partial class AiSubjectPickerWindow : Window
 
     public const string FocusViewTag = "AIPICKFOCUS_01";
 
-    internal const string PickIntro = "Click what you want to follow in each picture where you can see it.";
+    internal const string PickIntro = "";
 
-    internal const string PickHeadline = "Step 1 of 2 · Mark what to follow";
+    internal const string PickHeadline = "Mark which object to track/follow in each picture:";
+    public const string PickerTitle = "Choose what to track/follow";
+    public const string PickerTextTag = "AIPICKTEXT_02";
 
-    internal const string TrackButtonText = "🎯 Track";
+    internal const string TrackButtonText = "PROCEED";
+
+    internal const string NothingMarkedText = "Nothing marked yet.";
+
+    internal const string MarkedBadgeText = "✓ Marked";
+
+    internal const string NotMarkedBadgeText = "Not marked";
 
     public double ChosenZoomStrength { get; private set; } = ViewModels.AiZoomTuning.DefaultStrength;
 
-    private readonly Bitmap?[] _fullBitmaps = new Bitmap?[3];
+    private readonly Bitmap?[] _fullBitmaps = new Bitmap?[MaxPictures];
     private readonly HashSet<Bitmap> _ownedBitmaps = new(ReferenceEqualityComparer.Instance);
 
     private StackPanel? _container;
 
     private readonly List<DiscoveredSubject> _subjects;
-    private readonly List<Border> _cardBorders = new();
-    private readonly Image?[] _images = new Image?[3];
-    private readonly Canvas?[] _canvases = new Canvas?[3];
-    private readonly Border?[] _frameBorders = new Border?[3];
-    private readonly TextBlock?[] _badges = new TextBlock?[3];
-    private readonly FrameChoiceState[] _frameStates = new FrameChoiceState[3];
-    private readonly DiscoveredSubject?[] _anchors = new DiscoveredSubject?[3];
-    private readonly string[] _framePaths;
-    private readonly double[] _frameTimes;
+    private readonly List<DiscoveredSubject> _suggestions;
+    private readonly List<(DiscoveredSubject Subject, Border Card)> _cards = new();
+    private readonly Image?[] _images = new Image?[MaxPictures];
+    private readonly Canvas?[] _canvases = new Canvas?[MaxPictures];
+    private readonly Border?[] _frameBorders = new Border?[MaxPictures];
+    private readonly TextBlock?[] _badges = new TextBlock?[MaxPictures];
+    private readonly FrameChoiceState[] _frameStates = new FrameChoiceState[MaxPictures];
+    private readonly DiscoveredSubject?[] _anchors = new DiscoveredSubject?[MaxPictures];
     private readonly double _segmentStartSec;
     private readonly double _segmentDurationSec;
     private readonly AiGameProfile _profile;
@@ -114,8 +125,7 @@ public partial class AiSubjectPickerWindow : Window
         _sourceW = sourceWidth > 0 ? sourceWidth : 1920;
         _sourceH = sourceHeight > 0 ? sourceHeight : 1080;
         _subjects = discovery.Subjects != null ? new List<DiscoveredSubject>(discovery.Subjects) : new List<DiscoveredSubject>();
-        _framePaths = new[] { discovery.F1, discovery.F2, discovery.F3 };
-        _frameTimes = new[] { discovery.T1, discovery.T2, discovery.T3 };
+        _suggestions = new List<DiscoveredSubject>(_subjects);
         _segmentStartSec = segmentStartSec;
         _segmentDurationSec = segmentDurationSec;
         _isLocalFreeMode = isLocalFreeMode;
@@ -125,20 +135,21 @@ public partial class AiSubjectPickerWindow : Window
 
         InitializeComponent();
         DialogFit.Apply(this, drag: true);
+        Closing += OnPickerClosing;
         Closed += (_, _) => OnPickerClosed();
+        KeyDown += OnPickerKeyDown;
         var scope = this.FindNameScope();
 
-        Title = $"{_batchPrefix}AI Smart Zoom — Choose Who to Follow";
-
+        Title = $"{_batchPrefix}AI Zoom · {PickerTitle}";
         if (scope?.Find("PickerWindowTitleText") is TextBlock titleLbl)
-            titleLbl.Text = $"{_batchPrefix}AI SMART ZOOM — CHOOSE WHO TO FOLLOW";
+            titleLbl.Text = Title;
 
         if (scope?.Find("FallbackNoticeText") is TextBlock fallbackLbl)
         {
             var notes = new List<string>();
             if (discovery.UsedLocalFallback && !string.IsNullOrWhiteSpace(discovery.FallbackReason))
                 notes.Add(discovery.FallbackReason!);
-            if ((_isLocalFreeMode || discovery.UsedLocalFallback) && discovery.DetectorStatus is { IsInstalled: false } det)
+            if (discovery.UsedLocalFallback && discovery.DetectorStatus is { IsInstalled: false } det)
                 notes.Add(det.Message);
             if (notes.Count > 0)
             {
@@ -150,53 +161,26 @@ public partial class AiSubjectPickerWindow : Window
         if (!string.IsNullOrWhiteSpace(batchContextHeader) && scope?.Find("SkipBlockBtn") is Button skipBtn)
         {
             skipBtn.IsVisible = true;
-            skipBtn.Click += (_, _) => { Choice = AiPickerChoice.SkipBlock; Close(false); };
+            skipBtn.Click += (_, _) => CloseWith(AiPickerChoice.SkipBlock);
         }
 
         var container = scope?.Find("SubjectsContainer") as StackPanel;
         _container = container;
-        var confirmBtn = scope?.Find("ConfirmPickerBtn") as Button;
-        var statusText = scope?.Find("SelectionStatusText") as TextBlock;
-        var resampleBtn = scope?.Find("ResampleBtn") as Button;
 
-        string[] names = { "Start", "Middle", "End" };
-        for (int i = 0; i < 3; i++)
-        {
-            int frameIdx = i + 1;
-            if (scope?.Find($"Frame{frameIdx}TimeLabel") is TextBlock lbl)
-                lbl.Text = $"Picture {frameIdx} ({names[i]})";
-
-            _images[i] = scope?.Find($"Frame{frameIdx}Image") as Image;
-            _canvases[i] = scope?.Find($"Frame{frameIdx}Canvas") as Canvas;
-            _frameBorders[i] = scope?.Find($"Frame{frameIdx}Border") as Border;
-            _badges[i] = scope?.Find($"Frame{frameIdx}Badge") as TextBlock;
-            _viewports[i] = scope?.Find($"Frame{frameIdx}Viewport") as Border;
-            _zoomSliders[i] = scope?.Find($"Frame{frameIdx}ZoomSlider") as Slider;
-            _nextImageBtns[i] = scope?.Find($"Frame{frameIdx}NextImageBtn") as Button;
-
-            _fullBitmaps[i] = Own(LoadFrameBitmap(_framePaths[i]));
-            if (_images[i] is { } frameImg) frameImg.Source = _fullBitmaps[i];
-            _frameZoom[i] = Math.Clamp(DefaultFrameZoom, MinZoomOf(i), MaxFrameZoom);
-            WireFrameView(i, scope?.Find($"Frame{frameIdx}HitGrid") as Grid, container);
-
-            if (scope?.Find($"Frame{frameIdx}ClearBtn") is Button clearBtn)
-            {
-                clearBtn.Click += (_, _) => OnFrameClearClicked(frameIdx);
-            }
-        }
+        LoadPictures(discovery.AllPictures, null, unsure: false);
 
         Opened += (_, _) =>
         {
-            for (int k = 0; k < 3; k++) LayoutFrame(k);
+            for (int k = 0; k < _count; k++) LayoutFrame(k);
             RedrawHighlights();
         };
 
         double saved = SettingsManager.Instance.AiZoomBaseScale > 0 ? SettingsManager.Instance.AiZoomBaseScale : ViewModels.AiZoomTuning.DefaultStrength;
-        ChosenZoomStrength = Math.Clamp(saved, ViewModels.AiZoomTuning.MinStrength, ViewModels.AiZoomTuning.MaxStrength);
-        WireHowClose();
+        ChosenZoomStrength = Math.Clamp(saved, ViewModels.AiZoomTuning.PickerMinStrength, ViewModels.AiZoomTuning.MaxStrength);
+        WireZoomLevel();
 
         if (scope?.Find("CancelPickerBtn") is Button cancelBtn)
-            cancelBtn.Click += (_, _) => { Choice = AiPickerChoice.Cancelled; Close(false); };
+            cancelBtn.Click += (_, _) => OnCancelClicked();
 
         if (scope?.Find("DescribeManuallyBtn") is Button describeBtn)
         {
@@ -208,120 +192,115 @@ public partial class AiSubjectPickerWindow : Window
                 if (!string.IsNullOrWhiteSpace(entered))
                 {
                     ManualDescription = entered;
-                    Choice = AiPickerChoice.DescribeManually;
-                    Close(true);
+                    CloseWith(AiPickerChoice.DescribeManually);
                 }
             };
         }
 
-        if (resampleBtn != null)
-        {
-            resampleBtn.Click += (_, _) =>
-            {
-                Choice = AiPickerChoice.ResampleMoments;
-                Close(false);
-            };
-        }
+        if (scope?.Find("ResampleBtn") is Button resampleBtn)
+            resampleBtn.Click += (_, _) => CloseWith(AiPickerChoice.ResampleMoments);
 
-        if (confirmBtn != null)
-        {
-            confirmBtn.Click += (_, _) =>
-            {
-                var firstSelected = _anchors.FirstOrDefault(a => a != null) ?? _currentSelected;
-                if (firstSelected != null)
-                {
-                    var extraAnchors = _anchors.Where(a => a != null && a != firstSelected).Select(a => a!).ToList();
-                    SelectedSubject = extraAnchors.Count == 0 ? firstSelected : firstSelected with { AdditionalAnchors = extraAnchors };
-                }
-                if (firstSelected == null) return;
-                Choice = AiPickerChoice.Track;
-                Close(true);
-            };
-        }
+        if (scope?.Find("ConfirmPickerBtn") is Button confirmBtn)
+            confirmBtn.Click += (_, _) => OnTrackClicked();
 
-        if (container != null && _subjects.Count > 0)
+        if (scope?.Find("UseResultBtn") is Button useResultBtn)
+            useResultBtn.Click += (_, _) => OnUseResultClicked();
+
+        if (container != null && _suggestions.Count > 0)
         {
-            for (int i = 0; i < _subjects.Count; i++)
+            for (int i = 0; i < _suggestions.Count; i++)
             {
-                var card = CreateSubjectCard(_subjects[i], i + 1);
-                _cardBorders.Add(card);
+                var card = CreateSubjectCard(_suggestions[i], i + 1);
+                _cards.Add((_suggestions[i], card));
                 container.Children.Add(card);
             }
+            if (scope?.Find("SuggestionsRow") is Border row) row.IsVisible = true;
         }
 
         if (initialSubject != null)
         {
-            int initFrame = Math.Clamp(initialSubject.FrameIndex, 1, 3);
-            _frameStates[initFrame - 1] = FrameChoiceState.Selected;
-            _anchors[initFrame - 1] = initialSubject;
-            _currentSelected = initialSubject;
-            SelectedSubject = initialSubject;
-            UpdateFrameBadge(initFrame);
+            ApplyAnchor(initialSubject);
             if (initialSubject.AdditionalAnchors is { Count: > 0 } extras)
-            {
-                foreach (var extra in extras)
-                {
-                    int extraFrame = Math.Clamp(extra.FrameIndex, 1, 3);
-                    _frameStates[extraFrame - 1] = FrameChoiceState.Selected;
-                    _anchors[extraFrame - 1] = extra;
-                    UpdateFrameBadge(extraFrame);
-                }
-            }
-        }
-        else if (_subjects.Count > 0)
-        {
-            var initial = _subjects[0];
-            int initFrame = Math.Clamp(initial.FrameIndex, 1, 3);
-            _frameStates[initFrame - 1] = FrameChoiceState.Selected;
-            _anchors[initFrame - 1] = initial;
-            _currentSelected = initial;
-            SelectedSubject = initial;
-            UpdateFrameBadge(initFrame);
+                foreach (var extra in extras) ApplyAnchor(extra, makeCurrent: false);
         }
 
         UpdateWizardState();
     }
 
+    private void ApplyAnchor(DiscoveredSubject sub, bool makeCurrent = true)
+    {
+        int frame = Slot(sub.FrameIndex);
+        _frameStates[frame - 1] = FrameChoiceState.Selected;
+        _anchors[frame - 1] = sub;
+        if (!_subjects.Contains(sub)) _subjects.Insert(0, sub);
+        if (makeCurrent)
+        {
+            _currentSelected = sub;
+            SelectedSubject = sub;
+        }
+        UpdateFrameBadge(frame);
+    }
+
+    internal bool HasAnyMark => MarkedCount > 0;
+
+    private bool HasNewMark => _anchors.Take(_count).Any(a => a != null);
+
+    private void OnTrackClicked()
+    {
+        if (_state != PickerState.Mark || !HasNewMark) return;
+        var marks = AllMarks().ToList();
+        var firstSelected = marks.Count > 0 ? marks[0] : _currentSelected;
+        if (firstSelected == null) return;
+        var extraAnchors = marks.Where(a => a != firstSelected).ToList();
+        SelectedSubject = extraAnchors.Count == 0 ? firstSelected : firstSelected with { AdditionalAnchors = extraAnchors };
+        Choice = AiPickerChoice.Track;
+        if (StaysOpenForReview)
+        {
+            ShowTracking("Getting ready…");
+            _choiceTcs.TrySetResult(AiPickerChoice.Track);
+            return;
+        }
+        CloseWith(AiPickerChoice.Track);
+    }
+
     private void OnFrameClearClicked(int frameIndex)
     {
-        int idx = Math.Clamp(frameIndex, 1, 3) - 1;
+        int idx = Slot(frameIndex) - 1;
         _frameStates[idx] = FrameChoiceState.Unanswered;
+        var old = _anchors[idx];
         _anchors[idx] = null;
+        if (old != null && !_suggestions.Contains(old)) _subjects.Remove(old);
         if (_currentSelected != null && _currentSelected.FrameIndex == frameIndex)
         {
-            _currentSelected = _anchors.FirstOrDefault(a => a != null);
+            _currentSelected = Array.Find(_anchors, a => a != null);
             SelectedSubject = _currentSelected;
         }
         ResetFrameZoom(idx);
         UpdateFrameBadge(frameIndex);
+        RefreshCardHighlights();
         RedrawHighlights();
         UpdateWizardState();
     }
 
     private void UpdateFrameBadge(int frameIndex)
     {
-        int idx = Math.Clamp(frameIndex, 1, 3) - 1;
+        int idx = Slot(frameIndex) - 1;
+        UpdatePictureButtons(idx);
         var badge = _badges[idx];
         var border = _frameBorders[idx];
         if (badge == null || border == null) return;
 
-        switch (_frameStates[idx])
+        if (_frameStates[idx] == FrameChoiceState.Selected)
         {
-            case FrameChoiceState.Selected:
-                badge.Text = "✓ Selected";
-                badge.Foreground = ThemeResources.Brush(this, "AppSuccessBrush", Brushes.ForestGreen);
-                border.BorderBrush = ThemeResources.Brush(this, "AppDangerBrush", Brushes.Red);
-                break;
-            case FrameChoiceState.NotVisible:
-                badge.Text = "Not visible";
-                badge.Foreground = ThemeResources.Brush(this, "AppTextMutedBrush", Brushes.Gray);
-                border.BorderBrush = ThemeResources.Brush(this, "AppBorderBrush", Brushes.Gray);
-                break;
-            default:
-                badge.Text = "Waiting for selection";
-                badge.Foreground = ThemeResources.Brush(this, "AppTextMutedBrush", Brushes.Gray);
-                border.BorderBrush = ThemeResources.Brush(this, "AppBorderBrush", Brushes.Gray);
-                break;
+            badge.Text = MarkedBadgeText;
+            badge.Foreground = ThemeResources.Brush(this, "AppSuccessBrush", Brushes.ForestGreen);
+            border.BorderBrush = ThemeResources.Brush(this, "AppSuccessBrush", Brushes.ForestGreen);
+        }
+        else
+        {
+            badge.Text = NotMarkedBadgeText;
+            badge.Foreground = ThemeResources.Brush(this, "AppTextMutedBrush", Brushes.Gray);
+            border.BorderBrush = ThemeResources.Brush(this, _fixFrame == idx ? "AppWarningBrush" : "AppBorderBrush", Brushes.Gray);
         }
     }
 
@@ -333,77 +312,103 @@ public partial class AiSubjectPickerWindow : Window
         var resampleBtn = scope?.Find("ResampleBtn") as Button;
         var headline = scope?.Find("PickerHeadlineText") as TextBlock;
         var intro = scope?.Find("PickerIntroText") as TextBlock;
+        var useResultBtn = scope?.Find("UseResultBtn") as Button;
 
-        int selectedCount = _frameStates.Count(s => s == FrameChoiceState.Selected);
+        int selectedCount = _frameStates.Take(_count).Count(s => s == FrameChoiceState.Selected);
         if (headline != null) headline.Text = $"{_batchPrefix}{PickHeadline}";
-        if (intro != null) intro.Text = PickIntro;
-        if (resampleBtn != null) resampleBtn.IsVisible = false;
+        if (intro != null)
+        {
+            intro.Text = _fixIntro ?? PickIntro;
+            intro.IsVisible = !string.IsNullOrEmpty(intro.Text) && _state != PickerState.Review;
+        }
+        if (resampleBtn != null) resampleBtn.IsVisible = !_isLocalFreeMode && _suggestions.Count == 0 && _fixIntro == null;
         if (confirmBtn != null)
         {
             confirmBtn.Content = TrackButtonText;
-            confirmBtn.IsEnabled = selectedCount > 0;
+            confirmBtn.IsEnabled = selectedCount > 0 && _state == PickerState.Mark;
         }
+        if (useResultBtn != null) useResultBtn.IsVisible = _askingUnsure && _state == PickerState.Mark;
         if (statusText != null)
         {
             if (selectedCount == 0)
             {
-                statusText.Text = PickIntro;
+                statusText.Text = NothingMarkedText;
                 statusText.Foreground = ThemeResources.Brush(this, "AppTextPrimaryBrush", Brushes.White);
             }
             else
             {
-                statusText.Text = selectedCount == 3
-                    ? "✓ Marked in all 3 pictures. Press 🎯 Track."
-                    : $"✓ Marked in {selectedCount} of 3 pictures. Mark the others too, or press 🎯 Track.";
+                statusText.Text = selectedCount == _count
+                    ? (_count == 1 ? "✓ Marked. Press PROCEED." : $"✓ Marked in all {_count} pictures. Press PROCEED.")
+                    : $"✓ Marked in {selectedCount} of {_count} pictures. Mark the others too, or press PROCEED.";
                 statusText.Foreground = ThemeResources.Brush(this, "AppSuccessBrush", Brushes.ForestGreen);
             }
         }
+        UpdateZoomLevelEnabled();
+        ApplySuggestedZoom();
         UpdateFinalShot();
     }
 
-    internal void OnFrameClicked(int frameIndex, PointerPressedEventArgs e, StackPanel? container)
+    internal void MarkAt(int frameIndex, Point viewportPoint)
     {
-        int i = Math.Clamp(frameIndex, 1, 3) - 1;
-        if (_fullBitmaps[i] is null || _layouts[i] is not { } l || _viewports[i] is not { } vp) return;
-        Point pt = e.GetPosition(vp);
-        if (pt.X < 0 || pt.Y < 0 || pt.X > l.ViewW || pt.Y > l.ViewH) return;
-        double nx = (pt.X - l.OffsetX) / l.Width, ny = (pt.Y - l.OffsetY) / l.Height;
+        int i = Slot(frameIndex) - 1;
+        if (_state != PickerState.Mark || _layouts[i] is not { } l) return;
+        if (viewportPoint.X < 0 || viewportPoint.Y < 0 || viewportPoint.X > l.ViewW || viewportPoint.Y > l.ViewH) return;
+        double nx = (viewportPoint.X - l.OffsetX) / l.Width, ny = (viewportPoint.Y - l.OffsetY) / l.Height;
         if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return;
-        int clickX1000 = (int)Math.Round(nx * 1000.0);
-        int clickY1000 = (int)Math.Round(ny * 1000.0);
 
-        byte[] rgb = LocalTrackingService.DecodeJpegToRgb(_framePaths[i], 320, 180);
-        int nextId = _subjects.Count + 1;
-        var snapped = LocalSubjectDiscovery.SnapAtPoint(rgb, 320, 180, frameIndex, clickX1000, clickY1000, nextId, _profile);
+        DiscoveredSubject? suggestion = SuggestionAt(frameIndex, nx * 1000.0, ny * 1000.0);
+        if (suggestion != null)
+        {
+            SelectSuggestion(suggestion);
+            return;
+        }
+
+        var visible = VisibleRegion(l);
+        var box = SnapInView(i, frameIndex, nx, ny, visible);
         var added = new DiscoveredSubject
         {
-            Id = snapped.Id,
+            Id = 100 + _subjects.Count,
             Label = $"Target on Picture {frameIndex}",
-            FrameIndex = snapped.FrameIndex,
+            FrameIndex = frameIndex,
             ExactTimeSec = Math.Clamp(_frameTimes[i] - _segmentStartSec, 0, _segmentDurationSec),
-            Ymin = snapped.Ymin,
-            Xmin = snapped.Xmin,
-            Ymax = snapped.Ymax,
-            Xmax = snapped.Xmax,
+            Ymin = box.Ymin,
+            Xmin = box.Xmin,
+            Ymax = box.Ymax,
+            Xmax = box.Xmax,
         };
 
-        if (_anchors[frameIndex - 1] is { } oldAnchor)
-        {
-            int oldIdx = _subjects.IndexOf(oldAnchor);
-            if (oldIdx >= 0) _subjects.RemoveAt(oldIdx);
-        }
-        _anchors[frameIndex - 1] = added;
-        _frameStates[frameIndex - 1] = FrameChoiceState.Selected;
-        _currentSelected = added;
-        SelectedSubject = added;
-        _subjects.Insert(0, added);
-
-        var card = CreateSubjectCard(added, 1);
-        _cardBorders.Insert(0, card);
-        container?.Children.Insert(0, card);
-
-        ZoomToMarked(i, added);
+        bool firstMark = _anchors[i] == null;
+        if (_anchors[i] is { } oldAnchor && !_suggestions.Contains(oldAnchor)) _subjects.Remove(oldAnchor);
+        ApplyAnchor(added);
+        if (firstMark) ZoomToMarked(i, added);
+        if (_fixFrame == i) _fixFrame = -1;
         UpdateFrameBadge(frameIndex);
+        RefreshCardHighlights();
+        RedrawHighlights();
+        UpdateWizardState();
+    }
+
+    private DiscoveredSubject? SuggestionAt(int frameIndex, double x1000, double y1000)
+    {
+        DiscoveredSubject? best = null;
+        double bestArea = double.MaxValue;
+        foreach (var s in _suggestions)
+        {
+            if (Slot(s.FrameIndex) != frameIndex) continue;
+            if (x1000 < s.Xmin || x1000 > s.Xmax || y1000 < s.Ymin || y1000 > s.Ymax) continue;
+            double area = (double)(s.Xmax - s.Xmin) * (s.Ymax - s.Ymin);
+            if (area < bestArea) { best = s; bestArea = area; }
+        }
+        return best;
+    }
+
+    internal void SelectSuggestion(DiscoveredSubject sub)
+    {
+        if (_state != PickerState.Mark) return;
+        int fIdx = Slot(sub.FrameIndex);
+        if (_anchors[fIdx - 1] is { } old && !_suggestions.Contains(old)) _subjects.Remove(old);
+        ApplyAnchor(sub);
+        RefreshCardHighlights();
         RedrawHighlights();
         UpdateWizardState();
     }
@@ -415,23 +420,6 @@ public partial class AiSubjectPickerWindow : Window
         {
             using var stream = File.OpenRead(path);
             return new Bitmap(stream);
-        }
-        catch (Exception ex)
-        {
-            RuntimeLog.Swallowed(ex);
-            return null;
-        }
-    }
-
-    private static Bitmap? LoadFrameImage(Image? img, string path)
-    {
-        if (img == null || string.IsNullOrEmpty(path) || !File.Exists(path)) return null;
-        try
-        {
-            using var stream = File.OpenRead(path);
-            var bitmap = new Bitmap(stream);
-            img.Source = bitmap;
-            return bitmap;
         }
         catch (Exception ex)
         {
@@ -458,182 +446,118 @@ public partial class AiSubjectPickerWindow : Window
         foreach (var bitmap in _ownedBitmaps) bitmap.Dispose();
         _ownedBitmaps.Clear();
         Array.Clear(_fullBitmaps);
+        for (int i = 0; i < _frameSk.Length; i++)
+        {
+            _frameSk[i]?.Dispose();
+            _frameSk[i] = null;
+        }
     }
 
     internal int OwnedBitmapCountForTesting => _ownedBitmaps.Count;
 
-    private static Bitmap? RenderThumbnailWithRedOval(string path, DiscoveredSubject sub, Bitmap? fallback)
+    private static SKColor TargetSkColor(byte alpha) => new(0xff, 0x1f, 0x1f, alpha);
+
+    private IBrush TargetBrush => ThemeResources.Brush(this, "AppTargetBrush", new SolidColorBrush(Color.FromRgb(0xff, 0x1f, 0x1f)));
+
+    private static byte[]? RenderThumbnailWithOval(string path, DiscoveredSubject sub)
     {
-        if (string.IsNullOrEmpty(path) || !File.Exists(path)) return fallback;
+        if (string.IsNullOrEmpty(path) || !File.Exists(path)) return null;
         try
         {
             using var src = SKBitmap.Decode(path);
-            if (src == null || src.Width <= 0 || src.Height <= 0) return fallback;
-            using var surface = SKSurface.Create(new SKImageInfo(src.Width, src.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
-            if (surface == null) return fallback;
+            if (src == null || src.Width <= 0 || src.Height <= 0) return null;
+            int tw = Math.Min(src.Width, 360);
+            int th = Math.Max(1, (int)Math.Round(src.Height * (tw / (double)src.Width)));
+            using var surface = SKSurface.Create(new SKImageInfo(tw, th, SKColorType.Bgra8888, SKAlphaType.Premul));
+            if (surface == null) return null;
             var canvas = surface.Canvas;
-            canvas.DrawBitmap(src, 0, 0);
-
-            float x1 = sub.Xmin / 1000f * src.Width;
-            float y1 = sub.Ymin / 1000f * src.Height;
-            float x2 = sub.Xmax / 1000f * src.Width;
-            float y2 = sub.Ymax / 1000f * src.Height;
-            float w = Math.Max(16f, x2 - x1);
-            float h = Math.Max(16f, y2 - y1);
-            float padX = Math.Max(2f, w * 0.04f);
-            float padY = Math.Max(2f, h * 0.04f);
-            var rect = new SKRect(
-                Math.Max(2f, x1 - padX),
-                Math.Max(2f, y1 - padY),
-                Math.Min(src.Width - 2f, x1 + w + padX),
-                Math.Min(src.Height - 2f, y1 + h + padY));
-
-            using (var fillPaint = new SKPaint
+            using (var scaled = src.Resize(new SKImageInfo(tw, th), new SKSamplingOptions(SKFilterMode.Linear)))
             {
-                Style = SKPaintStyle.Fill,
-                Color = new SKColor(255, 18, 18, 48),
-                IsAntialias = true,
-            })
-            {
-                canvas.DrawOval(rect, fillPaint);
+                if (scaled == null) return null;
+                canvas.DrawBitmap(scaled, 0, 0);
             }
-
-            using (var glowPaint = new SKPaint
-            {
-                Style = SKPaintStyle.Stroke,
-                StrokeWidth = Math.Max(6f, src.Width * 0.012f),
-                Color = new SKColor(255, 18, 18, 120),
-                IsAntialias = true,
-            })
-            {
-                canvas.DrawOval(rect, glowPaint);
-            }
-
-            using (var strokePaint = new SKPaint
-            {
-                Style = SKPaintStyle.Stroke,
-                StrokeWidth = Math.Max(3f, src.Width * 0.006f),
-                Color = new SKColor(255, 18, 18, 255),
-                IsAntialias = true,
-            })
-            {
-                canvas.DrawOval(rect, strokePaint);
-            }
-
+            float x1 = sub.Xmin / 1000f * tw, y1 = sub.Ymin / 1000f * th;
+            float x2 = sub.Xmax / 1000f * tw, y2 = sub.Ymax / 1000f * th;
+            var rect = new SKRect(Math.Max(1f, x1), Math.Max(1f, y1), Math.Min(tw - 1f, Math.Max(x1 + 6f, x2)), Math.Min(th - 1f, Math.Max(y1 + 6f, y2)));
+            using (var fill = new SKPaint { Style = SKPaintStyle.Fill, Color = TargetSkColor(48), IsAntialias = true })
+                canvas.DrawOval(rect, fill);
+            using (var stroke = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 2.5f, Color = TargetSkColor(255), IsAntialias = true })
+                canvas.DrawOval(rect, stroke);
             using var image = surface.Snapshot();
-            using var data = image.Encode(SKEncodedImageFormat.Jpeg, 90);
-            using var ms = new MemoryStream(data.ToArray());
-            return new Bitmap(ms);
+            using var data = image.Encode(SKEncodedImageFormat.Jpeg, 88);
+            return data.ToArray();
         }
         catch (Exception ex)
         {
             RuntimeLog.Swallowed(ex);
-            return fallback;
+            return null;
         }
     }
 
     internal void RedrawHighlights()
     {
         foreach (Canvas? c in _canvases) c?.Children.Clear();
-        for (int idx = 0; idx < _subjects.Count; idx++)
+        foreach (var sub in _suggestions)
         {
-            var sub = _subjects[idx];
-            if (sub == _currentSelected || _anchors.Contains(sub) || sub == _hovered) continue;
-            Draw(sub, idx + 1, isSelected: false, isHovered: false);
+            if (_anchors.Contains(sub)) continue;
+            Draw(sub, isSelected: false, isHovered: sub == _hovered);
         }
         for (int a = 0; a < _anchors.Length; a++)
-        {
-            if (_anchors[a] is { } anchor && anchor != _currentSelected)
-            {
-                int aIdx = _subjects.IndexOf(anchor) + 1;
-                Draw(anchor, Math.Max(1, aIdx), isSelected: true, isHovered: _hovered == anchor, isSecondaryAnchor: true);
-            }
-        }
-        if (_hovered != null && _hovered != _currentSelected && !_anchors.Contains(_hovered))
-        {
-            int hovIdx = _subjects.IndexOf(_hovered) + 1;
-            Draw(_hovered, Math.Max(1, hovIdx), isSelected: false, isHovered: true);
-        }
-        if (_currentSelected != null)
-        {
-            int selIdx = _subjects.IndexOf(_currentSelected) + 1;
-            Draw(_currentSelected, Math.Max(1, selIdx), isSelected: true, isHovered: _hovered == _currentSelected);
-        }
+            if (_anchors[a] is { } anchor) Draw(anchor, isSelected: true, isHovered: _hovered == anchor);
         DrawFinalShotBoxes();
+        DrawAimMarkers();
         UpdateFinalShot();
     }
 
-    private void Draw(DiscoveredSubject? sub, int displayIndex, bool isSelected, bool isHovered, bool isSecondaryAnchor = false)
+    private void Draw(DiscoveredSubject? sub, bool isSelected, bool isHovered)
     {
         if (sub == null) return;
-        int i = Math.Clamp(sub.FrameIndex, 1, 3) - 1;
-        if (_canvases[i] is not { } canvas || _fullBitmaps[i] is null || _layouts[i] is not { } l) return;
+        int i = Slot(sub.FrameIndex) - 1;
+        if (_canvases[i] is not { } canvas || _layouts[i] is not { } l) return;
         double cw = l.ViewW, ch = l.ViewH;
         double x = l.OffsetX + sub.Xmin / 1000.0 * l.Width;
         double y = l.OffsetY + sub.Ymin / 1000.0 * l.Height;
-        double w = Math.Max(18, (sub.Xmax - sub.Xmin) / 1000.0 * l.Width);
-        double h = Math.Max(18, (sub.Ymax - sub.Ymin) / 1000.0 * l.Height);
-
+        double w = Math.Max(10, (sub.Xmax - sub.Xmin) / 1000.0 * l.Width);
+        double h = Math.Max(10, (sub.Ymax - sub.Ymin) / 1000.0 * l.Height);
         double padX = Math.Max(2, w * 0.04);
         double padY = Math.Max(2, h * 0.04);
-        double ex = x - padX;
-        double ey = y - padY;
-        double ew = w + 2 * padX;
-        double eh = h + 2 * padY;
+        double ex = x - padX, ey = y - padY, ew = w + 2 * padX, eh = h + 2 * padY;
         if (ex + ew < 0 || ey + eh < 0 || ex > cw || ey > ch) return;
 
-        var brightRedBrush = new SolidColorBrush(Color.FromRgb(255, 18, 18));
-
+        var target = TargetBrush;
         if (isSelected || isHovered)
         {
-            var outerHalo = new Ellipse
-            {
-                Width = ew + 12,
-                Height = eh + 12,
-                Stroke = Brushes.White,
-                StrokeThickness = 2.0,
-                Opacity = isSelected ? 0.95 : 0.6,
-            };
+            var outerHalo = new Ellipse { Width = ew + 12, Height = eh + 12, Stroke = Brushes.White, StrokeThickness = 2.0, Opacity = isSelected ? 0.95 : 0.6 };
             Canvas.SetLeft(outerHalo, ex - 6);
             Canvas.SetTop(outerHalo, ey - 6);
             canvas.Children.Add(outerHalo);
-
-            var glowEllipse = new Ellipse
-            {
-                Width = ew + 8,
-                Height = eh + 8,
-                Stroke = brightRedBrush,
-                StrokeThickness = isSelected ? 8 : 6,
-                Opacity = isSelected ? 0.6 : 0.35,
-                Fill = new SolidColorBrush(Color.FromArgb(isSelected ? (byte)55 : (byte)28, 255, 18, 18)),
-            };
-            Canvas.SetLeft(glowEllipse, ex - 4);
-            Canvas.SetTop(glowEllipse, ey - 4);
-            canvas.Children.Add(glowEllipse);
+            var glow = new Ellipse { Width = ew + 8, Height = eh + 8, Stroke = target, StrokeThickness = isSelected ? 8 : 6, Opacity = isSelected ? 0.6 : 0.35 };
+            Canvas.SetLeft(glow, ex - 4);
+            Canvas.SetTop(glow, ey - 4);
+            canvas.Children.Add(glow);
         }
 
         var ellipse = new Ellipse
         {
             Width = ew,
             Height = eh,
-            Stroke = brightRedBrush,
-            StrokeThickness = isSelected ? 3.5 : (isHovered ? 2.8 : 1.6),
-            Opacity = isSelected ? 1.0 : (isHovered ? 0.9 : 0.5),
+            Stroke = target,
+            StrokeThickness = isSelected ? 3.5 : (isHovered ? 2.8 : 2.0),
+            Opacity = isSelected ? 1.0 : (isHovered ? 0.95 : 0.75),
             StrokeDashArray = !isSelected ? new Avalonia.Collections.AvaloniaList<double> { 5, 3 } : null,
         };
         Canvas.SetLeft(ellipse, ex);
         Canvas.SetTop(ellipse, ey);
         canvas.Children.Add(ellipse);
 
-        if (!isSelected && !isHovered) return;
         var pill = new Border
         {
-            Background = brightRedBrush,
+            Background = target,
             BorderBrush = isSelected ? Brushes.White : null,
             BorderThickness = isSelected ? new Thickness(1.5) : new Thickness(0),
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(8, 3),
-            Opacity = isSelected || isHovered ? 1.0 : 0.75,
+            Opacity = isSelected || isHovered ? 1.0 : 0.85,
             Child = new TextBlock
             {
                 Text = isSelected ? "🎯 TARGET" : TruncateLabel(sub.Label, 22),
@@ -649,167 +573,89 @@ public partial class AiSubjectPickerWindow : Window
 
     private static string TruncateLabel(string? label, int maxLen)
     {
-        string s = string.IsNullOrWhiteSpace(label) ? "Target" : label.Trim();
+        string s = string.IsNullOrWhiteSpace(label) ? "Suggestion" : label.Trim();
         return s.Length <= maxLen ? s : s[..maxLen] + "…";
     }
 
-    private static BoxShadows CardGlow(bool active)
-        => active
-            ? new BoxShadows(new BoxShadow
-            {
-                OffsetX = 0,
-                OffsetY = 0,
-                Blur = 18,
-                Spread = 2,
-                Color = Color.FromArgb(195, 239, 68, 68),
-            })
-            : default;
-
     private Border CreateSubjectCard(DiscoveredSubject sub, int index)
     {
+        string label = string.IsNullOrWhiteSpace(sub.Label) ? $"Suggestion {index}" : sub.Label;
         var card = new Border
         {
+            Name = $"SuggestionCard{index}",
             BorderThickness = new Thickness(2),
             CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(12, 10),
-            Width = 236,
+            Padding = new Thickness(10, 8),
+            Width = 220,
+            Focusable = true,
             Cursor = new Cursor(StandardCursorType.Hand),
             Background = ThemeResources.Brush(this, "AppSurfaceBrush", Brushes.Transparent),
             BorderBrush = ThemeResources.Brush(this, "AppBorderBrush", Brushes.Gray),
         };
+        AutomationProperties.SetName(card, $"Suggestion {index}: {label}, Picture {Slot(sub.FrameIndex)}. Press Enter to follow it.");
+        ToolTip.SetTip(card, "Follow this suggestion.");
 
         var sp = new StackPanel { Spacing = 6 };
-        int frameIdx = Math.Clamp(sub.FrameIndex, 1, 3);
+        var thumbImg = new Image { Stretch = Stretch.Uniform, Height = 84 };
         var thumbBorder = new Border
         {
-            Height = 96,
+            Height = 88,
             CornerRadius = new CornerRadius(6),
             ClipToBounds = true,
             Background = ThemeResources.Brush(this, "AppScrimBrush", Brushes.Black),
-            BorderBrush = ThemeResources.Brush(this, "AppBorderBrush", Brushes.Gray),
-            BorderThickness = new Thickness(1),
+            Child = thumbImg,
         };
-        var thumbGrid = new Grid();
-        var fallbackBmp = _fullBitmaps[frameIdx - 1];
-        var thumbImg = new Image
-        {
-            Stretch = Stretch.Uniform,
-            Source = Own(RenderThumbnailWithRedOval(_framePaths[frameIdx - 1], sub, fallbackBmp)),
-        };
-        var thumbCanvas = new Canvas { IsHitTestVisible = false, ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
-        thumbCanvas.SizeChanged += (_, _) => DrawThumbnailEllipse(thumbCanvas, fallbackBmp, sub);
-        thumbGrid.Children.Add(thumbImg);
-        thumbGrid.Children.Add(thumbCanvas);
-        thumbBorder.Child = thumbGrid;
         sp.Children.Add(thumbBorder);
-
-        var headerRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var badge = new Border
+        sp.Children.Add(new TextBlock
         {
-            CornerRadius = new CornerRadius(11),
-            Width = 22,
-            Height = 22,
-            Background = ThemeResources.Brush(this, "AppDangerBrush", Brushes.Red)
-        };
-        badge.Child = new TextBlock
-        {
-            Text = index.ToString(CultureInfo.InvariantCulture),
-            Foreground = ThemeResources.Brush(this, "AppOnAccentTextBrush", Brushes.White),
-            FontWeight = FontWeight.Bold,
-            [!TextBlock.FontSizeProperty] = new DynamicResourceExtension("AppFontSize11"),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        headerRow.Children.Add(badge);
-        headerRow.Children.Add(new TextBlock
-        {
-            Text = string.IsNullOrWhiteSpace(sub.Label) ? $"Option #{sub.Id}" : sub.Label,
-            [!TextBlock.FontSizeProperty] = new DynamicResourceExtension("AppFontSize13"),
+            Text = $"{index}. {label}",
+            [!TextBlock.FontSizeProperty] = new DynamicResourceExtension("AppFontSize12"),
             FontWeight = FontWeight.Bold,
             TextWrapping = TextWrapping.Wrap,
-            MaxWidth = 180,
-            VerticalAlignment = VerticalAlignment.Center,
-            Foreground = ThemeResources.Brush(this, "AppTextPrimaryBrush", Brushes.White)
+            Foreground = ThemeResources.Brush(this, "AppTextPrimaryBrush", Brushes.White),
         });
-        sp.Children.Add(headerRow);
-
         card.Child = sp;
 
-        card.PointerEntered += (_, _) =>
+        string path = _framePaths[Slot(sub.FrameIndex) - 1];
+        Task.Run(() => RenderThumbnailWithOval(path, sub)).ContinueWith(t =>
         {
-            _hovered = sub;
-            card.BorderBrush = ThemeResources.Brush(this, "AppDangerBrush", Brushes.Red);
-            card.BoxShadow = CardGlow(true);
-            RedrawHighlights();
-        };
-        card.PointerExited += (_, _) =>
-        {
-            _hovered = null;
-            bool isSel = sub == _currentSelected;
-            card.BorderBrush = ThemeResources.Brush(this, isSel ? "AppDangerBrush" : "AppBorderBrush", Brushes.Gray);
-            card.BoxShadow = CardGlow(isSel);
-            RedrawHighlights();
-        };
-        card.PointerPressed += (_, _) =>
-        {
-            _currentSelected = sub;
-            SelectedSubject = sub;
-            int fIdx = Math.Clamp(sub.FrameIndex, 1, 3);
-            _anchors[fIdx - 1] = sub;
-            _frameStates[fIdx - 1] = FrameChoiceState.Selected;
-            UpdateFrameBadge(fIdx);
-            RedrawHighlights();
-            UpdateWizardState();
-        };
+            if (t.Status != TaskStatus.RanToCompletion || t.Result is not { } bytes || _closed) return;
+            try
+            {
+                using var ms = new MemoryStream(bytes);
+                thumbImg.Source = Own(new Bitmap(ms));
+            }
+            catch (Exception ex)
+            {
+                RuntimeLog.Swallowed(ex);
+            }
+        }, TaskScheduler.FromCurrentSynchronizationContext()).Forget();
 
+        card.PointerEntered += (_, _) => { _hovered = sub; RefreshCardHighlights(); RedrawHighlights(); };
+        card.PointerExited += (_, _) => { _hovered = null; RefreshCardHighlights(); RedrawHighlights(); };
+        card.PointerPressed += (_, _) => SelectSuggestion(sub);
+        card.GotFocus += (_, _) => { _hovered = sub; RefreshCardHighlights(); RedrawHighlights(); };
+        card.LostFocus += (_, _) => { if (_hovered == sub) _hovered = null; RefreshCardHighlights(); RedrawHighlights(); };
+        card.KeyDown += (_, e) =>
+        {
+            if (e.Key is Key.Enter or Key.Space)
+            {
+                SelectSuggestion(sub);
+                e.Handled = true;
+            }
+        };
         return card;
     }
 
-    private void DrawThumbnailEllipse(Canvas canvas, Bitmap? bmp, DiscoveredSubject sub)
+    private void RefreshCardHighlights()
     {
-        canvas.Children.Clear();
-        if (bmp == null) return;
-        double cw = canvas.Bounds.Width, ch = canvas.Bounds.Height;
-        double bw = bmp.Size.Width, bh = bmp.Size.Height;
-        if (cw <= 4 || ch <= 4 || bw <= 0 || bh <= 0) return;
-
-        double scale = Math.Min(cw / bw, ch / bh);
-        double ox = (cw - bw * scale) / 2.0, oy = (ch - bh * scale) / 2.0;
-        double x = ox + sub.Xmin / 1000.0 * bw * scale;
-        double y = oy + sub.Ymin / 1000.0 * bh * scale;
-        double w = Math.Max(10, (sub.Xmax - sub.Xmin) / 1000.0 * bw * scale);
-        double h = Math.Max(10, (sub.Ymax - sub.Ymin) / 1000.0 * bh * scale);
-
-        double padX = Math.Max(2, w * 0.04);
-        double padY = Math.Max(2, h * 0.04);
-        double ex = Math.Max(0, x - padX);
-        double ey = Math.Max(0, y - padY);
-        double ew = Math.Min(cw - ex, w + 2 * padX);
-        double eh = Math.Min(ch - ey, h + 2 * padY);
-
-        var redBrush = new SolidColorBrush(Color.FromRgb(255, 18, 18));
-        var glow = new Ellipse
+        foreach (var (sub, card) in _cards)
         {
-            Width = ew + 4,
-            Height = eh + 4,
-            Stroke = redBrush,
-            StrokeThickness = 4,
-            Opacity = 0.35,
-            Fill = new SolidColorBrush(Color.FromArgb(32, 255, 18, 18)),
-        };
-        Canvas.SetLeft(glow, Math.Max(0, ex - 2));
-        Canvas.SetTop(glow, Math.Max(0, ey - 2));
-        canvas.Children.Add(glow);
-
-        var ellipse = new Ellipse
-        {
-            Width = ew,
-            Height = eh,
-            Stroke = redBrush,
-            StrokeThickness = 2.0,
-        };
-        Canvas.SetLeft(ellipse, ex);
-        Canvas.SetTop(ellipse, ey);
-        canvas.Children.Add(ellipse);
+            bool chosen = _anchors.Contains(sub);
+            bool hot = sub == _hovered || card.IsFocused;
+            card.BorderBrush = chosen
+                ? ThemeResources.Brush(this, "AppSuccessBrush", Brushes.ForestGreen)
+                : hot ? TargetBrush : ThemeResources.Brush(this, "AppBorderBrush", Brushes.Gray);
+        }
     }
 }

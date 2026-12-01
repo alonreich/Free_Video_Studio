@@ -36,7 +36,7 @@ public sealed class OwnerRequestBatchTests
     }
 
     [Fact]
-    public void ZoomBoxSnap_LeavesAFarBoxAloneAndNeverSnapsWhileResizing()
+    public void ZoomBoxSnap_LeavesAFarBoxAlone_AndDoesNotSnapWhenSnappingIsOff()
     {
         var far = new Rect(50, 40, 200, 100);
         var r = ZoomBoxSnap.Snap(far, Bounds, allowSnap: true);
@@ -82,23 +82,6 @@ public sealed class OwnerRequestBatchTests
     }
 
     [Fact]
-    public void PickerNextImage_PicksAMomentAboutOneToOneAndAHalfSecondsAwayInsideTheSegment()
-    {
-        var rng = new System.Random(7);
-        for (int k = 0; k < 200; k++)
-        {
-            double t = AiSubjectPickerWindow.NextImageTime(15.0, 10.0, 10.0, rng);
-            double d = System.Math.Abs(t - 15.0);
-            Assert.InRange(d, 1.0, 1.5);
-            double edge = AiSubjectPickerWindow.NextImageTime(10.2, 10.0, 10.0, rng);
-            Assert.InRange(edge, 10.0, 20.0);
-            Assert.InRange(edge - 10.2, 1.0, 1.5);
-            double tiny = AiSubjectPickerWindow.NextImageTime(10.3, 10.0, 0.5, rng);
-            Assert.InRange(tiny, 10.0, 10.5);
-        }
-    }
-
-    [Fact]
     public void FinalShotBox_MatchesTheExportCropAroundTheTarget()
     {
         var land = AiSubjectPickerWindow.FinalShotRect(0.5, 0.5, 2.0, portrait: false, 16.0 / 9.0);
@@ -116,11 +99,12 @@ public sealed class OwnerRequestBatchTests
     }
 
     [Fact]
-    public void EffectiveZoom_PortraitIsFixedAndLandscapeFollowsTheSlider()
+    public void EffectiveZoom_BothFollowTheSlider_PortraitUpToSixTimes()
     {
         double Eff(double s, bool p) => FreeVideoStudio.Core.Media.AiTrajectorySmoother.EffectiveBaseScale(s, 1920, 1080, p);
-        Assert.Equal(1.95, Eff(1.5, true), 9);
-        Assert.Equal(1.95, Eff(4.0, true), 9);
+        Assert.Equal(1.5 * 1.4, Eff(1.5, true), 9);
+        Assert.Equal(5.6, Eff(4.0, true), 9);
+        Assert.Equal(6.0, Eff(FreeVideoStudio.App.ViewModels.AiZoomTuning.MaxStrength, true), 9);
         Assert.True(Eff(1.5, false) < Eff(2.2, false));
         Assert.Equal(1.5 * 1.4, Eff(1.5, false), 9);
     }

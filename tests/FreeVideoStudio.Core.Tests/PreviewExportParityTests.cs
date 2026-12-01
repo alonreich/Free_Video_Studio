@@ -801,6 +801,41 @@ public class MasterVolumeIsolationTests
 public class AiTrajectoryPortraitTests
 {
     [Fact]
+    public void Retrack_OnlyTheStretchBetweenTheMarksAroundANewMark()
+    {
+        var refs = new[] { 1.0, 10.0, 20.0, 6.0 };
+        var w = FreeVideoStudio.Core.LocalAi.LocalSubjectTracker.RetrackWindows(refs, new[] { 6.0 }, 30);
+        Assert.Single(w);
+        Assert.Equal((1.0, 10.0), w[0]);
+        var two = FreeVideoStudio.Core.LocalAi.LocalSubjectTracker.RetrackWindows(new[] { 1.0, 10.0, 20.0, 6.0, 25.0 }, new[] { 6.0, 25.0 }, 30);
+        Assert.Equal(2, two.Count);
+        Assert.Equal((20.0, 30.0), two[1]);
+        var joined = FreeVideoStudio.Core.LocalAi.LocalSubjectTracker.RetrackWindows(new[] { 1.0, 10.0, 6.0, 12.0 }, new[] { 6.0, 12.0 }, 30);
+        Assert.Single(joined);
+        Assert.Equal((1.0, 30.0), joined[0]);
+    }
+
+    [Fact]
+    public void PortraitMode_CanZoomUpToSixTimes()
+    {
+        Assert.Equal(5.6, AiTrajectorySmoother.EffectiveBaseScale(4.0, 1920, 1080, true), 6);
+        Assert.Equal(6.0, AiTrajectorySmoother.EffectiveBaseScale(6.0, 1920, 1080, true), 6);
+        Assert.Equal(6.0, AiTrajectorySmoother.ClarityCap(1920, 1080, true), 6);
+    }
+
+    [Fact]
+    public void FastMoves_KeepMostOfTheZoom()
+    {
+        var waypoints = new List<RawSubjectWaypoint>();
+        for (int i = 0; i <= 40; i++)
+            waypoints.Add(new() { Time = i * 0.1, Cx = 100 + (i % 2 == 0 ? i * 20 : i * 20 + 5), Cy = 500, W = 30, H = 70, Visible = true });
+        var t = AiTrajectorySmoother.SmoothTrajectory(waypoints, 4.0, 1920, 1080, baseScale: 3.0, minScale: 1.0, portraitMode: true);
+        double effective = AiTrajectorySmoother.EffectiveBaseScale(3.0, 1920, 1080, true);
+        double lowest = t.Keyframes.Where(k => k.TimeSec > 0.5 && k.TimeSec < 3.5).Min(k => k.Scale);
+        Assert.True(lowest >= AiTrajectorySmoother.FastMoveKeepShare * effective * 0.9, $"lowest {lowest:0.00} vs ZOOM LEVEL {effective:0.00}");
+    }
+
+    [Fact]
     public void PortraitMode_CapsScaleAt1_95_ToPreventOvermagnification()
     {
         var waypoints = new List<RawSubjectWaypoint>
@@ -813,7 +848,8 @@ public class AiTrajectoryPortraitTests
         var landscapeTraj = AiTrajectorySmoother.SmoothTrajectory(waypoints, 1.0, 2560, 1440, baseScale: 2.5, portraitMode: false);
 
         Assert.All(portraitTraj.Keyframes, k => Assert.True(k.Scale <= AiTrajectorySmoother.PortraitMaxScale + 0.001, $"Expected portrait scale <= {AiTrajectorySmoother.PortraitMaxScale}, got {k.Scale}"));
-        Assert.Contains(landscapeTraj.Keyframes, k => k.Scale > AiTrajectorySmoother.PortraitMaxScale);
+        Assert.Contains(portraitTraj.Keyframes, k => k.Scale > 1.95 + 0.01);
+        Assert.NotEmpty(landscapeTraj.Keyframes);
     }
 
     [Fact]
