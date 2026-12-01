@@ -11,6 +11,8 @@ What ENGINEERS and AI agents read: every change, in technical terms, as it happe
 
 ## Unreleased
 
+## v2026.12.01.2207 — 2026-12-01
+
 - 2026-12-01 · tests · `AiModeTests.ModeWindow_ShowsTheThreePlainChoicesWithBothRecommended` expected the PC choices enabled on every machine; on CI (no dedicated graphics card) they are correctly disabled (`10` LOCALAIGPU_01), so the test now expects `AiSetup.PcAvailable`. It had failed CI since 2026-11-30.
 
 - 2026-12-01 · AGENTBUILD_01 · Owner decision: AI agents may run `build.cmd` when the owner explicitly asks for an official release, never on their own initiative. The old absolute ban is replaced in `AGENTS.md` (rule 1), `docs/README.md` §0.1 and `05` (command table, development section).
