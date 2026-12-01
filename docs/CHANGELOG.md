@@ -10,6 +10,8 @@ What people who use Free Video Studio read: plain-English notes about what chang
 
 ## Upcoming
 
+## v2026.12.01.2207 — 2026-12-01
+
 - **Your Own Overlay Switches:** Every part you keep in Crop Tools gets its own named switch, saved per video, with Always on/off/Remember in Settings. Hover one to light it up in the faded phone preview (off in Settings). Crop Tools adds NEW BLANK profiles, plain names and a game type. Left/Right jump 2 seconds.
 
 - **Full Thumbnail in Chats:** Portrait videos now start with your whole thumbnail slightly smaller on a soft blurred border, so WhatsApp and text messages no longer cut off its top.
