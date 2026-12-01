@@ -11,6 +11,8 @@ What ENGINEERS and AI agents read: every change, in technical terms, as it happe
 
 ## Unreleased
 
+- 2026-12-01 · tests · `AiModeTests.ModeWindow_ShowsTheThreePlainChoicesWithBothRecommended` expected the PC choices enabled on every machine; on CI (no dedicated graphics card) they are correctly disabled (`10` LOCALAIGPU_01), so the test now expects `AiSetup.PcAvailable`. It had failed CI since 2026-11-30.
+
 - 2026-12-01 · AGENTBUILD_01 · Owner decision: AI agents may run `build.cmd` when the owner explicitly asks for an official release, never on their own initiative. The old absolute ban is replaced in `AGENTS.md` (rule 1), `docs/README.md` §0.1 and `05` (command table, development section).
 
 - 2026-12-01 · SANITIZE_01 · Git history cleaned with `developer_tools\Sanitize.cmd history` (owner decision): author names AlonReich / alonreich / Alon Reich → "Dev User", the GitHub no-reply e-mail → dev@example.com (the public contact e-mail stays, allowlisted), `ssl-certificate/fvs-dev-root-ca.cer` and `stderr.log` removed from every commit. Backup bundle in the owner's user folder. The rewrite changed `build.cmd` to `Build.cmd` in the tree (the on-disk spelling); a follow-up commit restores `build.cmd`. Rewritten tree verified identical to the pre-rewrite commit. Branches `feat/hud-switchboard`, `fix/pipeauth-medialicense` and tags `localai-v1`, `v2026.11.23.0836` re-pointed to their rewritten commits (same content) so the Local AI pack download URLs keep working.
