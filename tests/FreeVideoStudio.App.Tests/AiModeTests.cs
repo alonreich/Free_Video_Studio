@@ -77,9 +77,9 @@ public sealed class AiModeTests
         Assert.Contains("Free with Google's free plan", Texts(radios[1]));
         Assert.StartsWith("Recommended: Both", Texts(radios[2]));
         Assert.Contains("Cheap:", Texts(radios[2]));
-        Assert.True(radios[0].IsEnabled);
+        Assert.Equal(AiSetup.PcAvailable, radios[0].IsEnabled);
         Assert.True(radios[1].IsEnabled);
-        Assert.True(radios[2].IsEnabled);
+        Assert.Equal(AiSetup.PcAvailable, radios[2].IsEnabled);
         if (!LocalAiPackManifest.IsPublished && !LocalAiPackService.IsReady)
         {
             Assert.Contains("built-in basic", Texts(radios[0]));
