@@ -25,10 +25,10 @@
   </ItemGroup>
 
   <PropertyGroup>
-    <Version>2026.11.23.0836</Version>
-    <AssemblyVersion>2026.11.23.0836</AssemblyVersion>
-    <FileVersion>2026.11.23.0836</FileVersion>
-    <InformationalVersion>2026.11.23.0836</InformationalVersion>
+    <Version>2026.12.01.2207</Version>
+    <AssemblyVersion>2026.12.01.2207</AssemblyVersion>
+    <FileVersion>2026.12.01.2207</FileVersion>
+    <InformationalVersion>2026.12.01.2207</InformationalVersion>
     <Company>Alon Reich</Company>
     <Authors>Alon Reich</Authors>
     <Product>Free Video Studio</Product>
