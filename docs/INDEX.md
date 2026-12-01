@@ -1759,6 +1759,7 @@ MergerMatchClipLoudness                      02 AUD-MASTERING
 PREVIEWMIX_01                                02 AUD-PREVIEWMIX
 PREVIEWMIXRANGE_01                           02 AUD-PREVIEWMIX   [MainWindow.MixCovers / MixAudible]
 SECRETSDIR_01                                09   [CodeSigning.SecretsDirectory / ResolveSecretsDirectory]
+AGENTBUILD_01                                README GOV-START | 05   [AGENTS.md rule 1]
 VOPREVIEW_01                                 02 AUD-PREVIEWMIX
 AudioGraphPruner                             02 AUD-PREVIEWMIX
 AudioPreviewMap                              02 AUD-PREVIEWMIX
