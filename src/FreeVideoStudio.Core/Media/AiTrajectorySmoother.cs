@@ -87,6 +87,11 @@ public static class AiTrajectorySmoother
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public List<RawSubjectWaypoint>? RawWaypoints { get; set; }
 
+        [JsonIgnore]
+        public List<double>? UnsureTimesSec { get; set; }
+        [JsonIgnore]
+        public List<double>? CutTimesSec { get; set; }
+
         public (double CropX, double CropY, double CropW, double CropH, double Scale) EvaluateAt(double relSec)
         {
             if (Keyframes.Count == 0)
@@ -131,6 +136,17 @@ public static class AiTrajectorySmoother
             return (last.CropX, last.CropY, last.CropW, last.CropH, last.Scale);
         }
 
+        public (int X, int Y, int W, int H)? EndBox(int sourceW, int sourceH)
+        {
+            if (Keyframes.Count == 0 || sourceW < 2 || sourceH < 2) return null;
+            var k = Keyframes[^1];
+            int x = Math.Clamp((int)Math.Round(k.CropX) / 2 * 2, 0, sourceW - 2);
+            int y = Math.Clamp((int)Math.Round(k.CropY) / 2 * 2, 0, sourceH - 2);
+            int w = Math.Clamp((int)Math.Round(k.CropW) / 2 * 2, 2, sourceW - x);
+            int h = Math.Clamp((int)Math.Round(k.CropH) / 2 * 2, 2, sourceH - y);
+            return (x, y, w, h);
+        }
+        public const string SoftGlideOutTag = "AISOFTZOOM_01";
         public string ToJson()
         {
             return JsonSerializer.Serialize(this, AiTrackingJsonContext.Default.SmoothedTrajectory);
@@ -303,11 +319,19 @@ public static class AiTrajectorySmoother
 
     public const string SmoothingRevision = "AICAMSMOOTH_01";
     public const string FramingRevision = "AIHUDCAMERA_01";
-    public const double PortraitMaxScale = 1.95;
+    public const double MaxZoomLevel = 6.0;
+    public const string MaxZoomTag = "AIZOOMMAX6_01";
+    public const double PortraitMaxScale = MaxZoomLevel;
+    public const string PortraitZoomTag = "AIPORTRAIT_ZOOM_02";
+    public const double FastMoveKeepShare = 0.7;
+    public const string BlurryTag = "ZOOMBLUR_01";
+    public const double SharpZoomAt1080p = 3.5;
+    public static double BlurryFromScale(int sourceH) => SharpZoomAt1080p * Math.Max(1.0, sourceH / 1080.0);
+    public const string FastMoveKeepTag = "AIFASTKEEP_01";
     public const double SafeTargetTop = 0.08;
     public const double SafeTargetBottom = 0.73;
     public const double PreferredTargetY = 0.42;
-    public const double PositionSmoothSec = 0.45;
+    public const double PositionSmoothSec = 0.30;
     public const double PositionSettleSec = 0.25;
     public const double MaxPanPerSec = 450.0;
     public const double ZoomSizeWindowSec = 1.5;
@@ -315,7 +339,14 @@ public static class AiTrajectorySmoother
     public const double ZoomSmoothSec = 0.55;
     public const double MaxZoomPerSec = 1.6;
     public const double SpikeSpeedPerSec = 600.0;
-    public const double MaxFramingDriftFraction = 0.12;
+    public const double MaxFramingDriftFraction = 0.04;
+    public const string CenteringTag = "AICENTER_01";
+    public const string AutoCutTag = "AIAUTOCUT_01";
+    public const double AutoCutLagFraction = 0.25;
+    public const double AutoCutMinShotSec = 1.0;
+    public const double AutoCutGapSec = 0.01;
+    public const string EdgeZoomTag = "AIEDGEZOOM_01";
+    public const double EdgeZoomMaxBoost = 1.5;
     public const double HoldAfterLossSec = 1.0;
     public const double EaseWideSec = 0.8;
     public const double FastMoveSpeed = 235.0;
@@ -327,10 +358,14 @@ public static class AiTrajectorySmoother
     public const string EffectiveScaleTag = "AIZOOMEFFECTIVE_01";
 
     public static double ClarityCap(int sourceW, int sourceH, bool portraitMode)
-        => portraitMode ? PortraitMaxScale : Math.Clamp(Math.Min(sourceW / 560.0, sourceH / 315.0), 1.2, 4.0);
+        => MaxZoomLevel;
+
+    public const double StrengthToZoom = 1.4;
+
+    public const double MinBaseScale = 0.8;
 
     public static double EffectiveBaseScale(double baseScale, int sourceW, int sourceH, bool portraitMode)
-        => Math.Min(Math.Clamp(baseScale, 1.2, 5.0) * 1.4, ClarityCap(sourceW, sourceH, portraitMode));
+        => Math.Min(Math.Clamp(baseScale, MinBaseScale, MaxZoomLevel) * StrengthToZoom, ClarityCap(sourceW, sourceH, portraitMode));
 
     internal static bool IsWobble(int i, int n, bool[] seen, double[] cx, double[] cy, double[] stepSpeed)
     {
@@ -369,7 +404,7 @@ public static class AiTrajectorySmoother
             return result;
         }
 
-        baseScale = Math.Clamp(baseScale, 1.2, 5.0);
+        baseScale = Math.Clamp(baseScale, MinBaseScale, MaxZoomLevel);
         double effectiveBaseScale = EffectiveBaseScale(baseScale, sourceW, sourceH, portraitMode);
         double effectiveMinScale = Math.Clamp(minScale, 1.0, effectiveBaseScale);
         deadbandPercent = Math.Clamp(deadbandPercent, 0.0, 10.0);
@@ -494,10 +529,9 @@ public static class AiTrajectorySmoother
             sizeH[i] = TypicalSizeAround(time, seen, bh, i, ZoomSizeWindowSec, window);
             aimX[i] = cx[i];
             aimY[i] = cy[i];
-            double tightSpan = Math.Max(110.0, Math.Max(sizeH[i] / (SafeTargetBottom - SafeTargetTop), sizeW[i] * (portraitMode ? 3.0 : 1.25)));
-            double bodyFitScale = 1000.0 / tightSpan;
+            double bodyFitScale = BodyFitScale(sizeW[i], sizeH[i], portraitMode);
             double idealScale = Math.Clamp(bodyFitScale, 1.0, effectiveBaseScale);
-            double wideTarget = Math.Max(1.10, effectiveMinScale - 0.15 * fastMove[i]);
+            double wideTarget = Math.Max(Math.Max(1.10, effectiveMinScale - 0.15 * fastMove[i]), FastMoveKeepShare * idealScale);
             wantScale[i] = idealScale - (idealScale - Math.Min(idealScale, wideTarget)) * fastMove[i];
         }
 
@@ -605,6 +639,18 @@ public static class AiTrajectorySmoother
         for (int k = 0; k < m; k++) scale[k] = Math.Clamp(scale[k], 1.0, effectiveBaseScale);
         for (int k = 0; k < m; k++)
             if (!points[k].Visible && points[k].Scale <= 1.001) scale[k] = 1.0;
+        var visibleAt = new bool[m];
+        var edgeX = new double[m];
+        var edgeY = new double[m];
+        for (int k = 0; k < m; k++)
+        {
+            visibleAt[k] = points[k].Visible;
+            edgeX[k] = points[k].X;
+            edgeY[k] = points[k].Y;
+        }
+        var bodyFit = new double[m];
+        for (int k = 0; k < m; k++) bodyFit[k] = BodyFitScale(points[k].W, points[k].H, portraitMode);
+        BoostZoomAtEdges(at, scale, visibleAt, edgeX, edgeY, bodyFit, sourceW, sourceH, effectiveBaseScale);
         for (int k = 1; k < m; k++)
             scale[k] = Math.Min(scale[k], scale[k - 1] + MaxZoomPerSec * (at[k] - at[k - 1]));
         for (int k = m - 2; k >= 0; k--)
@@ -648,26 +694,20 @@ public static class AiTrajectorySmoother
             wantY[k] = (cropY + cropH / 2.0) * 1000.0 / sourceH;
         }
 
-        var camX = (double[])wantX.Clone();
-        var camY = (double[])wantY.Clone();
-        SmoothBothWays(at, camX, PositionSmoothSec);
-        SmoothBothWays(at, camY, PositionSmoothSec);
-        HoldInsideDeadZone(camX, camY, (deadbandPercent / 100.0) * 1000.0);
-        LimitRate(at, camX, camY, MaxPanPerSec);
-        SmoothBothWays(at, camX, PositionSettleSec);
-        SmoothBothWays(at, camY, PositionSettleSec);
+        var camX = new double[m];
+        var camY = new double[m];
+        double deadZone = (deadbandPercent / 100.0) * 1000.0;
+        var cutAt = PlanAutoCuts(at, wantX, wantY, scale, visibleAt, deadZone, camX, camY);
 
-        for (int k = 0; k < m; k++)
+        AiTrackingKeyframe Frame(double time, double camCenterX, double camCenterY, double zoom, int k)
         {
             double drift = MaxFramingDriftFraction * 1000.0 / scale[k];
-            double centerX = Math.Clamp(camX[k], wantX[k] - drift, wantX[k] + drift);
-            double centerY = Math.Clamp(camY[k], wantY[k] - drift, wantY[k] + drift);
-
-            double cropW = sourceW / scale[k];
-            double cropH = sourceH / scale[k];
+            double centerX = Math.Clamp(camCenterX, wantX[k] - drift, wantX[k] + drift);
+            double centerY = Math.Clamp(camCenterY, wantY[k] - drift, wantY[k] + drift);
+            double cropW = sourceW / zoom;
+            double cropH = sourceH / zoom;
             double cropX = Math.Clamp((centerX / 1000.0) * sourceW - cropW / 2.0, 0.0, Math.Max(0.0, sourceW - cropW));
             double cropY = Math.Clamp((centerY / 1000.0) * sourceH - cropH / 2.0, 0.0, Math.Max(0.0, sourceH - cropH));
-
             var target = points[k];
             if (target.Visible)
             {
@@ -675,19 +715,177 @@ public static class AiTrajectorySmoother
                 double halfHeight = target.H * sourceH / 2000.0;
                 cropY = SafeVerticalCrop(cropY, targetY, targetY - halfHeight, targetY + halfHeight, cropH, sourceH);
             }
-            result.Keyframes.Add(new AiTrackingKeyframe
+            return new AiTrackingKeyframe
             {
-                TimeSec = Math.Round(at[k], 3),
+                TimeSec = Math.Round(time, 3),
                 CropX = Math.Round(cropX, 1),
                 CropY = Math.Round(cropY, 1),
                 CropW = Math.Round(cropW, 1),
                 CropH = Math.Round(cropH, 1),
-                Scale = Math.Round(scale[k], 2),
+                Scale = Math.Round(zoom, 2),
                 Visible = points[k].Visible
-            });
+            };
         }
 
+        for (int k = 0; k < m; k++)
+        {
+            if (k > 0 && cutAt[k])
+            {
+                double cutTime = Math.Round((at[k - 1] + at[k]) / 2.0, 2);
+                if (cutTime - AutoCutGapSec > at[k - 1] + AutoCutGapSec && cutTime < at[k] - AutoCutGapSec)
+                {
+                    double share = (cutTime - at[k - 1]) / (at[k] - at[k - 1]);
+                    double zoomAtCut = scale[k - 1] + (scale[k] - scale[k - 1]) * share;
+                    result.Keyframes.Add(Frame(cutTime - AutoCutGapSec, camX[k - 1], camY[k - 1], zoomAtCut, k - 1));
+                    result.Keyframes.Add(Frame(cutTime, camX[k], camY[k], zoomAtCut, k));
+                }
+            }
+            result.Keyframes.Add(Frame(at[k], camX[k], camY[k], scale[k], k));
+        }
+        result.CutTimesSec = new List<double>();
+        for (int k = 1; k < m; k++)
+            if (cutAt[k]) result.CutTimesSec.Add(Math.Round((at[k - 1] + at[k]) / 2.0, 2));
+
         return result;
+    }
+
+    public static string CenteringSummary(SmoothedTrajectory path)
+    {
+        var ci = CultureInfo.InvariantCulture;
+        double worst = 0.0, worstX = 0.0, worstY = 0.0, worstAt = 0.0;
+        if (path.RawWaypoints != null && path.SourceW > 0 && path.SourceH > 0)
+        {
+            foreach (var wp in path.RawWaypoints)
+            {
+                if (!wp.Visible || wp.Cx is not int cx || wp.Cy is not int cy) continue;
+                var c = path.EvaluateExportCrop(wp.Time, path.SourceW, path.SourceH);
+                if (c.W <= 0 || c.H <= 0) continue;
+                double offX = (cx * path.SourceW / 1000.0 - c.X) / c.W - 0.5;
+                double offY = (cy * path.SourceH / 1000.0 - c.Y) / c.H - PreferredTargetY;
+                double off = Math.Max(Math.Abs(offX), Math.Abs(offY));
+                if (off > worst) { worst = off; worstX = offX; worstY = offY; worstAt = wp.Time; }
+            }
+        }
+        var cuts = path.CutTimesSec ?? new List<double>();
+        string cutList = cuts.Count == 0 ? "none" : string.Join(", ", cuts.ConvertAll(t => t.ToString("0.00", ci)));
+        return $"{CenteringTag}: auto cuts={cuts.Count} ({cutList}); most off-centre at {worstAt.ToString("0.0", ci)} s: x {(worstX * 100).ToString("+0;-0;0", ci)}%, y {(worstY * 100).ToString("+0;-0;0", ci)}% of the box.";
+    }
+
+    internal static double BodyFitScale(double boxW, double boxH, bool portraitMode)
+    {
+        double tightSpan = Math.Max(110.0, Math.Max(boxH / (SafeTargetBottom - SafeTargetTop), boxW * (portraitMode ? 3.0 : 1.25)));
+        return 1000.0 / tightSpan;
+    }
+
+    internal static void BoostZoomAtEdges(double[] time, double[] scale, bool[] visible, double[] x, double[] y,
+        double[] bodyFit, int sourceW, int sourceH, double normalScale)
+    {
+        int n = scale.Length;
+        double ceiling = Math.Min(MaxZoomLevel, normalScale * EdgeZoomMaxBoost);
+        var boosted = (double[])scale.Clone();
+        for (int k = 0; k < n; k++)
+        {
+            if (!visible[k] || scale[k] <= 1.001) continue;
+            double side = Math.Max(1.0, Math.Min(x[k], 1000.0 - x[k]));
+            double needX = 1000.0 / (2.0 * side);
+            double fitUp = Math.Max(1.0, y[k]) / PreferredTargetY;
+            double fitDown = Math.Max(1.0, 1000.0 - y[k]) / (1.0 - PreferredTargetY);
+            double needY = 1000.0 / Math.Min(fitUp, fitDown);
+            double need = Math.Max(needX, needY);
+            if (need <= scale[k]) continue;
+            double cap = Math.Min(ceiling, bodyFit[k]);
+            if (cap <= scale[k]) continue;
+            boosted[k] = Math.Min(need, cap);
+        }
+        for (int k = 1; k < n; k++)
+            if (visible[k]) boosted[k] = Math.Max(boosted[k], boosted[k - 1] - MaxZoomPerSec * (time[k] - time[k - 1]));
+        for (int k = n - 2; k >= 0; k--)
+            if (visible[k]) boosted[k] = Math.Max(boosted[k], boosted[k + 1] - MaxZoomPerSec * (time[k + 1] - time[k]));
+        for (int k = 0; k < n; k++)
+        {
+            if (!visible[k]) continue;
+            double cap = Math.Max(scale[k], Math.Min(ceiling, bodyFit[k]));
+            scale[k] = Math.Clamp(boosted[k], scale[k], cap);
+        }
+    }
+
+    internal static bool[] PlanAutoCuts(double[] time, double[] wantX, double[] wantY, double[] scale, bool[] visible,
+        double deadZone, double[] camX, double[] camY)
+    {
+        int n = time.Length;
+        var cut = new bool[n];
+        var refused = new bool[n];
+        for (int round = 0; round <= n; round++)
+        {
+            int start = 0;
+            for (int k = 1; k <= n; k++)
+            {
+                if (k < n && !cut[k]) continue;
+                FollowShot(time, wantX, wantY, deadZone, camX, camY, start, k);
+                start = k;
+            }
+
+            int worst = -1;
+            double worstLag = AutoCutLagFraction;
+            for (int k = 0; k < n; k++)
+            {
+                if (!visible[k] || refused[k]) continue;
+                double box = 1000.0 / scale[k];
+                double lag = Math.Max(Math.Abs(camX[k] - wantX[k]), Math.Abs(camY[k] - wantY[k])) / box;
+                if (k > 0 && visible[k - 1] && !cut[k])
+                {
+                    double stepBox = 1000.0 / Math.Min(scale[k], scale[k - 1]);
+                    double jump = Math.Max(Math.Abs(wantX[k] - wantX[k - 1]), Math.Abs(wantY[k] - wantY[k - 1])) / stepBox;
+                    lag = Math.Max(lag, jump / 2.0);
+                }
+                if (lag > worstLag) { worstLag = lag; worst = k; }
+            }
+            if (worst < 0) break;
+
+            int shotStart = worst, shotEnd = worst + 1;
+            while (shotStart > 0 && !cut[shotStart]) shotStart--;
+            while (shotEnd < n && !cut[shotEnd]) shotEnd++;
+            double shotFrom = shotStart == 0 ? time[0] : (time[shotStart - 1] + time[shotStart]) / 2.0;
+            double shotTo = shotEnd >= n ? time[n - 1] : (time[shotEnd - 1] + time[shotEnd]) / 2.0;
+            double needBefore = shotStart == 0 ? AutoCutMinShotSec / 2.0 : AutoCutMinShotSec;
+            double needAfter = shotEnd >= n ? AutoCutMinShotSec / 2.0 : AutoCutMinShotSec;
+            int best = -1;
+            double bestStep = 0.0;
+            for (int j = shotStart + 1; j < shotEnd; j++)
+            {
+                if (Math.Abs(time[j] - time[worst]) > AutoCutMinShotSec) continue;
+                if (!visible[j] || !visible[j - 1]) continue;
+                double cutTime = (time[j - 1] + time[j]) / 2.0;
+                if (cutTime - shotFrom < needBefore - 1e-9 || shotTo - cutTime < needAfter - 1e-9) continue;
+                double box = 1000.0 / Math.Min(scale[j], scale[j - 1]);
+                double step = Math.Max(Math.Abs(wantX[j] - wantX[j - 1]), Math.Abs(wantY[j] - wantY[j - 1])) / box;
+                if (step > bestStep) { bestStep = step; best = j; }
+            }
+            if (best < 0) { refused[worst] = true; continue; }
+            cut[best] = true;
+        }
+        return cut;
+    }
+
+    private static void FollowShot(double[] time, double[] wantX, double[] wantY, double deadZone,
+        double[] camX, double[] camY, int from, int to)
+    {
+        int count = to - from;
+        if (count <= 0) return;
+        var t = new double[count];
+        var x = new double[count];
+        var y = new double[count];
+        Array.Copy(time, from, t, 0, count);
+        Array.Copy(wantX, from, x, 0, count);
+        Array.Copy(wantY, from, y, 0, count);
+        SmoothBothWays(t, x, PositionSmoothSec);
+        SmoothBothWays(t, y, PositionSmoothSec);
+        HoldInsideDeadZone(x, y, deadZone);
+        LimitRate(t, x, y, MaxPanPerSec);
+        SmoothBothWays(t, x, PositionSettleSec);
+        SmoothBothWays(t, y, PositionSettleSec);
+        Array.Copy(x, 0, camX, from, count);
+        Array.Copy(y, 0, camY, from, count);
     }
 
     private static double SafeVerticalCrop(double cropY, double center, double head, double feet, double cropH, int sourceH)

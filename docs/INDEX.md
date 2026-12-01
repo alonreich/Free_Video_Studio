@@ -43,7 +43,8 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   AiCameraSmoothnessTests.cs                 01 TL-AITRACKING (AICAMSMOOTH_01)
   AiSetup.cs                                 04 UI-AIMODE | 10 SYS-AICAPABILITY (AICAPABILITY_01)
   AiModeTests.cs                             04 UI-AIMODE
-  AiSubjectPickerWindow.axaml(.cs/.Correction.cs/.FrameView.cs/.FinalShot.cs) 04 UI-AIZOOM (AIPICKERELLIPSE_01, AIZOOMWIZARD_01/02, AIPICKFOCUS_01, AIPICKZOOM_01, AIPICKNEXT_01, AIPICKSIZE_01, AIPICKPORTRAIT_01, AIPICKSHOT_01) | 10
+  AiSubjectPickerWindow.axaml(.cs/.Correction.cs/.FrameView.cs/.FinalShot.cs/.Session.cs/.Pictures.cs) 04 UI-AIZOOM (AIPICKERELLIPSE_01, AIZOOMWIZARD_01/02, AIPICKFOCUS_01, AIPICKZOOM_01, AIPICKNEXT_01, AIPICKSIZE_01, AIPICKPORTRAIT_01, AIPICKSHOT_01, AIONESCREEN_01, AIPICKPICS_01, AIUNSUREASK_01) | 10
+  AiZoomReviewPanel.cs                       04 UI-AIZOOM (AIREVIEWPANEL_01)
   AiZoomPreviewModalWindow.cs                04 UI-AIZOOM (AIPREVIEW_01)
 ⚠ AiTrajectorySmoother.cs                    01 03
   AGENTS.md                                  GOV | README.md §0 (pointer only, ONBOARD_01)
@@ -133,7 +134,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   ExportTimingTag.cs                         03
   FfmpegDiagnosticCollector.cs               03
   ConfirmFlyoutGate.cs                       04 UI-SAFEGUARDS (CONFIRMFLYOUT_01)
-  FloatingNotice.cs                          04
+  FloatingNotice.cs                          04 (NOTICEREAD_01, NOTICESTACK_01)
 ⚠ FluidVolumeSlider.cs                       02 04
   FramePtsProbe.cs                           03
 ⚠ GeminiTrackingService.cs                   01 03 04 10
@@ -555,7 +556,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
 ⚠ CropToolWindow.MagicWand.cs                04 01 08
   MainViewModel.cs                           04 08
   MemeAssets.cs                              03
-  ZoomBoxSnap.cs                             01 TL-ZOOM (ZOOMSNAP_01)
+  ZoomBoxSnap.cs                             01 TL-ZOOM | 04 UI-GRANULAR (ZOOMSNAP_02; ZOOMSNAP_01 retired)
   PreviewKeySeek.cs                          04 UI-GRANULAR (ARROWSTEP_01)
   FinalLayoutPreview.cs                      04 UI-GRANULAR (FINALLAYOUT_01)
   HudSnapshots.cs                            04 UI-GRANULAR (HUDSNAP_01 HudSnapshotPlan, HudSnapshotSet, HudSnapshotWorker)
@@ -632,7 +633,7 @@ Full paths: see each spec's Code Mini-Map.
 ```
 TRIMAPPLY_01                                 06 PROJ-CLOSEGUARD | 07   [ProjectSession.ApplyTrimMarks]
 BAKGUARD_01                                  06 PROJ-DISK   [ProjectStore.LiveFileIsReadable]
-LOCKREAD_02                                  05 SYS-STORAGE (crop cascade) | 05 SYS-RECOVERY   [AtomicJsonFile.ReadObjectWhenAvailable, CropConfigStore, RecoveryManager, MaskOverlayManager]
+LOCKREAD_02                                  05 SYS-RECOVERY (crop cascade)   [AtomicJsonFile.ReadObjectWhenAvailable, CropConfigStore, RecoveryManager, MaskOverlayManager]
 RECENTASYNC_01                               06 PROJ-DISK | 06 PROJ-RECENT   [MainWindow.FillOpenRecentMenuAsync]
 ZOOMSNAP_01                                  01 TL-ZOOM
 AIPICKFOCUS_01                               04 UI-AIZOOM
@@ -1756,6 +1757,8 @@ SPLICE_03                                    02 AUD-MASTERING
 CLIPLEVEL_01                                 02 AUD-MASTERING
 MergerMatchClipLoudness                      02 AUD-MASTERING
 PREVIEWMIX_01                                02 AUD-PREVIEWMIX
+PREVIEWMIXRANGE_01                           02 AUD-PREVIEWMIX   [MainWindow.MixCovers / MixAudible]
+SECRETSDIR_01                                09   [CodeSigning.SecretsDirectory / ResolveSecretsDirectory]
 VOPREVIEW_01                                 02 AUD-PREVIEWMIX
 AudioGraphPruner                             02 AUD-PREVIEWMIX
 AudioPreviewMap                              02 AUD-PREVIEWMIX
@@ -1826,6 +1829,43 @@ AIPICKZOOM_01                                04 UI-AIZOOM   [AiSubjectPickerWind
 AIPICKNEXT_01                                04 UI-AIZOOM   [AiSubjectPickerWindow.OnNextImageClickedAsync]
 AIPICKSIZE_01                                04 UI-AIZOOM   [AiSubjectPickerWindow.ShowOverAsync]
 AIPICKPORTRAIT_01                            04 UI-AIZOOM   [AiSubjectPickerWindow.PortraitViewAspect]
+AIONESCREEN_01                               04 UI-AIZOOM   [AiSubjectPickerWindow.Session.cs, GranularSpeedEditorWindow.ReviewInPickerAsync]
+AIPICKCANCEL_01                              04 UI-AIZOOM   [AiSubjectPickerWindow.Session.cs]
+AIREVIEWPANEL_01                             04 UI-AIZOOM   [AiZoomReviewPanel.cs]
+AIZOOMSTART_02                               04 UI-AIZOOM   [AiZoomStartWindow.AskAsync]
+AISPLITONE_01                                04 UI-AIZOOM   [GranularSpeedEditorWindow.OfferSplitForAiZoomAsync]
+AIPICKSNAPZOOM_01                            04 UI-AIZOOM   [AiSubjectPickerWindow.FrameView.cs]
+AIPICKKEYS_01                                04 UI-AIZOOM   [AiSubjectPickerWindow.OnFrameKeyDown]
+AIPICKSUGGEST_01                             04 UI-AIZOOM   [AiSubjectPickerWindow.SelectSuggestion]
+AIPICKZOOMLEVEL_01                           04 UI-AIZOOM   [AiSubjectPickerWindow.FinalShot.cs]
+AIPICKZOOMSUGGEST_01                         04 UI-AIZOOM   [AiSubjectPickerWindow.SuggestedZoom]
+AIPICKPICS_01                                04 UI-AIZOOM   [AiSubjectPickerWindow.Pictures.cs]
+AIPICKREFRESH_01                             04 UI-AIZOOM   [AiSubjectPickerWindow.OnRefreshClickedAsync]
+AIUNSUREASK_01                               04 UI-AIZOOM   [AiSubjectPickerWindow.AskAboutUnsureSpotsAsync]
+AILOCALQUICK_01                              04 UI-AIZOOM   [LocalTrackingService.DiscoverLocalSubjectsAsync]
+AILOCALPICS_01                               04 UI-AIZOOM   [GeminiTrackingService.LocalPictureCount]
+LOCALUNSURE_01                               01 TL-LOCALTRACK   [LocalTrackingMath.UnsureSpots]
+LOCALAIWARM_01                               04 UI-AIZOOM | 10 SYS-LOCALAI   [LocalAiPackService.WarmUpAsync]
+AIZOOMMODELS_01                              04 UI-AIZOOM   [AiZoomStartWindow.cs AiZoomModels, AppSettings.AiZoomModelChoice]
+AITRACKKEYS_01                               04 UI-AIZOOM   [GranularSpeedEditorWindow.HandleKeyWhileAiTracking]
+ZOOMBTNS_01                                  04 UI-GRANULAR   [code-only: GranularSpeedEditorWindow.axaml]
+AIPORTRAIT_ZOOM_02                           01   [AiTrajectorySmoother.PortraitMaxScale]
+AIFASTKEEP_01                                01   [AiTrajectorySmoother.FastMoveKeepShare]
+AICENTER_01                                  01 TL-AITRACKING   [AiTrajectorySmoother.MaxFramingDriftFraction / CenteringSummary]
+AIAUTOCUT_01                                 01 TL-AITRACKING | 03 FFM-ZOOMGRAPH   [AiTrajectorySmoother.PlanAutoCuts]
+AIEDGEZOOM_01                                01 TL-AITRACKING   [AiTrajectorySmoother.BoostZoomAtEdges]
+AIZOOMMAX6_01                                01 TL-AITRACKING   [AiTrajectorySmoother.MaxZoomLevel]
+AISOFTZOOM_01                                01 TL-AITRACKING | 03 FFM-ZOOMGRAPH | 04 UI-AIZOOM   [SmoothedTrajectory.EndBox / GranularSpeedBuilder.GlideOutConfig / ZoomPreviewSimulator.GlideOutSegment]
+AIPICKTEXT_02                                04 UI-AIZOOM   [AiSubjectPickerWindow.PickHeadline / PickerTitle]
+AIPICKNEXT_02                                04 UI-AIZOOM   [AiSubjectPickerWindow.OnNextImageClickedAsync / CenteredSliderClass]
+AIREVIEWPANEL_02                             04 UI-AIZOOM   [AiZoomReviewPanel.CropAspect / SoftZoomChanged]
+SPEEDPANE_02                                 04 UI-GRANULAR   [GranularSpeedEditorWindow.SpeedBlocksHeader / ShowStatusInGuide]
+ZOOMSNAP_02                                  04 UI-GRANULAR   [ZoomBoxSnap.Snap / SnapResize]
+ZOOMSNAP_03                                  04 UI-GRANULAR   [GranularSpeedEditorWindow.UpdateZoomHoverGuides, SnapAllowed]
+ZOOMBLUR_01                                  04 UI-GRANULAR | 01   [AiTrajectorySmoother.BlurryFromScale]
+AIPICKBLUR_01                                04 UI-AIZOOM   [AiSubjectPickerWindow.LayoutBlurScale]
+LOCALRETRACK_01                              01 TL-LOCALTRACK   [LocalSubjectTracker.RetrackAroundAsync]
+NOTICESTACK_01                               04   [FloatingNotice.StackTops, TryMerge]
 LAYOUTLOOP_02                                04 UI-GRANULAR   [code-only: GranularSpeedEditorWindow.axaml.cs — same defect as LAYOUTLOOP_01]
 EDGEGUARD_01                                 01 TL-MARKERS   [code-only: GranularSpeedEditorWindow.axaml.cs]
 DRAGCOST_01                                  04 UI-GRANULAR   [code-only: GranularSpeedEditorWindow.axaml.cs]

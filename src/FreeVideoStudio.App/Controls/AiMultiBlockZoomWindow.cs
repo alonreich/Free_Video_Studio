@@ -54,7 +54,7 @@ public sealed class AiMultiBlockZoomWindow : Window
         _u1Key = u1Key;
         _u2Key = u2Key;
 
-        Title = "AI Smart Zoom — Multi-Block Setup";
+        Title = "AI Zoom · Zoom several blocks";
         Width = 640;
         MaxHeight = 720;
         SizeToContent = SizeToContent.Height;
@@ -74,15 +74,15 @@ public sealed class AiMultiBlockZoomWindow : Window
         });
         root.Children.Add(new TextBlock
         {
-            Text = "Each block tracks its own target and stays inside one clip/segment. Existing zooms stay unchecked unless you opt in to replace them. Nothing changes until you press ACCEPT & APPLY.",
+            Text = "Each block follows its own target. Blocks that already have a zoom stay unticked. Nothing changes until you press Keep.",
             TextWrapping = TextWrapping.Wrap,
             [!TextBlock.FontSizeProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("AppFontSize12"),
             Foreground = ThemeResources.Brush(this, "AppTextSecondaryBrush", Brushes.Gray),
         });
 
         var selectActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var pickEmptyBtn = new Button { Content = "Select blocks without zoom", Classes = { "Secondary" } };
-        var pickAllBtn = new Button { Content = "Select all eligible (incl. replace)", Classes = { "Secondary" } };
+        var pickEmptyBtn = new Button { Content = "Select blocks without a zoom", Classes = { "Secondary" } };
+        var pickAllBtn = new Button { Content = "Select all", Classes = { "Secondary" } };
         var clearBtn = new Button { Content = "Clear all", Classes = { "Secondary" } };
         selectActions.Children.Add(pickEmptyBtn);
         selectActions.Children.Add(pickAllBtn);
@@ -144,8 +144,8 @@ public sealed class AiMultiBlockZoomWindow : Window
             _localFreeCheck = new CheckBox
             {
                 Content = neuralPackReady
-                    ? "Use the free PC AI on your graphics card instead of cloud AI (nothing sent online)"
-                    : $"Use the free PC AI on your graphics card (one-time download{(AiSetup.PackSizeText().Length > 0 ? ", " + AiSetup.PackSizeText() : string.Empty)})",
+                    ? "Use the Local AI Model (100% Free, nothing is sent online)"
+                    : $"Use the Local AI Model (100% Free, one-time download{(AiSetup.PackSizeText().Length > 0 ? ", " + AiSetup.PackSizeText() : string.Empty)})",
                 IsChecked = false,
             };
             _localFreeCheck.IsCheckedChanged += (_, _) => UpdateSummary();
@@ -160,7 +160,7 @@ public sealed class AiMultiBlockZoomWindow : Window
         };
         root.Children.Add(_summaryText);
 
-        var cancelBtn = new Button { Content = "Cancel", IsCancel = true, Classes = { "Secondary" } };
+        var cancelBtn = new Button { Content = AiZoomReviewPanel.CancelText, IsCancel = true, Classes = { "Secondary" } };
         _startBtn = new Button { Content = "Start selected blocks", IsDefault = true, MinWidth = 170, Classes = { "Primary" } };
         cancelBtn.Click += (_, _) => Close();
         _startBtn.Click += (_, _) =>
@@ -197,7 +197,7 @@ public sealed class AiMultiBlockZoomWindow : Window
         root.Children.Add(buttons);
 
         UpdateSummary();
-        Content = DialogChrome.Wrap(this, "Multi-Block AI Smart Zoom", root);
+        Content = DialogChrome.Wrap(this, "AI Zoom · Zoom several blocks", root);
         DialogFit.Apply(this);
     }
 

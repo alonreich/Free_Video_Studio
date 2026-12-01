@@ -61,17 +61,17 @@
                                 <StackPanel VerticalAlignment="Center" Spacing="2">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <Border Width="8" Height="8" CornerRadius="4" Background="{DynamicResource AppSuccessBrush}" VerticalAlignment="Center"/>
-                                        <TextBlock Text="AI SMART ZOOM PREVIEW" Foreground="{DynamicResource AppAccentBrush}" FontWeight="Bold" FontSize="{DynamicResource AppFontSize12}"/>
+                                        <TextBlock Text="AI ZOOM PREVIEW" Foreground="{DynamicResource AppAccentBrush}" FontWeight="Bold" FontSize="{DynamicResource AppFontSize12}"/>
                                     </StackPanel>
-                                    <TextBlock Text="Review camera tracking motion. Playhead stops at end of block." Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize11}"/>
+                                    <TextBlock Text="Check the camera follows the right target." Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize11}"/>
                                     <TextBlock Name="AiTrackingUsageText" IsVisible="False" Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="{DynamicResource AppFontSize11}" TextWrapping="Wrap" MaxWidth="560" Margin="0,4,0,0"/>
                                     <TextBlock Name="AiTrackingAllowanceText" IsVisible="False" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize10}" TextWrapping="Wrap" MaxWidth="560"/>
                                 </StackPanel>
 
                                 <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                    <Button Name="AiTrackingReplayBtn" Classes="Secondary" Content="▶ REPLAY" MinWidth="100" MinHeight="36" Cursor="Hand" ToolTip.Tip="Replays the tracked block from the beginning."/>
-                                    <Button Name="AiTrackingDiscardBtn" Classes="Danger" Content="DISCARD" MinWidth="90" MinHeight="36" Cursor="Hand" ToolTip.Tip="Throws this AI zoom away. Your block stays as it was."/>
-                                    <Button Name="AiTrackingAcceptBtn" Classes="Success" Content="ACCEPT &amp; APPLY" MinWidth="130" MinHeight="36" Cursor="Hand" ToolTip.Tip="Keeps this AI zoom on the block. Ctrl+Z takes it off again."/>
+                                    <Button Name="AiTrackingReplayBtn" Classes="Secondary" Content="▶ Replay" MinWidth="100" MinHeight="36" Cursor="Hand" ToolTip.Tip="Replays the tracked block from the beginning."/>
+                                    <Button Name="AiTrackingDiscardBtn" Classes="Danger" Content="Discard" MinWidth="90" MinHeight="36" Cursor="Hand" ToolTip.Tip="Throws this AI zoom away. Your block stays as it was."/>
+                                    <Button Name="AiTrackingAcceptBtn" Classes="Success" Content="Keep" MinWidth="130" MinHeight="36" Cursor="Hand" ToolTip.Tip="Keeps this AI zoom on the block. Ctrl+Z takes it off again."/>
                                 </StackPanel>
                             </StackPanel>
                         </Border>
@@ -248,15 +248,12 @@
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6"
                                 HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <Button Name="AiCommentaryBtn" Classes="Primary" Content="AI CAPTIONS" MinWidth="140"
-                                HorizontalContentAlignment="Center"
-                                ToolTip.Tip="Writes on-screen AI commentary captions that light up word by word (does not create a voice). Requires online AI. You see a preview before anything is kept."/>
-                        <Button Name="AiSmartZoomBtn" Classes="Primary" Content="🎯 AI SMART ZOOM" MinWidth="140"
-                                HorizontalContentAlignment="Center"
-                                ToolTip.Tip="The camera zooms in and follows one person or thing through the selected block. You see a preview before anything is kept."/>
-                        <Button Name="ZoomSegmentBtn" Classes="ZoomAction" Content="🔍 ZOOM BY HAND" MinWidth="140"
+                        <Button Name="ZoomSegmentBtn" Classes="ZoomAction" Content="ZOOM/CROP" Width="150"
                                 HorizontalContentAlignment="Center"
                                 ToolTip.Tip="Draw a zoom (punch-in) box. If no speed block is selected, one is created for you at normal speed."/>
+                        <Button Name="AiCommentaryBtn" Classes="Primary" Content="AI CAPTIONS" Width="150"
+                                HorizontalContentAlignment="Center"
+                                ToolTip.Tip="Writes on-screen AI commentary captions that light up word by word (does not create a voice). Requires online AI. You see a preview before anything is kept."/>
                     </StackPanel>
                 </Grid>
 
@@ -312,7 +309,10 @@
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6"
                                 HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <Button Name="DeletePartsBtn" Classes="Danger" MinWidth="140"
+                        <Button Name="AiSmartZoomBtn" Classes="Primary" Content="AI ZOOM" Width="150"
+                                HorizontalContentAlignment="Center"
+                                ToolTip.Tip="The camera zooms in and follows one person or thing through the selected block. You see a preview before anything is kept."/>
+                        <Button Name="DeletePartsBtn" Classes="Danger" Width="150"
                                 HorizontalContentAlignment="Center"
                                 ToolTip.Tip="DELETE ENTIRE SCENE FROM THE VIDEO">
                             <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center" HorizontalAlignment="Center">
@@ -330,29 +330,10 @@
 
             <Border Grid.Column="1" MinWidth="280" MaxWidth="360" Background="{DynamicResource AppPanelBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1,0,0,0" Padding="12">
                 <Grid RowDefinitions="Auto, Auto, Auto, *, Auto, Auto, Auto, Auto">
-                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,5">
-                        <TextBlock Grid.Column="0" Text="SPEED BLOCKS" Foreground="{DynamicResource AppAccentBrush}" FontSize="{DynamicResource AppFontSize13}" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                        <TextBlock Grid.Column="0" Name="SegmentCountLabel" Text="SPEED BLOCKS (0)" Foreground="{DynamicResource AppAccentBrush}" FontSize="{DynamicResource AppFontSize13}" FontWeight="Bold" VerticalAlignment="Center"/>
                         <Button Grid.Column="1" Name="HelpButton" Content="?" MinWidth="{DynamicResource AppSpeedPresetMinWidth}" MinHeight="{DynamicResource AppButtonMinHeight}" Padding="0" FontWeight="Bold" Classes="Secondary" AutomationProperties.Name="Open speed editor help" ToolTip.Tip="New here? Click for simple step-by-step help."/>
                     </Grid>
-                    <TextBlock Grid.Row="1" Name="SegmentCountLabel" Text="No blocks" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize11}" Margin="0,0,0,8"/>
-                    <Border Grid.Row="2" Background="{DynamicResource AppSurfaceBrush}" CornerRadius="4" Padding="8,6" Margin="0,0,0,10">
-                        <StackPanel Spacing="4">
-                            <TextBlock Text="WHAT THE COLOURS MEAN" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize9}" FontWeight="Bold"/>
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <Border MinWidth="14" MinHeight="14" CornerRadius="3" Background="{DynamicResource AppSuccessBrush}" VerticalAlignment="Center"/>
-                                <TextBlock Text="Green = faster than normal" Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="{DynamicResource AppFontSize9}" VerticalAlignment="Center"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <Border MinWidth="14" MinHeight="14" CornerRadius="3" Background="{DynamicResource AppSpeedSlowBrush}" VerticalAlignment="Center"/>
-                                <TextBlock Text="Red = slower than normal" Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="{DynamicResource AppFontSize9}" VerticalAlignment="Center"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <Border MinWidth="14" MinHeight="14" CornerRadius="3" Background="{DynamicResource AppAccentBrush}" VerticalAlignment="Center"/>
-                                <TextBlock Text="Blue = frozen (still) frame" Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="{DynamicResource AppFontSize9}" VerticalAlignment="Center"/>
-                            </StackPanel>
-                            <TextBlock Text="Brighter colour = stronger effect." Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize9}" FontStyle="Italic" TextWrapping="Wrap"/>
-                        </StackPanel>
-                    </Border>
                     <Border Grid.Row="3" Background="{DynamicResource AppSurfaceBrush}" CornerRadius="4" Padding="3">
                         <ListBox Name="SegmentsPanel" Background="Transparent" BorderThickness="0" Margin="0,2,0,2">
                             <ListBox.Styles>
@@ -368,22 +349,8 @@
                             </ListBox.ItemsPanel>
                         </ListBox>
                     </Border>
-                    <Border Grid.Row="4" Background="{DynamicResource AppSurfaceBrush}" CornerRadius="4"
-                            Padding="8,6" Margin="0,10,0,8">
-                        <StackPanel Spacing="3">
-                            <TextBlock Text="STATUS" Foreground="{DynamicResource AppTextMutedBrush}"
-                                       FontSize="{DynamicResource AppFontSize9}" FontWeight="Bold"/>
-                            <ScrollViewer MaxHeight="72" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                <TextBlock Name="BottomStatusLabel"
-                                           Text="Set speed, then press MARK END to create a block. Start is auto-inferred."
-                                           Foreground="{DynamicResource AppTextPrimaryBrush}"
-                                           FontSize="{DynamicResource AppFontSize11}"
-                                           TextWrapping="Wrap"/>
-                            </ScrollViewer>
-                        </StackPanel>
-                    </Border>
 
-                    <Grid Grid.Row="5" ColumnDefinitions="*,*" Margin="0,0,0,8">
+                    <Grid Grid.Row="5" ColumnDefinitions="*,*" Margin="0,10,0,8">
                         <Button Name="UndoBtn" Grid.Column="0" Classes="Secondary" IsEnabled="False"
                                 Margin="0,0,4,0"
                                 HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
@@ -395,15 +362,6 @@
                                 Content="&#x21B7; REDO" FontSize="{DynamicResource AppFontSize11}"
                                 ToolTip.Tip="Redo the change you just undid (Ctrl+Y)"/>
                     </Grid>
-
-                    <Border Grid.Row="6" Background="{DynamicResource AppSurfaceBrush}" CornerRadius="4"
-                            Padding="8,5" Margin="0,0,0,8">
-                        <TextBlock Name="UndoHintText"
-                                   Text="Every change can be taken back with Ctrl+Z"
-                                   Foreground="{DynamicResource AppTextMutedBrush}"
-                                   FontSize="{DynamicResource AppFontSize10}"
-                                   TextWrapping="Wrap" TextAlignment="Center"/>
-                    </Border>
 
                     <StackPanel Grid.Row="7" Orientation="Vertical" Spacing="8" Margin="0,0,0,0" HorizontalAlignment="Stretch">
                         <Button Name="RemoveZoomBtn" Classes="ZoomAction" Content="🔍 REMOVE ZOOM" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" IsVisible="False" ToolTip.Tip="Take the zoom off this block. The block itself and its speed stay exactly as they are."/>
@@ -517,14 +475,14 @@
                         <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
                             <ProgressBar IsIndeterminate="True" Width="26" Height="26" VerticalAlignment="Center" Foreground="{DynamicResource AppAccentBrush}"/>
                             <StackPanel Spacing="2">
-                                <TextBlock Text="AI SMART ZOOM" FontSize="{DynamicResource AppFontSize18}"
+                                <TextBlock Text="AI ZOOM" FontSize="{DynamicResource AppFontSize18}"
                                            FontWeight="Bold" Foreground="{DynamicResource AppTextPrimaryBrush}"/>
-                                <TextBlock Text="Finding who to follow and working out the camera moves. You can cancel at any time."
+                                <TextBlock Text="Finding who to follow and working out the camera moves. Press Cancel or Esc to stop."
                                            FontSize="{DynamicResource AppFontSize12}" Foreground="{DynamicResource AppTextMutedBrush}"/>
                             </StackPanel>
                         </StackPanel>
-                        <Button Name="AiTrackingCancelBtn" Grid.Column="2" Classes="Danger" Content="CANCEL" MinWidth="100" MinHeight="36"
-                                HorizontalAlignment="Right" Cursor="Hand" ToolTip.Tip="Stops AI Smart Zoom. Your block stays as it was."/>
+                        <Button Name="AiTrackingCancelBtn" Grid.Column="2" Classes="Danger" Content="Cancel" MinWidth="100" MinHeight="36"
+                                HorizontalAlignment="Right" Cursor="Hand" ToolTip.Tip="Stops AI Zoom. Your block stays as it was."/>
                     </Grid>
 
                     <Grid ColumnDefinitions="*, Auto">
@@ -534,13 +492,13 @@
 
                     <Border Background="{DynamicResource AppSurfaceSubtleBrush}" BorderBrush="{DynamicResource AppBorderBrush}"
                             BorderThickness="1" CornerRadius="6" Padding="14,10">
-                        <TextBlock Name="AiTrackingStatusLabel" Text="Step 1 of 4 · Getting ready…" TextAlignment="Center"
+                        <TextBlock Name="AiTrackingStatusLabel" Text="Getting ready…" TextAlignment="Center" AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="AI Zoom status"
                                    Foreground="{DynamicResource AppAccentBrush}" FontWeight="SemiBold"
                                    FontSize="{DynamicResource AppFontSize14}"/>
                     </Border>
 
                     <ProgressBar Name="AiTrackingProgressBar" IsIndeterminate="True" Minimum="0" Maximum="100" Height="6" CornerRadius="3"
-                                 AutomationProperties.Name="AI Smart Zoom progress"
+                                 AutomationProperties.Name="AI Zoom progress"
                                  Foreground="{DynamicResource AppAccentBrush}" Background="{DynamicResource AppPanelBrush}"/>
 
                     <Expander Header="Details (technical log)" IsExpanded="False" HorizontalAlignment="Stretch">

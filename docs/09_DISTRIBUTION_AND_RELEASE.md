@@ -6,8 +6,8 @@
 
 | Source File Path | Key Classes, Records & Controls | Core Bound Methods, Properties & Symbols | Subsystem Domain Role |
 | :--- | :--- | :--- | :--- |
-| `src/FreeVideoStudio.Core/Infrastructure/RuntimePayloadManifest.cs` | `RuntimePayloadManifest` | `FromFolder`, `Read`, `Write`, `SYS-PAYLOADSPLIT` | Runtime fingerprint. |
-| `src/FreeVideoStudio.App/Services/UpdateService.cs` | `UpdateService` | `QueryLatestReleaseAsync`, `ReleasesPageUrl`, `SYS-PAYLOADSPLIT` (retired here, COMPACTGONE_01) | Which release to update to. **⚠ CO-GOVERNED BY: 05** |
+| `src/FreeVideoStudio.Core/Infrastructure/RuntimePayloadManifest.cs` | `RuntimePayloadManifest` | `FromFolder`, `Read`, `Write`, `DIST-SPLIT` | Runtime fingerprint. |
+| `src/FreeVideoStudio.App/Services/UpdateService.cs` | `UpdateService` | `QueryLatestReleaseAsync`, `ReleasesPageUrl`, `DIST-SPLIT` (retired here, COMPACTGONE_01) | Which release to update to. **⚠ CO-GOVERNED BY: 05** |
 | `src/FreeVideoStudio.Core/LocalAi/LocalAiPackManifest.cs`, `LocalAiPackFiles.cs`, `developer_tools/local_ai_pack/*.py` | `LocalAiPackManifest`, `LocalAiPackFile` | `ReleaseTag`, `ReleaseBaseUrl`, `PackVersion`, `Files`, `LOCALAIPACK_01`, `DIST-LOCALAIPACK` | Pinned optional Local AI pack and its builder. **⚠ CO-GOVERNED BY: 05** |
 | `src/FreeVideoStudio.Core/Infrastructure/SmartUpdateManifest.cs` | `SmartUpdateManifest`, `SmartPlan`, `SmartFile`, `SmartPatch` | `Parse`, `Plan`, `Sign`, `VerifySignature(requireCurrentSigner)`, `AssetSha256`, `RevokedSigners`, `DIST-SMART`, `ASSETHASH_01`, `REVOKE_01`, `SIGNEXPIRY_01` | The signed per-file list of a release. |
 | `src/FreeVideoStudio.Core/Infrastructure/BinaryDelta.cs` | `BinaryDelta` | `Create`, `Apply`, `ApplyFile`, `StreamBufferSize`, `BINDELTA_01`, `BINDELTA_02` | Binary patch for the main program. |
@@ -26,10 +26,10 @@
 | `docs/CHANGELOG_ARCHIVE.md` / `docs/changes_ARCHIVE.md` | Release-notes archives | `RELRECORD_01` | Sections beyond the retention move here; nothing is deleted (the technical archive appears with the first pruning). |
 | `build/revoked-signers.txt` | Withdrawn publisher leaves | `REVOKE_01` | Public SHA-256 thumbprints; copied into every signed list; must equal `PublisherRoot.RevokedSignerThumbprints`. |
 | `.github/workflows/upgrade-smoke.yml` | Upgrade smoke (manual) | `UPGRADESMOKE_01` | Installs an old public release on a free Windows runner and updates it to a new release or draft (§3g). |
-| `build/FvsBuild/Staging.cs` | `Staging` | `WriteManifests`, `ValidateCompiledOutput`, `StarterMeme`, `SYS-PAYLOADSPLIT`, `NODROPPER_01` | Stages the release folder (including `build\starter_meme\` → `starter\meme` under `STARTERLIST_01`) and writes its manifests (nothing is zipped or embedded); development destinations reuse content-verified dependencies (DEVINCREMENTAL_01, 05 SYS-DEVBUILD); `obj\ReleaseAssets\runtime.manifest.json`. |
-| `.github/workflows/ci.yml` | CI | `SYS-CI`, `aot-publish`, `records` (`RELRECORD_01`, `CHANGELOG_02`) | Runs the ratchets; checks the release records and the change-log duty; reports the app publish size. **⚠ CO-GOVERNED BY: 08** |
-| `.github/workflows/lfs-guard.yml` | LFS guard | `SYS-REPOWEIGHT` | Proves LFS is real and stops new large files. |
-| `.gitattributes` | EOL + LFS policy | `EOL_01`, `SYS-REPOWEIGHT` | What is stored where. |
+| `build/FvsBuild/Staging.cs` | `Staging` | `WriteManifests`, `ValidateCompiledOutput`, `StarterMeme`, `DIST-SPLIT`, `NODROPPER_01` | Stages the release folder (including `build\starter_meme\` → `starter\meme` under `STARTERLIST_01`) and writes its manifests (nothing is zipped or embedded); development destinations reuse content-verified dependencies (DEVINCREMENTAL_01, 05 SYS-DEVBUILD); `obj\ReleaseAssets\runtime.manifest.json`. |
+| `.github/workflows/ci.yml` | CI | `COMP-CI`, `aot-publish`, `records` (`RELRECORD_01`, `CHANGELOG_02`) | Runs the ratchets; checks the release records and the change-log duty; reports the app publish size. **⚠ CO-GOVERNED BY: 08** |
+| `.github/workflows/lfs-guard.yml` | LFS guard | `DIST-REPOWEIGHT` | Proves LFS is real and stops new large files. |
+| `.gitattributes` | EOL + LFS policy | `EOL_01`, `DIST-REPOWEIGHT` | What is stored where. |
 | `build.cmd` | Production Release Script | `build\Bootstrap.ps1` → `dotnet run build\FvsBuild`, no arguments (ONECMD_01), `RELGATE_01`, `RELQA_01`, `RELRESUME_01` | **STRICT AGENT BAN**: Deploys release assets and publishes publicly to GitHub Cloud, behind the release gate. Never run by autonomous agents. **⚠ CO-GOVERNED BY: 05** |
 | `dev_build.cmd` | Local Dev Build Harness | `dotnet run build\FvsBuild -- --dev` | Local compilation check and NativeAOT publish verification. Zero git tags, zero GitHub Cloud publishing. **⚠ CO-GOVERNED BY: 05** |
 | `src/FreeVideoStudio.Core/Infrastructure/ControlledFolderAccess.cs` | `ControlledFolderAccess` | `Mode`, `IsBlocking`, `ProtectedRoots`, `IsProtectedPath`, `MayBlock`, `IsUnder`, `CFASAFE_01` | Read-only view of Windows "Controlled folder access" (SYS-CFASAFE). |
@@ -134,7 +134,7 @@ installer, upgrade path, signing story.
   chooses smart ([DIST-SMART](#DIST-SMART)), else the full installer; any doubt resolves to the full installer.
 * **A manifest is a hint, never a trust decision.** Whatever is downloaded is SHA-256 verified against the
   signed list and Authenticode-checked (09 SYS-SIGNING, `UPDATETRUST_02`).
-* **History — `SYS-PAYLOADSPLIT` / COMPACTGONE_01.** Releases before NODROPPER_01 also published
+* **History — `DIST-SPLIT` / COMPACTGONE_01.** Releases before NODROPPER_01 also published
   `FreeVideoStudio.App.update.zip` (app-only package, chosen when the fingerprint matched). It was a second
   NativeAOT program carrying the app in its resources (the dropper pattern §3c removes). The package stopped
   being built at NODROPPER_01; the client code (`RuntimeAlreadyMatchesAsync`, `ExtractCompactInstaller`,
@@ -431,7 +431,7 @@ installer, upgrade path, signing story.
 
 ## 4. Repository Weight  {#DIST-REPOWEIGHT}
 
-* **`SYS-REPOWEIGHT` — LFS is enforced, not just declared.** `.github/workflows/lfs-guard.yml`
+* **`DIST-REPOWEIGHT` — LFS is enforced, not just declared.** `.github/workflows/lfs-guard.yml`
   asserts three things on every push: `git lfs version` succeeds, no tracked file is still a
   pointer after checkout, and no file over 5 MB is committed outside LFS.
 
@@ -462,7 +462,7 @@ installer, upgrade path, signing story.
 
 ## 5. What CI Watches  {#DIST-CIWATCH}
 
-`SYS-CI`'s `aot-publish` job prints the fifteen largest files in the publish output and the total
+`COMP-CI`'s `aot-publish` job prints the fifteen largest files in the publish output and the total
 size on every push to `main`. Its `records` job (`Release records`) checks RELRECORD_01 and CHANGELOG_02 on
 every push and pull request; the release gate requires it green (RELQA_01).
 
@@ -494,7 +494,8 @@ anywhere in CI. A number nobody prints is a number nobody defends; this one is o
   * The three-way `TrustVerdict` is unchanged: *what to do* about a missing anchor is policy, and policy belongs with the caller that owns the consequence, not with the primitive that reads the signature.
 * **Mandatory Signing Failure Abort:**
   If certificate signing environment variables are present but the signing tool (`signtool.exe`) fails or returns a non-zero exit code, the build script MUST FAIL IMMEDIATELY. Silently producing or packaging an unsigned binary when signing was explicitly requested is classified as a severe security failure.
-* **SIGNLOCAL_01 — local development certificate.** When `FVS_SIGN_PFX` is unset and `ssl-certificate\fvs-codesign.pfx` + `fvs-codesign.password.txt` exist, `CodeSigning` signs with that certificate (private root `FVS Local Development Root CA`; trust it once with `ssl-certificate\install-dev-root.cmd`). **SIGNLOCAL_02 (user decision 2026-09-26): `Program` PUBLISHES anyway**, with a warning. The private root is untrusted on every other machine, so the update NOTIFICATION works but in-app install is refused (UPDATETRUST_02, user is sent to the release page) and SmartScreen still warns. Release publishing requires a publicly trusted certificate via `FVS_SIGN_PFX`/`FVS_SIGN_PASS`, which always takes precedence. Secrets in that folder are excluded by its own `.gitignore`.
+* **SIGNLOCAL_01 — local development certificate.** When `FVS_SIGN_PFX` is unset and `fvs-codesign.pfx` + `fvs-codesign.password.txt` exist in the secrets folder (`CodeSigning.SecretsDirectory`, SECRETSDIR_01, below), `CodeSigning` signs with that certificate (private root `FVS Local Development Root CA`; trust it once with `ssl-certificate\install-dev-root.cmd`). **SIGNLOCAL_02 (user decision 2026-09-26): `Program` PUBLISHES anyway**, with a warning. The private root is untrusted on every other machine, so the update NOTIFICATION works but in-app install is refused (UPDATETRUST_02, user is sent to the release page) and SmartScreen still warns. Release publishing requires a publicly trusted certificate via `FVS_SIGN_PFX`/`FVS_SIGN_PASS`, which always takes precedence. Secrets in that folder are excluded by its own `.gitignore`.
+* **SECRETSDIR_01 — the signing secrets live OUTSIDE the repository (owner decision 2026-12-01).** `fvs-codesign.pfx`, `fvs-codesign.password.txt` and `fvs-dev-root-ca.key.pem` (and the `*.bak-<time>` copies made on renewal) are read from and written to `CodeSigning.SecretsDirectory`: `FVS_SECRETS_DIR` when set, else `C:\Software_Development\Projects_Sensitive_Data\FreeVideoStudio\ssl-certificate` when that folder exists (`DefaultSecretsDir`), else the legacy repository folder `ssl-certificate\` (`LegacySecretsDir`). The public root certificate `fvs-dev-root-ca.cer` (needed to issue a new leaf, `LocalRootCertificate`) lives there too; it was recovered from git history (commit 3df790ed, SHA-256 thumbprint = `PublisherRoot.Sha256Thumbprint`) before the history cleanup removed it. `ssl-certificate\install-dev-root.cmd` trusts the copy in `FVS_SECRETS_DIR`, else the default folder, else its own folder. The repository `ssl-certificate\` keeps only the public scripts, the README and the `.gitignore`. `FVS_SIGN_PFX`/`FVS_SIGN_PASS` and `FVS_ROOT_KEY` still take precedence. Verified 2026-12-01 by `dev_build.cmd` (signed and verified from the new folder). Test: `ReleaseIntegrityTests.SecretsDir01_SigningFilesLiveOutsideTheRepository`.
 * **UPDATEPIN_01 — THE PUBLISHER ROOT IS BUILT INTO THE APP (no paid certificate).** The root's public
   certificate (`CN=FVS Local Development Root CA`, SHA-256 `C2E12D96…946A`, valid to 2036) is compiled
   into every copy (`Core/Infrastructure/PublisherRoot.cs`). An update is trusted when its Authenticode
@@ -541,7 +542,7 @@ anywhere in CI. A number nobody prints is a number nobody defends; this one is o
   mpv source offer), Creative-Commons starter songs (OSSMEDIA_01, `03`). Still to do after acceptance: a GitHub Actions
   release build with the SignPath signing step (verifiable builds, manual approval). Tests: `SignPathTrustTests`.
 * **ROOTKEY_01 — the root key has its OWN passphrase and may live offline (2026-10-18, free).** The root
-  private key (`ssl-certificate\fvs-dev-root-ca.key.pem`) was encrypted with the SAME password that sits in
+  private key (`fvs-dev-root-ca.key.pem` in the secrets folder, SECRETSDIR_01) was encrypted with the SAME password that sits in
   plain text in `fvs-codesign.password.txt` beside it, so a copy of that folder was a copy of the key every
   installed copy trusts until 2036. `dotnet run --project build\FvsBuild -- --protect-root-key` re-encrypts it
   (AES-256-CBC, PBKDF2-SHA256, 600 000 rounds) with a typed passphrase of ≥ 12 characters that is never stored,
@@ -564,7 +565,7 @@ anywhere in CI. A number nobody prints is a number nobody defends; this one is o
   list (legitimately run years later) do not. Consequence: renew the leaf before it expires (UPDATEPIN_02 does
   it at < 90 days) — a wrong PC clock shows a plain "check the date and time" reason.
 * **UPDATEPIN_02 — the leaf renews itself.** Before signing, `CodeSigning.EnsureLocalLeaf` issues a new
-  leaf from the SAME root (key `ssl-certificate\fvs-dev-root-ca.key.pem`, never in git) when the leaf is
+  leaf from the SAME root (key `fvs-dev-root-ca.key.pem` in the secrets folder, SECRETSDIR_01, never in git) when the leaf is
   missing, unreadable, not from the pinned root, or within 90 days of expiry; old files are kept as
   `*.bak-<time>` (git-ignored). `build.cmd` and `dev_build.cmd` use the same certificate. Copies released
   BEFORE UPDATEPIN_01 still need one manual install of a newer version; after that, updates are automatic.

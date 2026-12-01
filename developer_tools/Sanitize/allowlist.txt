@@ -5,3 +5,4 @@ category=Public IP address;path=dev_log_snapshot.txt
 category=File too large to scan;path=binaries/*
 path=logs/Python_Results/work/*
 value=fixture-value-9;path=tests/DeveloperTools.Tests/*
+category=Your GitHub / git user name

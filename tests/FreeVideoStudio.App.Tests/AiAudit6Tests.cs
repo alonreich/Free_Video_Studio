@@ -93,7 +93,7 @@ public sealed class AiAudit6Tests
         Assert.Equal(new[] { 4000.0 }, edges);
         Assert.Empty(GranularSpeedEditorWindow.ClipEdgesInside(1000, 3000, new[] { 3000.0, 1005 }, 16.7));
         Assert.Contains("OfferSplitAtClipEdgesAsync(_edit.SelectedSegmentIndex, \"AI COMMENTARY\")", Src("GranularSpeedEditorWindow.AiCommentary.cs"));
-        Assert.Contains("OfferSplitAtClipEdgesAsync(segIndex, \"AI SMART ZOOM\")", Src("GranularSpeedEditorWindow.AiZoom.cs"));
+        Assert.Contains("OfferSplitAtClipEdgesAsync(segIndex, \"AI Zoom\")", Src("GranularSpeedEditorWindow.AiZoom.cs"));
     }
 
     private static MusicTrackItem Song(string name, double sec) => new() { FilePath = $"C:/m/{name}.mp3", Title = name, DurationSec = sec, DurationText = $"{sec:0}s" };

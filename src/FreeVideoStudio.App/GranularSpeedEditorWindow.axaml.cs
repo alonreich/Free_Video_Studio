@@ -912,11 +912,19 @@ public partial class GranularSpeedEditorWindow : Window
         if (FreeVideoStudio.App.Infrastructure.KeyboardFocusPolicy.HotkeysSuspended(Avalonia.Controls.TopLevel.GetTopLevel(this)))
             return;
 
+        if (HandleKeyWhileAiTracking(e.Key)) { e.Handled = true; return; }
+
         var kb = FreeVideoStudio.App.Infrastructure.SettingsManager.Instance.KeyBinds;
 
         if (e.Key == Avalonia.Input.Key.Escape && _zoomModeActive)
         {
             ExitZoomMode();
+            e.Handled = true;
+            return;
+        }
+
+        if (_zoomModeActive && HandleZoomBoxKey(e.Key, e.KeyModifiers))
+        {
             e.Handled = true;
             return;
         }
@@ -1511,6 +1519,7 @@ public partial class GranularSpeedEditorWindow : Window
         _applyGranularBtn = acceptBtn;
         if (acceptBtn != null) acceptBtn.Click += async (s, e) => {
             RuntimeLog.Info("UI", "User clicked Accept in Granular Speed Editor.");
+            FlushZoomKeyCommit();
             if (!await PrepareApplyWithAiTrackingAsync()) return;
             if (!await PrepareApplyWithCommentaryAsync()) return;
             if (_zoomModeActive && _hasZoomBox && _edit.SelectedSegmentIndex >= 0 && _edit.SelectedSegmentIndex < _edit.Segments.Count && !_edit.Segments[_edit.SelectedSegmentIndex].ZoomW.HasValue)
@@ -1833,7 +1842,7 @@ public partial class GranularSpeedEditorWindow : Window
 
         var countLbl = this.FindControl<TextBlock>("SegmentCountLabel");
         if (countLbl != null)
-            countLbl.Text = _edit.Segments.Count == 0 ? "No blocks" : $"{_edit.Segments.Count} block{(_edit.Segments.Count == 1 ? "" : "s")}";
+            countLbl.Text = SpeedBlocksHeader(_edit.Segments.Count);
 
         for (int i = 0; i < _edit.Segments.Count; i++)
         {
@@ -2986,7 +2995,7 @@ public partial class GranularSpeedEditorWindow : Window
 
             if (_zoomModeActive && segIndex == _edit.SelectedSegmentIndex)
             {
-                SetStatus("The zoom box is open, so the magnifiers own this edge. Press ZOOM BY HAND or Escape to resize the block itself.");
+                SetStatus("The zoom box is open, so the magnifiers own this edge. Press ZOOM/CROP or Escape to resize the block itself.");
                 e.Handled = true;
                 return;
             }
@@ -3023,7 +3032,7 @@ public partial class GranularSpeedEditorWindow : Window
     }
 
     private bool _zoomModeActive;
-    private enum ZoomDrag { None, Draw, Move, ResizeTL, ResizeTR, ResizeBL, ResizeBR }
+    private enum ZoomDrag { None, Draw, Move, ResizeTL, ResizeTR, ResizeBL, ResizeBR, ResizeT, ResizeB, ResizeL, ResizeR }
     private ZoomDrag _zoomDrag = ZoomDrag.None;
     private Avalonia.Point _zoomDragStart;
     private Avalonia.Rect _zoomStartRect;
@@ -3031,11 +3040,26 @@ public partial class GranularSpeedEditorWindow : Window
     private bool _hasZoomBox;
     private readonly Avalonia.Controls.Shapes.Rectangle[] _zoomDim = new Avalonia.Controls.Shapes.Rectangle[4];
     private Avalonia.Controls.Shapes.Rectangle? _zoomBoxRect;
-    private readonly Avalonia.Controls.Shapes.Rectangle[] _zoomHandles = new Avalonia.Controls.Shapes.Rectangle[4];
+    private Avalonia.Controls.Shapes.Rectangle? _zoomBoxShadow;
+    private readonly Avalonia.Controls.Shapes.Rectangle[] _zoomHandles = new Avalonia.Controls.Shapes.Rectangle[8];
+    private readonly Avalonia.Controls.Shapes.Rectangle[] _zoomHandleShadows = new Avalonia.Controls.Shapes.Rectangle[8];
+    private Avalonia.Controls.Border? _zoomAimLabel;
+    private int _zoomHoverHandle = -1;
+    private DispatcherTimer? _zoomKeyCommitTimer;
     private Avalonia.Controls.Border? _zoomTutorial;
     private DispatcherTimer? _zoomTutorialTimer;
     private const double ZoomHandlePx = 16;
     private const double ZoomHandleVisualPx = 13.6;
+    internal const double ZoomEdgeGrabPx = 10;
+    internal const double ZoomUntouchedOpacity = 0.75;
+    private const double ZoomHandleHoverScale = 1.35;
+    private const double ZoomShadowExtraPx = 2;
+    internal const double ZoomKeyStep = 0.01;
+    internal const double ZoomKeyBigStep = 0.05;
+    internal const double ZoomKeyResizeStep = 0.05;
+    private const int ZoomKeyCommitDelayMs = 350;
+    internal const string ZoomTutorialText = "DRAG THE BOX TO AIM · DRAG A HANDLE TO RESIZE";
+    internal const string ZoomAimLabelText = "Drag to aim";
 
     private const double ZoomBandThicknessPx = 2.5;
 
@@ -3103,7 +3127,7 @@ public partial class GranularSpeedEditorWindow : Window
         var zoomBtn = ZoomSegmentBtnCtl;
         if (zoomBtn != null) zoomBtn.Click += (_, __) =>
         {
-            if (GuideWhenNothingMarked("ZOOM BY HAND")) return;
+            if (GuideWhenNothingMarked("ZOOM/CROP")) return;
             ToggleZoomMode();
         };
 
@@ -3119,6 +3143,15 @@ public partial class GranularSpeedEditorWindow : Window
             canvas.PointerPressed += ZoomCanvas_PointerPressed;
             canvas.PointerMoved += ZoomCanvas_PointerMoved;
             canvas.PointerReleased += ZoomCanvas_PointerReleased;
+            canvas.PointerExited += (_, _) =>
+            {
+                if (_zoomDrag != ZoomDrag.None) return;
+                bool redraw = _zoomHovering || _zoomHoverHandle >= 0;
+                _zoomHovering = false;
+                _zoomHoverHandle = -1;
+                _zoomGuideV = _zoomGuideH = Infrastructure.ZoomGuideState.Hidden;
+                if (redraw) RenderZoomBox();
+            };
         }
 
         var slowCb = SlowZoomCheckCtl;
@@ -3465,7 +3498,7 @@ public partial class GranularSpeedEditorWindow : Window
         RefreshSegmentList();
         RedrawTimeline();
         UpdateDeleteButtonVisibility();
-        Notify("Zoom removed. Press ZOOM BY HAND to set a new one.");
+        Notify("Zoom removed. Press ZOOM/CROP to set a new one.");
     }
 
     private bool CreateZoomBlockFromPendingMarks()
@@ -3508,7 +3541,7 @@ public partial class GranularSpeedEditorWindow : Window
 
         if (_edit.PendingStartMs >= 0 && _edit.PendingEndMs < 0)
         {
-            NotifyError("Mark an END first — press MARK END where the zoom should stop, then press ZOOM BY HAND.");
+            NotifyError("Mark an END first — press MARK END where the zoom should stop, then press ZOOM/CROP.");
             return false;
         }
 
@@ -3645,15 +3678,17 @@ public partial class GranularSpeedEditorWindow : Window
         RenderZoomBox();
         MaybeShowZoomTutorial(canvas);
         SetStatus(_zoomBoxTouched
-            ? "Editing this zoom. Drag the box to re-aim it, or its corners to resize. Every change is saved as you go."
-            : "Drag the box to aim it, or its corners to resize. The zoom starts the moment you touch it.");
+            ? "Editing this zoom. Drag the box to re-aim it, or a handle to resize. Arrow keys move it, + and − resize it. Every change is saved as you go."
+            : "Drag the box to aim it, or a handle to resize. Arrow keys move it, + and − resize it. The zoom starts the moment you touch it.");
     }
 
     private void ExitZoomMode()
     {
+        FlushZoomKeyCommit();
         var canvas = ZoomOverlayCanvasCtl;
         var zoomBtn = ZoomSegmentBtnCtl;
         _zoomModeActive = false;
+        _zoomHoverHandle = -1;
         UpdateGuideLine();
         UpdateDetachButtonForZoomMode();
         _zoomDrag = ZoomDrag.None;
@@ -3665,7 +3700,7 @@ public partial class GranularSpeedEditorWindow : Window
         HideZoomTutorial();
         if (zoomBtn != null)
         {
-            zoomBtn.Content = "🔍 ZOOM BY HAND";
+            zoomBtn.Content = "ZOOM/CROP";
             zoomBtn.Classes.Remove("Success");
             if (!zoomBtn.Classes.Contains("ZoomAction")) zoomBtn.Classes.Add("ZoomAction");
         }
@@ -3706,6 +3741,15 @@ public partial class GranularSpeedEditorWindow : Window
             _zoomDim[i] = new Avalonia.Controls.Shapes.Rectangle { Fill = dimBrush, IsHitTestVisible = false };
             canvas.Children.Add(_zoomDim[i]);
         }
+        var outlineBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#B3000000"));
+        _zoomBoxShadow = new Avalonia.Controls.Shapes.Rectangle
+        {
+            Stroke = outlineBrush,
+            StrokeThickness = ZoomBandThicknessPx + 2 * ZoomShadowExtraPx,
+            Fill = Avalonia.Media.Brushes.Transparent,
+            IsHitTestVisible = false
+        };
+        canvas.Children.Add(_zoomBoxShadow);
         _zoomBoxRect = new Avalonia.Controls.Shapes.Rectangle
         {
             Stroke = ZoomAntsBrush(),
@@ -3716,16 +3760,43 @@ public partial class GranularSpeedEditorWindow : Window
             IsHitTestVisible = false
         };
         canvas.Children.Add(_zoomBoxRect);
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < _zoomHandles.Length; i++)
         {
+            _zoomHandleShadows[i] = new Avalonia.Controls.Shapes.Rectangle
+            {
+                Fill = outlineBrush,
+                IsHitTestVisible = false,
+                IsVisible = false
+            };
+            canvas.Children.Add(_zoomHandleShadows[i]);
             _zoomHandles[i] = new Avalonia.Controls.Shapes.Rectangle
             {
                 Width = ZoomHandleVisualPx, Height = ZoomHandleVisualPx,
                 Fill = ZoomAntsBrush(),
-                Stroke = Avalonia.Media.Brushes.White, StrokeThickness = 1.5, IsHitTestVisible = false
+                Stroke = Avalonia.Media.Brushes.White, StrokeThickness = 1.5, IsHitTestVisible = false,
+                IsVisible = false
             };
             canvas.Children.Add(_zoomHandles[i]);
         }
+        _zoomAimLabel = new Border
+        {
+            Background = ZoomBrush(),
+            BorderBrush = outlineBrush,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new Avalonia.CornerRadius(5),
+            Padding = new Thickness(10, 4),
+            IsHitTestVisible = false,
+            IsVisible = false,
+            ZIndex = 19,
+            Child = new TextBlock
+            {
+                Text = ZoomAimLabelText,
+                Foreground = Infrastructure.ThemeResources.Brush(this, "AppOnAccentTextBrush", Avalonia.Media.Brushes.White),
+                FontWeight = Avalonia.Media.FontWeight.Bold,
+                FontSize = Infrastructure.ThemeManager.ScaledFontSize(13)
+            }
+        };
+        canvas.Children.Add(_zoomAimLabel);
 
         for (int i = 0; i < 2; i++)
         {
@@ -3792,7 +3863,7 @@ public partial class GranularSpeedEditorWindow : Window
     {
         if (_zoomGuides[0] == null || _zoomGuides[1] == null) return;
         var b = ZoomBoundsUi(canvas);
-        bool dragging = _zoomDrag != ZoomDrag.None && _hasZoomBox && b.Width > 0 && b.Height > 0;
+        bool dragging = (_zoomDrag != ZoomDrag.None || _zoomHovering) && _hasZoomBox && b.Width > 0 && b.Height > 0;
         void Show(Avalonia.Controls.Shapes.Rectangle g, Infrastructure.ZoomGuideState st, bool vertical)
         {
             if (!dragging || st == Infrastructure.ZoomGuideState.Hidden) { g.IsVisible = false; return; }
@@ -3818,6 +3889,35 @@ public partial class GranularSpeedEditorWindow : Window
     }
 
     private bool _zoomBoxTouched;
+
+    public const string HoverGuidesTag = "ZOOMSNAP_03";
+
+    private bool _zoomHovering;
+
+    internal static bool SnapAllowed(Avalonia.Input.KeyModifiers mods)
+        => !mods.HasFlag(Avalonia.Input.KeyModifiers.Alt) && !mods.HasFlag(Avalonia.Input.KeyModifiers.Control);
+
+    private void UpdateZoomHoverGuides(Avalonia.Controls.Canvas canvas, Avalonia.Point p)
+    {
+        bool over = _hasZoomBox && _zoomUiRect.Inflate(ZoomHandlePx).Contains(p);
+        if (!over && !_zoomHovering) return;
+        _zoomHovering = over;
+        if (over)
+        {
+            var (v, h) = Infrastructure.ZoomBoxSnap.Guides(_zoomUiRect, ZoomBoundsUi(canvas));
+            _zoomGuideV = v;
+            _zoomGuideH = h;
+        }
+        else
+        {
+            _zoomGuideV = _zoomGuideH = Infrastructure.ZoomGuideState.Hidden;
+        }
+        RenderZoomBox();
+    }
+
+    public const string BlurWarnTag = "ZOOMBLUR_01";
+
+    internal static bool IsBlurryZoom(double factor, int sourceH) => factor >= FreeVideoStudio.Core.Media.AiTrajectorySmoother.BlurryFromScale(sourceH) - 1e-6;
     private readonly Avalonia.Controls.Shapes.Rectangle?[] _zoomGuides = new Avalonia.Controls.Shapes.Rectangle?[2];
     private Infrastructure.ZoomGuideState _zoomGuideV, _zoomGuideH;
     private Border? _zoomFactorBadge;
@@ -3934,7 +4034,10 @@ public partial class GranularSpeedEditorWindow : Window
             if (!_hasZoomBox)
             {
                 _zoomBoxRect.IsVisible = false;
-                foreach (var h in _zoomHandles) h.IsVisible = false;
+                if (_zoomBoxShadow != null) _zoomBoxShadow.IsVisible = false;
+                foreach (var h in _zoomHandles) if (h != null) h.IsVisible = false;
+                foreach (var h in _zoomHandleShadows) if (h != null) h.IsVisible = false;
+                if (_zoomAimLabel != null) _zoomAimLabel.IsVisible = false;
                 for (int i = 0; i < 4; i++) if (_zoomDim[i] != null) { _zoomDim[i].Width = 0; _zoomDim[i].Height = 0; }
                 if (_zoomFactorBadge != null) _zoomFactorBadge.IsVisible = false;
                 return;
@@ -3945,6 +4048,13 @@ public partial class GranularSpeedEditorWindow : Window
             _zoomBoxRect.Width = r.Width; _zoomBoxRect.Height = r.Height;
             Avalonia.Controls.Canvas.SetLeft(_zoomBoxRect, r.X);
             Avalonia.Controls.Canvas.SetTop(_zoomBoxRect, r.Y);
+            if (_zoomBoxShadow != null)
+            {
+                _zoomBoxShadow.IsVisible = true;
+                _zoomBoxShadow.Width = r.Width; _zoomBoxShadow.Height = r.Height;
+                Avalonia.Controls.Canvas.SetLeft(_zoomBoxShadow, r.X);
+                Avalonia.Controls.Canvas.SetTop(_zoomBoxShadow, r.Y);
+            }
 
             void Dim(int i, double x, double y, double w, double h)
             {
@@ -3957,24 +4067,57 @@ public partial class GranularSpeedEditorWindow : Window
             Dim(2, 0, r.Y, r.X, r.Height);
             Dim(3, r.Right, r.Y, cw - r.Right, r.Height);
 
-            var corners = new[] { new Avalonia.Point(r.X, r.Y), new Avalonia.Point(r.Right, r.Y),
-                                  new Avalonia.Point(r.X, r.Bottom), new Avalonia.Point(r.Right, r.Bottom) };
-            for (int i = 0; i < 4; i++)
+            var handlePoints = ZoomHandlePoints(r);
+            bool sidesOn = ZoomSideHandlesFit(r);
+            for (int i = 0; i < _zoomHandles.Length; i++)
             {
-                _zoomHandles[i].IsVisible = true;
-                Avalonia.Controls.Canvas.SetLeft(_zoomHandles[i], corners[i].X - ZoomHandleVisualPx / 2);
-                Avalonia.Controls.Canvas.SetTop(_zoomHandles[i], corners[i].Y - ZoomHandleVisualPx / 2);
+                bool show = _zoomModeActive && (i < 4 || sidesOn);
+                double size = ZoomHandleVisualPx * (i == _zoomHoverHandle ? ZoomHandleHoverScale : 1.0);
+                var hdl = _zoomHandles[i];
+                hdl.IsVisible = show;
+                hdl.Width = size; hdl.Height = size;
+                Avalonia.Controls.Canvas.SetLeft(hdl, handlePoints[i].X - size / 2);
+                Avalonia.Controls.Canvas.SetTop(hdl, handlePoints[i].Y - size / 2);
+                var sh = _zoomHandleShadows[i];
+                double ss = size + 2 * ZoomShadowExtraPx;
+                sh.IsVisible = show;
+                sh.Width = ss; sh.Height = ss;
+                Avalonia.Controls.Canvas.SetLeft(sh, handlePoints[i].X - ss / 2);
+                Avalonia.Controls.Canvas.SetTop(sh, handlePoints[i].Y - ss / 2);
             }
 
             var vidRect = GetVideoDisplayRect(canvas);
 
-            _zoomBoxRect.Opacity = _zoomBoxTouched ? 1.0 : 0.45;
-            foreach (var h in _zoomHandles) h.Opacity = _zoomBoxTouched ? 1.0 : 0.45;
+            double boxOpacity = _zoomBoxTouched ? 1.0 : ZoomUntouchedOpacity;
+            _zoomBoxRect.Opacity = boxOpacity;
+            if (_zoomBoxShadow != null) _zoomBoxShadow.Opacity = boxOpacity;
+            foreach (var h in _zoomHandles) h.Opacity = boxOpacity;
+            foreach (var h in _zoomHandleShadows) h.Opacity = boxOpacity;
+
+            if (_zoomAimLabel != null)
+            {
+                _zoomAimLabel.Measure(new Avalonia.Size(cw, ch));
+                double lw = _zoomAimLabel.DesiredSize.Width, lh = _zoomAimLabel.DesiredSize.Height;
+                bool showLabel = _zoomModeActive && !_zoomBoxTouched && _zoomDrag == ZoomDrag.None
+                    && r.Width >= lw + 2 * ZoomHandlePx && r.Height >= lh + 2 * ZoomHandlePx;
+                _zoomAimLabel.IsVisible = showLabel;
+                if (showLabel)
+                {
+                    Avalonia.Controls.Canvas.SetLeft(_zoomAimLabel, r.X + (r.Width - lw) / 2);
+                    Avalonia.Controls.Canvas.SetTop(_zoomAimLabel, r.Y + (r.Height - lh) / 2);
+                }
+            }
 
             if (_zoomFactorBadge != null && _zoomFactorText != null)
             {
                 double factor = ZoomFactorOf(r, ZoomBoundsUi(canvas));
-                _zoomFactorText.Text = $"{factor:0.0}x";
+                bool blurry = IsBlurryZoom(factor, GetSourceH());
+                _zoomFactorText.Text = blurry ? $"{factor:0.0}x · blurry" : $"{factor:0.0}x";
+                _zoomFactorBadge.Background = blurry ? Infrastructure.ThemeResources.Brush(this, "AppWarningBrush", Avalonia.Media.Brushes.Orange) : ZoomBrush();
+                _zoomBoxRect.Stroke = blurry ? Infrastructure.ThemeResources.Brush(this, "AppWarningBrush", Avalonia.Media.Brushes.Orange) : ZoomAntsBrush();
+                foreach (var hdl in _zoomHandles) hdl.Fill = _zoomBoxRect.Stroke;
+                if (_zoomAimLabel != null) _zoomAimLabel.Background = blurry ? Infrastructure.ThemeResources.Brush(this, "AppWarningBrush", Avalonia.Media.Brushes.Orange) : ZoomBrush();
+                Avalonia.Automation.AutomationProperties.SetName(_zoomFactorBadge, blurry ? $"Zoom {factor:0.0} times. The video gets blurry this close." : $"Zoom {factor:0.0} times");
                 _zoomFactorBadge.IsVisible = true;
                 _zoomFactorBadge.Measure(new Avalonia.Size(cw, ch));
                 double bw = _zoomFactorBadge.DesiredSize.Width, bh = _zoomFactorBadge.DesiredSize.Height;
@@ -3997,39 +4140,58 @@ public partial class GranularSpeedEditorWindow : Window
         _zoomDragStart = p;
         _zoomStartRect = _zoomUiRect;
 
-        if (_hasZoomBox)
-        {
-            var r = _zoomUiRect;
-            double hz = ZoomHandlePx;
-            bool NearCorner(Avalonia.Point c) => Math.Abs(p.X - c.X) <= hz && Math.Abs(p.Y - c.Y) <= hz;
-            if (NearCorner(new Avalonia.Point(r.X, r.Y))) _zoomDrag = ZoomDrag.ResizeTL;
-            else if (NearCorner(new Avalonia.Point(r.Right, r.Y))) _zoomDrag = ZoomDrag.ResizeTR;
-            else if (NearCorner(new Avalonia.Point(r.X, r.Bottom))) _zoomDrag = ZoomDrag.ResizeBL;
-            else if (NearCorner(new Avalonia.Point(r.Right, r.Bottom))) _zoomDrag = ZoomDrag.ResizeBR;
-            else if (r.Contains(p)) { _zoomDrag = ZoomDrag.Move; canvas.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand); }
-            else _zoomDrag = ZoomDrag.Draw;
-        }
-        else _zoomDrag = ZoomDrag.Draw;
+        FlushZoomKeyCommit();
+        _zoomDrag = _hasZoomBox ? ZoomHitAt(p) : ZoomDrag.Draw;
+        canvas.Cursor = new Avalonia.Input.Cursor(ZoomCursorFor(_zoomDrag));
 
         e.Pointer.Capture(canvas);
         e.Handled = true;
     }
 
-    private Avalonia.Input.StandardCursorType ZoomHoverCursor(Avalonia.Point p)
+    private static Avalonia.Point[] ZoomHandlePoints(Avalonia.Rect r) => new[]
     {
-        if (_hasZoomBox)
-        {
-            var r = _zoomUiRect;
-            double hz = ZoomHandlePx;
-            bool Near(Avalonia.Point c) => Math.Abs(p.X - c.X) <= hz && Math.Abs(p.Y - c.Y) <= hz;
-            if (Near(new Avalonia.Point(r.X, r.Y)) || Near(new Avalonia.Point(r.Right, r.Bottom)))
-                return Avalonia.Input.StandardCursorType.TopLeftCorner;
-            if (Near(new Avalonia.Point(r.Right, r.Y)) || Near(new Avalonia.Point(r.X, r.Bottom)))
-                return Avalonia.Input.StandardCursorType.TopRightCorner;
-            if (r.Contains(p)) return Avalonia.Input.StandardCursorType.Hand;
-        }
-        return Avalonia.Input.StandardCursorType.Cross;
+        new Avalonia.Point(r.X, r.Y), new Avalonia.Point(r.Right, r.Y),
+        new Avalonia.Point(r.X, r.Bottom), new Avalonia.Point(r.Right, r.Bottom),
+        new Avalonia.Point(r.X + r.Width / 2, r.Y), new Avalonia.Point(r.X + r.Width / 2, r.Bottom),
+        new Avalonia.Point(r.X, r.Y + r.Height / 2), new Avalonia.Point(r.Right, r.Y + r.Height / 2),
+    };
+
+    private static readonly ZoomDrag[] HandleDrags =
+    {
+        ZoomDrag.ResizeTL, ZoomDrag.ResizeTR, ZoomDrag.ResizeBL, ZoomDrag.ResizeBR,
+        ZoomDrag.ResizeT, ZoomDrag.ResizeB, ZoomDrag.ResizeL, ZoomDrag.ResizeR,
+    };
+
+    private static bool ZoomSideHandlesFit(Avalonia.Rect r) => r.Width >= 4 * ZoomHandlePx && r.Height >= 4 * ZoomHandlePx;
+
+    private int ZoomHandleAt(Avalonia.Point p)
+    {
+        if (!_hasZoomBox) return -1;
+        var r = _zoomUiRect;
+        var pts = ZoomHandlePoints(r);
+        int count = ZoomSideHandlesFit(r) ? pts.Length : 4;
+        for (int i = 0; i < count; i++)
+            if (Math.Abs(p.X - pts[i].X) <= ZoomHandlePx && Math.Abs(p.Y - pts[i].Y) <= ZoomHandlePx) return i;
+        return -1;
     }
+
+    private ZoomDrag ZoomHitAt(Avalonia.Point p)
+    {
+        int handle = ZoomHandleAt(p);
+        if (handle >= 0) return HandleDrags[handle];
+        if (_hasZoomBox && _zoomUiRect.Inflate(ZoomEdgeGrabPx).Contains(p)) return ZoomDrag.Move;
+        return ZoomDrag.Draw;
+    }
+
+    private static Avalonia.Input.StandardCursorType ZoomCursorFor(ZoomDrag drag) => drag switch
+    {
+        ZoomDrag.ResizeTL or ZoomDrag.ResizeBR => Avalonia.Input.StandardCursorType.TopLeftCorner,
+        ZoomDrag.ResizeTR or ZoomDrag.ResizeBL => Avalonia.Input.StandardCursorType.TopRightCorner,
+        ZoomDrag.ResizeT or ZoomDrag.ResizeB => Avalonia.Input.StandardCursorType.SizeNorthSouth,
+        ZoomDrag.ResizeL or ZoomDrag.ResizeR => Avalonia.Input.StandardCursorType.SizeWestEast,
+        ZoomDrag.Move => Avalonia.Input.StandardCursorType.SizeAll,
+        _ => Avalonia.Input.StandardCursorType.Cross,
+    };
 
     private void ZoomCanvas_PointerMoved(object? sender, Avalonia.Input.PointerEventArgs e)
     {
@@ -4037,7 +4199,13 @@ public partial class GranularSpeedEditorWindow : Window
 
         if (_zoomDrag == ZoomDrag.None)
         {
-            canvas.Cursor = new Avalonia.Input.Cursor(ZoomHoverCursor(e.GetPosition(canvas)));
+            var hp = e.GetPosition(canvas);
+            canvas.Cursor = new Avalonia.Input.Cursor(ZoomCursorFor(_hasZoomBox ? ZoomHitAt(hp) : ZoomDrag.Draw));
+            int hover = ZoomHandleAt(hp);
+            bool hoverChanged = hover != _zoomHoverHandle;
+            _zoomHoverHandle = hover;
+            UpdateZoomHoverGuides(canvas, hp);
+            if (hoverChanged) RenderZoomBox();
             return;
         }
 
@@ -4069,9 +4237,23 @@ public partial class GranularSpeedEditorWindow : Window
             double y = p.Y >= anchor.Y ? anchor.Y : anchor.Y - h;
             _zoomUiRect = ClampToVideo(new Avalonia.Rect(x, y, w, h), bounds, aspect, minW, minH);
             _hasZoomBox = true;
-            var guides = Infrastructure.ZoomBoxSnap.Snap(_zoomUiRect, bounds, allowSnap: false);
+            var guides = Infrastructure.ZoomBoxSnap.SnapResize(_zoomUiRect, anchor, aspect, bounds, SnapAllowed(e.KeyModifiers), minW);
+            _zoomUiRect = guides.Box;
             _zoomGuideV = guides.Vertical;
             _zoomGuideH = guides.Horizontal;
+        }
+        else if (_zoomDrag is ZoomDrag.ResizeT or ZoomDrag.ResizeB or ZoomDrag.ResizeL or ZoomDrag.ResizeR)
+        {
+            var side = _zoomDrag switch
+            {
+                ZoomDrag.ResizeT => Infrastructure.ZoomSide.Top,
+                ZoomDrag.ResizeB => Infrastructure.ZoomSide.Bottom,
+                ZoomDrag.ResizeL => Infrastructure.ZoomSide.Left,
+                _ => Infrastructure.ZoomSide.Right,
+            };
+            _zoomUiRect = Infrastructure.ZoomBoxSnap.ResizeFromSide(_zoomStartRect, side, p, bounds, aspect, minW);
+            _hasZoomBox = true;
+            (_zoomGuideV, _zoomGuideH) = Infrastructure.ZoomBoxSnap.Guides(_zoomUiRect, bounds);
         }
         else if (_zoomDrag == ZoomDrag.Move)
         {
@@ -4081,7 +4263,7 @@ public partial class GranularSpeedEditorWindow : Window
             double nx = Math.Clamp(_zoomStartRect.X + dx, bounds.X, maxX);
             double ny = Math.Clamp(_zoomStartRect.Y + dy, bounds.Y, maxY);
             var snap = Infrastructure.ZoomBoxSnap.Snap(
-                new Avalonia.Rect(nx, ny, _zoomStartRect.Width, _zoomStartRect.Height), bounds, allowSnap: true);
+                new Avalonia.Rect(nx, ny, _zoomStartRect.Width, _zoomStartRect.Height), bounds, SnapAllowed(e.KeyModifiers));
             _zoomUiRect = snap.Box;
             _zoomGuideV = snap.Vertical;
             _zoomGuideH = snap.Horizontal;
@@ -4094,12 +4276,83 @@ public partial class GranularSpeedEditorWindow : Window
 
     private bool _zoomDragMoved;
 
+    private void CommitZoomGesture(string action)
+    {
+        bool firstTouch = !_zoomBoxTouched;
+        _zoomBoxTouched = true;
+        _zoomSessionCreatedSegment = false;
+
+        CommitZoomToSegment(action);
+
+        if (firstTouch)
+        {
+            PulseZoomConfirmFeedback();
+            RenderZoomBox();
+        }
+
+        CommitZoomAndPrimePreviewAsync().Forget();
+    }
+
+    internal bool HandleZoomBoxKey(Avalonia.Input.Key key, Avalonia.Input.KeyModifiers mods)
+    {
+        if (!_zoomModeActive || !_hasZoomBox) return false;
+        if (mods.HasFlag(Avalonia.Input.KeyModifiers.Control) || mods.HasFlag(Avalonia.Input.KeyModifiers.Alt)) return false;
+        if (_zoomDrag != ZoomDrag.None)
+            return key is Avalonia.Input.Key.Left or Avalonia.Input.Key.Right or Avalonia.Input.Key.Up or Avalonia.Input.Key.Down
+                or Avalonia.Input.Key.OemPlus or Avalonia.Input.Key.Add or Avalonia.Input.Key.OemMinus or Avalonia.Input.Key.Subtract;
+        var canvas = ZoomOverlayCanvasCtl;
+        if (canvas == null) return false;
+        var bounds = ZoomBoundsUi(canvas);
+        if (bounds.Width <= 0 || bounds.Height <= 0) return false;
+        double step = mods.HasFlag(Avalonia.Input.KeyModifiers.Shift) ? ZoomKeyBigStep : ZoomKeyStep;
+        Avalonia.Rect next;
+        switch (key)
+        {
+            case Avalonia.Input.Key.Left: next = Infrastructure.ZoomBoxSnap.Nudge(_zoomUiRect, bounds, -step * bounds.Width, 0); break;
+            case Avalonia.Input.Key.Right: next = Infrastructure.ZoomBoxSnap.Nudge(_zoomUiRect, bounds, step * bounds.Width, 0); break;
+            case Avalonia.Input.Key.Up: next = Infrastructure.ZoomBoxSnap.Nudge(_zoomUiRect, bounds, 0, -step * bounds.Height); break;
+            case Avalonia.Input.Key.Down: next = Infrastructure.ZoomBoxSnap.Nudge(_zoomUiRect, bounds, 0, step * bounds.Height); break;
+            case Avalonia.Input.Key.OemPlus or Avalonia.Input.Key.Add:
+            case Avalonia.Input.Key.OemMinus or Avalonia.Input.Key.Subtract:
+            {
+                bool grow = key is Avalonia.Input.Key.OemPlus or Avalonia.Input.Key.Add;
+                var vid = GetVideoDisplayRect(canvas);
+                double minW = MinZoomWidthUi(vid.Width / Math.Max(1, GetSourceW()));
+                next = Infrastructure.ZoomBoxSnap.ScaleAroundCentre(_zoomUiRect, bounds, grow ? 1 + ZoomKeyResizeStep : 1 - ZoomKeyResizeStep, ZoomAspect, minW);
+                break;
+            }
+            default: return false;
+        }
+        HideZoomTutorial();
+        _zoomUiRect = next;
+        RenderZoomBox();
+        _zoomKeyCommitTimer ??= CreateZoomKeyCommitTimer();
+        _zoomKeyCommitTimer.Stop();
+        _zoomKeyCommitTimer.Start();
+        return true;
+    }
+
+    private DispatcherTimer CreateZoomKeyCommitTimer()
+    {
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ZoomKeyCommitDelayMs) };
+        timer.Tick += (_, _) => FlushZoomKeyCommit();
+        return timer;
+    }
+
+    private void FlushZoomKeyCommit()
+    {
+        if (_zoomKeyCommitTimer is not { IsEnabled: true } timer) return;
+        timer.Stop();
+        if (_zoomModeActive && _hasZoomBox) CommitZoomGesture("Nudged");
+    }
+
     private void ZoomCanvas_PointerReleased(object? sender, Avalonia.Input.PointerReleasedEventArgs e)
     {
         if (sender is Avalonia.Controls.Canvas canvas) { e.Pointer.Capture(null); canvas.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Cross); }
         if (!_zoomModeActive) return;
         bool wasDraw = _zoomDrag == ZoomDrag.Draw;
-        bool wasResize = _zoomDrag is ZoomDrag.ResizeTL or ZoomDrag.ResizeTR or ZoomDrag.ResizeBL or ZoomDrag.ResizeBR;
+        bool wasResize = _zoomDrag is ZoomDrag.ResizeTL or ZoomDrag.ResizeTR or ZoomDrag.ResizeBL or ZoomDrag.ResizeBR
+            or ZoomDrag.ResizeT or ZoomDrag.ResizeB or ZoomDrag.ResizeL or ZoomDrag.ResizeR;
         bool moved = _zoomDragMoved;
         _zoomDrag = ZoomDrag.None;
         _zoomDragMoved = false;
@@ -4116,19 +4369,7 @@ public partial class GranularSpeedEditorWindow : Window
             return;
         }
 
-        bool firstTouch = !_zoomBoxTouched;
-        _zoomBoxTouched = true;
-        _zoomSessionCreatedSegment = false;
-
-        CommitZoomToSegment(wasDraw ? "Created" : wasResize ? "Resized" : "Moved");
-
-        if (firstTouch)
-        {
-            PulseZoomConfirmFeedback();
-            RenderZoomBox();
-        }
-
-        CommitZoomAndPrimePreviewAsync().Forget();
+        CommitZoomGesture(wasDraw ? "Created" : wasResize ? "Resized" : "Moved");
 
         e.Handled = true;
     }
@@ -4148,6 +4389,8 @@ public partial class GranularSpeedEditorWindow : Window
     }
 
     private int GetSourceW() => FreeVideoStudio.Core.Media.CoordinateMath.GetResolutionInts(_edit.OriginalResolution).w;
+
+    private int GetSourceH() => FreeVideoStudio.Core.Media.CoordinateMath.GetResolutionInts(_edit.OriginalResolution).h;
 
     private double ZoomOutputWidthSource()
     {
@@ -4239,7 +4482,7 @@ public partial class GranularSpeedEditorWindow : Window
                 IsHitTestVisible = false,
                 Child = new TextBlock
                 {
-                    Text = "CLICK AND DRAG TO DRAW ZOOM BOX",
+                    Text = ZoomTutorialText,
                     Foreground = ZoomBrush(),
                     FontWeight = Avalonia.Media.FontWeight.Bold,
                     FontSize = Infrastructure.ThemeManager.ScaledFontSize(16)
@@ -5081,11 +5324,11 @@ public partial class GranularSpeedEditorWindow : Window
     private void ShowFeedback(string text)
         => Controls.FloatingNotice.Show(this, text);
 
-    private void SetStatus(string msg)
-    {
-        var lbl = this.FindControl<TextBlock>("BottomStatusLabel");
-        if (lbl != null) lbl.Text = msg;
-    }
+    internal static string SpeedBlocksHeader(int count) => $"SPEED BLOCKS ({count})";
+
+    public const string RightPaneTag = "SPEEDPANE_02";
+
+    private void SetStatus(string msg) => ShowStatusInGuide(msg);
 
     private void Notify(string msg)
     {
@@ -5195,6 +5438,8 @@ public partial class GranularSpeedEditorWindow : Window
 
         _granularRecoveryTimer?.Stop();
         _granularRecoveryTimer = null;
+        _zoomKeyCommitTimer?.Stop();
+        _zoomKeyCommitTimer = null;
 
         Controls.CoachOverlay.Cancel(this);
         Controls.FloatingNotice.Clear(this);

@@ -343,6 +343,9 @@ public class AppSettings : FreezableSettings
     public FreeVideoStudio.Core.Media.AiGameProfile AiTrackingGameProfile { get => _aiTrackingGameProfileField; set => Set(ref _aiTrackingGameProfileField, value); }
     private FreeVideoStudio.Core.Media.AiGameProfile _aiTrackingGameProfileField = FreeVideoStudio.Core.Media.AiGameProfiles.Default;
 
+    public int AiZoomModelChoice { get => _aiZoomModelChoiceField; set => Set(ref _aiZoomModelChoiceField, value); }
+    private int _aiZoomModelChoiceField;
+
     public bool AiZoomCloudConsent { get => _aiZoomCloudConsentField; set => Set(ref _aiZoomCloudConsentField, value); }
     private bool _aiZoomCloudConsentField;
 
@@ -795,6 +798,8 @@ public class DefaultValues : FreezableSettings
 
     public bool DefaultZoomSlow { get => _defaultZoomSlowField; set => Set(ref _defaultZoomSlowField, value); }
     private bool _defaultZoomSlowField = false;
+    public bool DefaultAiZoomSoft { get => _defaultAiZoomSoftField; set => Set(ref _defaultAiZoomSoftField, value); }
+    private bool _defaultAiZoomSoftField = false;
     public double DefaultFreezeDurationS { get => _defaultFreezeDurationSField; set => Set(ref _defaultFreezeDurationSField, value); }
     private double _defaultFreezeDurationSField = 1.0;
 

@@ -5,8 +5,22 @@ namespace FvsBuild;
 
 internal static class CodeSigning
 {
-    public const string LocalPfx = @"ssl-certificate\fvs-codesign.pfx";
-    public const string LocalPasswordFile = @"ssl-certificate\fvs-codesign.password.txt";
+    public const string SecretsTag = "SECRETSDIR_01";
+    public const string SecretsDirVariable = "FVS_SECRETS_DIR";
+    public const string DefaultSecretsDir = @"C:\Software_Development\Projects_Sensitive_Data\FreeVideoStudio\ssl-certificate";
+    public const string LegacySecretsDir = "ssl-certificate";
+
+    public static string SecretsDirectory => ResolveSecretsDirectory(
+        Environment.GetEnvironmentVariable(SecretsDirVariable), Directory.Exists(DefaultSecretsDir));
+
+    internal static string ResolveSecretsDirectory(string? overrideDir, bool defaultExists)
+    {
+        if (!string.IsNullOrWhiteSpace(overrideDir)) return overrideDir.Trim();
+        return defaultExists ? DefaultSecretsDir : LegacySecretsDir;
+    }
+
+    public static string LocalPfx => Path.Combine(SecretsDirectory, "fvs-codesign.pfx");
+    public static string LocalPasswordFile => Path.Combine(SecretsDirectory, "fvs-codesign.password.txt");
     public const string LocalRootInstaller = @"ssl-certificate\install-dev-root.cmd";
 
     public static bool SignedWithLocalDevCertificate { get; private set; }
@@ -45,7 +59,7 @@ internal static class CodeSigning
             pfx = Path.GetFullPath(LocalPfx);
             password = File.ReadAllText(LocalPasswordFile).Trim();
             localDev = true;
-            log.Info("[Sign] FVS_SIGN_PFX not set: using the repository publisher certificate " + LocalPfx + ".");
+            log.Info("[Sign] FVS_SIGN_PFX not set: using the publisher certificate " + LocalPfx + ".");
             log.Info("[Sign] Every installed copy trusts it through the built-in publisher root (UPDATEPIN_01): in-app updates");
             log.Info("[Sign] install for everyone. Windows SmartScreen still shows 'unknown publisher' on a FIRST download.");
 
@@ -59,7 +73,7 @@ internal static class CodeSigning
             {
                 log.Error("ERROR: " + LocalPfx + " does not chain to the publisher root built into the app (PublisherRoot.cs).");
                 log.Error("       Installed copies would refuse every update signed with it. Restore the original");
-                log.Error("       ssl-certificate files, or issue a new leaf from the SAME root (UPDATEPIN_01).");
+                log.Error("       signing files in " + SecretsDirectory + ", or issue a new leaf from the SAME root (UPDATEPIN_01).");
                 return false;
             }
         }
@@ -70,7 +84,7 @@ internal static class CodeSigning
             {
                 log.Blocked("RELEASE BLOCKED - no signing certificate on this PC", [
                     "An official release is never unsigned: SmartScreen would block it and installed copies would refuse its updates (UPDATETRUST_01).",
-                    "Fix: restore ssl-certificate\\fvs-codesign.pfx and its password file, set FVS_SIGN_PFX and FVS_SIGN_PASS, or run ssl-certificate\\create-dev-codesign-cert.ps1.",
+                    "Fix: put fvs-codesign.pfx and its password file in " + DefaultSecretsDir + " (or set " + SecretsDirVariable + "), set FVS_SIGN_PFX and FVS_SIGN_PASS, or run ssl-certificate\\create-dev-codesign-cert.ps1.",
                 ]);
                 return false;
             }
@@ -210,8 +224,8 @@ internal static class CodeSigning
     private static bool IsListedAsRevoked(X509Certificate2 certificate) =>
         RevokedSigners().Contains(certificate.GetCertHashString(System.Security.Cryptography.HashAlgorithmName.SHA256), StringComparer.OrdinalIgnoreCase);
 
-    public const string LocalRootCertificate = @"ssl-certificate\fvs-dev-root-ca.cer";
-    public const string LocalRootKey = @"ssl-certificate\fvs-dev-root-ca.key.pem";
+    public static string LocalRootCertificate => Path.Combine(SecretsDirectory, "fvs-dev-root-ca.cer");
+    public static string LocalRootKey => Path.Combine(SecretsDirectory, "fvs-dev-root-ca.key.pem");
 
     public static void EnsureLocalLeaf(BuildLog log)
     {

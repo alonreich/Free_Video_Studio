@@ -85,7 +85,7 @@ public static class ZoomPreviewSimulator
             if (stealAfter > 0 && tSec > ze && tSec <= ze + stealAfter)
             {
                 p = 1.0 - (tSec - ze) / stealAfter;
-                active = seg;
+                active = GlideOutSegment(seg);
                 break;
             }
         }
@@ -144,6 +144,14 @@ public static class ZoomPreviewSimulator
         return new Result($"{win.W}x{win.H}+{win.X}+{win.Y}", p, win.EdgeClamped);
     }
 
+    internal static SpeedSegment GlideOutSegment(SpeedSegment seg)
+    {
+        if (string.IsNullOrEmpty(seg.AiTrackingTrajectory) || string.IsNullOrEmpty(seg.ZoomOrigRes)) return seg;
+        var traj = GetCachedTrajectory(seg.AiTrackingTrajectory);
+        var (sw, sh) = CoordinateMath.GetResolutionInts(seg.ZoomOrigRes);
+        if (traj?.EndBox(sw, sh) is not { } box) return seg;
+        return seg with { ZoomX = box.X, ZoomY = box.Y, ZoomW = box.W, ZoomH = box.H, AiTrackingTrajectory = null };
+    }
     private static (int W, int H, int X, int Y, bool EdgeClamped) BoxWindow(SpeedSegment active, double p, int sw, int sh, bool portraitMode)
     {
         double targetZ = Math.Min((double)sw / active.ZoomW!.Value, (double)sh / active.ZoomH!.Value);

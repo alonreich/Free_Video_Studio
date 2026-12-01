@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using FreeVideoStudio.Core.Media;
 
 namespace FreeVideoStudio.Core.LocalAi;
@@ -525,5 +526,59 @@ public static class LocalTrackingMath
         bool uncertain = disagreementCount >= 3 || (disagreementCount > 0 && disagreementCount >= Math.Max(2, allTimes.Count / 3));
         double uncertainTime = uncertain && worstDisagreementTime >= 0 ? worstDisagreementTime : (tStart + tEnd) / 2.0;
         return new ReconciledInterval(reconciled, uncertain, uncertainTime, disagreementCount);
+    }
+
+    public const string UnsureSpotsTag = "LOCALUNSURE_01";
+
+    public const double UnsureMinRunSec = 0.8;
+
+    public const double UnsureLowScore = 0.35;
+
+    public const int MaxUnsureSpots = 3;
+
+    public const double UnsureMergeGapSec = 2.0;
+
+    public const double UnsureAnchorGapSec = 1.0;
+
+    public static IReadOnlyList<double> UnsureSpots(
+        IReadOnlyList<TrackedFrame> frames,
+        IReadOnlyList<double>? disagreementTimes,
+        IReadOnlyList<double>? anchorTimes,
+        double? forwardCutSec,
+        double? backwardCutSec,
+        double minRunSec = UnsureMinRunSec,
+        int maxSpots = MaxUnsureSpots)
+    {
+        var spots = new List<(double T, double Weight)>();
+        if (maxSpots <= 0) return Array.Empty<double>();
+        var sorted = frames.OrderBy(f => f.TimeSec).ToList();
+        double step = 0;
+        if (sorted.Count > 1) step = Math.Max(0, (sorted[^1].TimeSec - sorted[0].TimeSec) / (sorted.Count - 1));
+        bool Ignored(double t) => (forwardCutSec is double fc && t >= fc - 1e-6) || (backwardCutSec is double bc && t <= bc + 1e-6);
+        int runStart = -1;
+        for (int i = 0; i <= sorted.Count; i++)
+        {
+            bool unsure = i < sorted.Count && !Ignored(sorted[i].TimeSec)
+                && (!sorted[i].Visible || sorted[i].Score < UnsureLowScore);
+            if (unsure)
+            {
+                if (runStart < 0) runStart = i;
+                continue;
+            }
+            if (runStart < 0) continue;
+            double t0 = sorted[runStart].TimeSec, t1 = sorted[i - 1].TimeSec;
+            double length = t1 - t0 + step;
+            if (length >= minRunSec - 1e-6) spots.Add(((t0 + t1) / 2.0, length));
+            runStart = -1;
+        }
+        if (disagreementTimes != null)
+            foreach (double t in disagreementTimes)
+                if (double.IsFinite(t) && !Ignored(t)) spots.Add((t, minRunSec));
+        if (anchorTimes is { Count: > 0 })
+            spots.RemoveAll(s => anchorTimes.Any(a => Math.Abs(a - s.T) < UnsureAnchorGapSec));
+        var merged = new List<(double T, double Weight)>();
+        foreach (var s in spots.OrderByDescending(s => s.Weight))
+            if (!merged.Any(m => Math.Abs(m.T - s.T) < UnsureMergeGapSec)) merged.Add(s);
+        return merged.Take(maxSpots).Select(s => Math.Round(s.T, 3)).OrderBy(t => t).ToList();
     }
 }

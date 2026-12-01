@@ -22,6 +22,11 @@ public partial class GranularSpeedEditorWindow
     private DateTime _freezeGlowStartUtc;
     private bool _freezeAwaitingLength;
     private string? _lastGuide;
+    private string? _statusMessage;
+    private DateTime _statusUntilUtc;
+    private DispatcherTimer? _statusTimer;
+
+    internal const double StatusShowSeconds = 4.0;
 
     internal enum GuideStep
     {
@@ -63,9 +68,42 @@ public partial class GranularSpeedEditorWindow
         return elapsedMs >= start && elapsedMs < start + FreezeGlowEachMs;
     }
 
+    private void ShowStatusInGuide(string msg)
+    {
+        if (string.IsNullOrWhiteSpace(msg)) return;
+        _statusMessage = msg;
+        _statusUntilUtc = DateTime.UtcNow.AddSeconds(StatusShowSeconds);
+        if (_statusTimer == null)
+        {
+            _statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(StatusShowSeconds) };
+            _statusTimer.Tick += (_, _) =>
+            {
+                if (DateTime.UtcNow < _statusUntilUtc) return;
+                _statusTimer?.Stop();
+                _statusMessage = null;
+                _lastGuide = null;
+                UpdateGuideLine();
+            };
+        }
+        _statusTimer.Stop();
+        _statusTimer.Start();
+        _lastGuide = null;
+        UpdateGuideLine();
+    }
+
+    internal string? GuideLineForTesting => this.FindControl<TextBlock>("GuideLineText")?.Text;
+
     private void UpdateGuideLine()
     {
         if (this.FindControl<TextBlock>("GuideLineText") is not { } guide) return;
+        if (_statusMessage != null && DateTime.UtcNow < _statusUntilUtc)
+        {
+            if (_lastGuide == _statusMessage) return;
+            _lastGuide = _statusMessage;
+            guide.Text = _statusMessage;
+            return;
+        }
+        _statusMessage = null;
         var step = GuideStepFor(_zoomModeActive, _freezeAwaitingLength && _edit.FreezeTimeMs >= 0,
             _edit.PendingStartMs >= 0 && _edit.PendingEndMs < 0, _edit.HasSelectedSegment, _edit.Segments.Count);
         string text = GuideText(step);

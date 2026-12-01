@@ -9,6 +9,19 @@ namespace FreeVideoStudio.App.Tests;
 
 public sealed class PreviewParityAppTests
 {
+    [Fact]
+    public void RenderedMix_PlaysOnlyInsideTheMarkedRange_SoItNeverLoopsOutside()
+    {
+        Assert.True(MainWindow.MixCovers(5000, 5000, 9000));
+        Assert.True(MainWindow.MixCovers(9010, 5000, 9000));
+        Assert.False(MainWindow.MixCovers(4000, 5000, 9000));
+        Assert.False(MainWindow.MixCovers(9500, 5000, 9000));
+        Assert.True(MainWindow.MixCovers(100, 0, 0));
+        string mix = File.ReadAllText(RepoRoot.SourcePath("src", "FreeVideoStudio.App", "MainWindow.PreviewMix.cs"));
+        Assert.Contains("if (MixAudible) return 0.0;", mix);
+        Assert.Contains("MixCovers(sourceTimeSec * 1000.0, _trimStartMs, PreviewVideoEndMs())", mix);
+    }
+
     private static readonly string[] ExportPath =
     {
         "src/FreeVideoStudio.App/MainWindow.Export.cs",

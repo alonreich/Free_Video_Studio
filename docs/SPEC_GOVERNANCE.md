@@ -1,14 +1,5 @@
 # SPECIFICATION GOVERNANCE: ZERO-LEAKAGE CONTRACT
 
-## Code Mini-Map: Bound Source Files & Governance Symbols
-| Source File Path | Key Classes, Records & Controls | Core Bound Methods, Properties & Symbols | Subsystem Domain Role |
-| :--- | :--- | :--- | :--- |
-| `docs/SPEC_GOVERNANCE.md` | Governance Protocol | `Zero-Leakage`, `Proof-of-Read`, `In-Code Sentinel` | Master Governance Contract |
-| `docs/README.md` | Master Architectural Router | `9 North Star Invariants`, `Domain Routing` | Architectural Entry Point |
-| `docs/INDEX.md` | Flat Symbol & File Lookup | `Symbol -> Spec Section`, `Stable {#ANCHOR} ids`, `CO-GOVERNED marks` | Zero-Cost Routing Lookup |
-
----
-
 ## 1. Absolute Stop-and-Read Mandate
 Developers and autonomous AI agents are strictly forbidden from inspecting, generating, refactoring, or modifying code in any source file (`.cs`, `.axaml`, `.cmd`, `.ps1`) without first loading, reading, and citing its mapped specification file from `docs/`. Speculative code modifications without active specification verification are classified as critical system defects.
 Routing, the `build.cmd` ban, build/test commands and the change-record duty (CHANGELOG_01 / RELNOTES_01 / RELRECORD_01, STORAGEPATHS_01): `docs/README.md` §0 (canonical); grep `docs/INDEX.md` for the governing spec.

@@ -162,7 +162,10 @@ public sealed class AiEaseOfUseTests
         Assert.Equal(2, container.Children.Count);
         var firstCard = (Border)container.Children[0];
         Assert.NotNull(firstCard.Cursor);
-        Assert.Equal(subjects[0], picker.SelectedSubject);
+        Assert.True(firstCard.Focusable);
+        Assert.Null(picker.SelectedSubject);
+        picker.SelectSuggestion(subjects[1]);
+        Assert.Equal(subjects[1], picker.SelectedSubject);
     }
 
     [AvaloniaFact]

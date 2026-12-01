@@ -27,7 +27,7 @@ internal static class SmartUpdateBuilder
             {
                 log.Error("ERROR: no certificate to sign update.json. The installer installs ONLY from a signed file list");
                 log.Error("       (NODROPPER_01), so a build without the publisher certificate cannot produce one.");
-                log.Error("       Restore ssl-certificate\\fvs-codesign.pfx (+ password file) or set FVS_SIGN_PFX / FVS_SIGN_PASS.");
+                log.Error("       Put fvs-codesign.pfx (+ password file) in " + CodeSigning.DefaultSecretsDir + " (or set " + CodeSigning.SecretsDirVariable + ") or set FVS_SIGN_PFX / FVS_SIGN_PASS.");
                 return false;
             }
 

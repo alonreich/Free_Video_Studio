@@ -34,7 +34,8 @@ public sealed record LocalTrackingResult(
     int AmbiguousFrames = 0,
     bool IsUncertain = false,
     double? UncertainTimeSec = null,
-    int DisagreementFrames = 0);
+    int DisagreementFrames = 0,
+    IReadOnlyList<double>? UnsureSpotsSec = null);
 
 public static class LocalSubjectTracker
 {
@@ -42,7 +43,6 @@ public static class LocalSubjectTracker
     public const double CpuFps = 3.0;
     public const double BuiltInFps = 8.0;
     public const int BuiltInInputSize = 256;
-    public const double BackwardChunkSec = 2.0;
 
     internal static Action<string>? Trace;
 
@@ -158,6 +158,7 @@ public static class LocalSubjectTracker
         bool isUncertain = false;
         double? uncertainTimeSec = null;
         int totalDisagreements = 0;
+        var disagreementTimes = new List<double>();
 
         var allFrames = new List<TrackedFrame>(videoFrames.Count);
 
@@ -165,22 +166,6 @@ public static class LocalSubjectTracker
         {
             var r0 = refs[0];
             int idx0 = FindNearestFrame(r0.TimeSec);
-
-            var backward = new List<TrackedFrame>();
-            var bState = new DirectionState(r0.Box, exclude);
-            model?.Forget();
-            for (int i = idx0 - 1; i >= 0; i--)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var tf = StepOne(bState, i);
-                backward.Add(tf);
-                Tick();
-                if (bState.Stopped) break;
-            }
-            backward.Reverse();
-            if (bState.CutAt is double bc) backwardCutSec = bc;
-            ownBodyRefused += bState.OwnBodyRefused;
-            ambiguousFrames += bState.AmbiguousFrames;
 
             var forward = new List<TrackedFrame>();
             var fState = new DirectionState(r0.Box, exclude);
@@ -196,6 +181,22 @@ public static class LocalSubjectTracker
             if (fState.CutAt is double fc) forwardCutSec = fc;
             ownBodyRefused += fState.OwnBodyRefused;
             ambiguousFrames += fState.AmbiguousFrames;
+
+            var backward = new List<TrackedFrame>();
+            var bState = new DirectionState(r0.Box, exclude, fState.Start);
+            model?.Forget();
+            for (int i = idx0 - 1; i >= 0; i--)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var tf = StepOne(bState, i);
+                backward.Add(tf);
+                Tick();
+                if (bState.Stopped) break;
+            }
+            backward.Reverse();
+            if (bState.CutAt is double bc) backwardCutSec = bc;
+            ownBodyRefused += bState.OwnBodyRefused;
+            ambiguousFrames += bState.AmbiguousFrames;
 
             allFrames.AddRange(backward);
             allFrames.AddRange(forward);
@@ -270,6 +271,7 @@ public static class LocalSubjectTracker
                 {
                     isUncertain = true;
                     uncertainTimeSec ??= reconciled.UncertainTimeSec;
+                    disagreementTimes.Add(reconciled.UncertainTimeSec);
                 }
                 totalDisagreements += reconciled.DisagreementCount;
 
@@ -320,6 +322,7 @@ public static class LocalSubjectTracker
         int visible = 0;
         foreach (var f in allFrames) if (f.Visible) visible++;
         var waypoints = LocalTrackingMath.ToWaypoints(allFrames, req.DurationSec, req.SourceWidth, req.SourceHeight);
+        var unsureSpots = LocalTrackingMath.UnsureSpots(allFrames, disagreementTimes, refs.Select(r => r.TimeSec).ToList(), forwardCutSec, backwardCutSec);
 
         return new LocalTrackingResult(
             allFrames,
@@ -335,7 +338,108 @@ public static class LocalSubjectTracker
             ambiguousFrames,
             isUncertain,
             uncertainTimeSec,
-            totalDisagreements);
+            totalDisagreements,
+            unsureSpots);
+    }
+
+    public const string PartialRetrackTag = "LOCALRETRACK_01";
+
+    public static IReadOnlyList<(double Start, double End)> RetrackWindows(IReadOnlyList<double> refTimes, IReadOnlyList<double> newTimes, double duration)
+    {
+        var sorted = refTimes.OrderBy(t => t).ToList();
+        var windows = new List<(double Start, double End)>();
+        foreach (double t in newTimes.OrderBy(t => t))
+        {
+            double lo = 0, hi = duration;
+            foreach (double r in sorted)
+            {
+                if (r < t - 1e-3 && !newTimes.Any(n => Math.Abs(n - r) < 1e-3)) lo = Math.Max(lo, r);
+                if (r > t + 1e-3 && !newTimes.Any(n => Math.Abs(n - r) < 1e-3)) { hi = Math.Min(hi, r); break; }
+            }
+            if (windows.Count > 0 && lo <= windows[^1].End + 1e-6)
+                windows[^1] = (windows[^1].Start, Math.Max(windows[^1].End, hi));
+            else
+                windows.Add((lo, hi));
+        }
+        return windows;
+    }
+
+    public static async Task<LocalTrackingResult> RetrackAroundAsync(LocalTrackingRequest req, LocalTrackingResult previous,
+        IReadOnlyList<double> newAnchorTimes, Sam2BoxTracker model, IProgress<double>? progress, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(req);
+        ArgumentNullException.ThrowIfNull(previous);
+        var refs = (req.ConfirmedReferences ?? Array.Empty<TrackingReference>()).Where(r => !r.Box.IsEmpty).OrderBy(r => r.TimeSec).ToList();
+        if (refs.Count == 0 || newAnchorTimes.Count == 0 || previous.Frames.Count == 0)
+            return await TrackAsync(req, model, progress, cancellationToken).ConfigureAwait(false);
+        var windows = RetrackWindows(refs.Select(r => r.TimeSec).ToList(), newAnchorTimes, req.DurationSec);
+        double total = windows.Sum(w => Math.Max(0.001, w.End - w.Start));
+        double done = 0;
+        var frames = new List<TrackedFrame>(previous.Frames);
+        var spotHints = new List<double>();
+        double? forwardCut = previous.ForwardCutSec, backwardCut = previous.BackwardCutSec;
+        int ownBody = previous.OwnBodyRefused, ambiguous = previous.AmbiguousFrames, disagreements = previous.DisagreementFrames;
+        bool uncertain = false;
+        double? uncertainTime = null;
+        foreach (var (start, end) in windows)
+        {
+            var inside = refs.Where(r => r.TimeSec >= start - 1e-3 && r.TimeSec <= end + 1e-3)
+                .Select(r => r with { TimeSec = Math.Clamp(r.TimeSec - start, 0, end - start) }).ToList();
+            if (inside.Count == 0) continue;
+            double span = Math.Max(0.001, end - start);
+            double before = done;
+            var sub = req with
+            {
+                SourceStartSec = req.SourceStartSec + start,
+                DurationSec = span,
+                InitialBox = inside[0].Box,
+                InitialTimeSec = inside[0].TimeSec,
+                AdditionalAnchors = null,
+                ConfirmedReferences = inside,
+            };
+            var part = await TrackAsync(sub, model, progress == null ? null : new Progress<double>(p => progress.Report(Math.Min(1.0, (before + p * span) / total))), cancellationToken).ConfigureAwait(false);
+            done += span;
+            frames.RemoveAll(f => f.TimeSec >= start - 1e-3 && f.TimeSec <= end + 1e-3);
+            frames.AddRange(part.Frames.Select(f => f with { TimeSec = f.TimeSec + start }));
+            ownBody += part.OwnBodyRefused;
+            ambiguous += part.AmbiguousFrames;
+            disagreements += part.DisagreementFrames;
+            if (part.UncertainTimeSec is double ut && part.IsUncertain)
+            {
+                uncertain = true;
+                uncertainTime ??= ut + start;
+                spotHints.Add(ut + start);
+            }
+            if (forwardCut is double f0 && f0 >= start && f0 <= end) forwardCut = null;
+            if (backwardCut is double b0 && b0 >= start && b0 <= end) backwardCut = null;
+            if (part.ForwardCutSec is double fc) forwardCut = forwardCut is double cur ? Math.Min(cur, fc + start) : fc + start;
+            if (part.BackwardCutSec is double bc) backwardCut = backwardCut is double curB ? Math.Max(curB, bc + start) : bc + start;
+        }
+        if (previous.IsUncertain && previous.UncertainTimeSec is double pu && !windows.Any(w => pu >= w.Start && pu <= w.End))
+        {
+            uncertain = true;
+            uncertainTime ??= pu;
+            spotHints.Add(pu);
+        }
+        frames.Sort((a, b) => a.TimeSec.CompareTo(b.TimeSec));
+        int visible = frames.Count(f => f.Visible);
+        var waypoints = LocalTrackingMath.ToWaypoints(frames, req.DurationSec, req.SourceWidth, req.SourceHeight);
+        var spots = LocalTrackingMath.UnsureSpots(frames, spotHints, refs.Select(r => r.TimeSec).ToList(), forwardCut, backwardCut);
+        progress?.Report(1.0);
+        return previous with
+        {
+            Frames = frames,
+            Waypoints = waypoints,
+            ForwardCutSec = forwardCut,
+            BackwardCutSec = backwardCut,
+            VisibleFrames = visible,
+            OwnBodyRefused = ownBody,
+            AmbiguousFrames = ambiguous,
+            IsUncertain = uncertain,
+            UncertainTimeSec = uncertainTime,
+            DisagreementFrames = disagreements,
+            UnsureSpotsSec = spots,
+        };
     }
 
     public const string MotionOnsetTag = "LOCALTRACK_02";
@@ -392,15 +496,6 @@ public static class LocalSubjectTracker
 
         public bool Stopped { get; private set; }
         public double? CutAt { get; private set; }
-
-        public void SnapAnchor(PixelBox box)
-        {
-            _last = box;
-            _lost = 0;
-            _hasVelocity = false;
-            _referenceArea = box.Area;
-            _newDirection = true;
-        }
 
         public TrackedFrame Step(Sam2BoxTracker model, byte[] rgb, int size, double t, int w, int h)
         {

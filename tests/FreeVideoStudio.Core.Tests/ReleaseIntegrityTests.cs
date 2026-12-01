@@ -115,6 +115,15 @@ public sealed class ReleaseIntegrityTests
     }
 
     [Fact]
+    public void SecretsDir01_SigningFilesLiveOutsideTheRepository()
+    {
+        Assert.Equal(@"D:\keys", CodeSigning.ResolveSecretsDirectory(@" D:\keys ", defaultExists: true));
+        Assert.Equal(CodeSigning.DefaultSecretsDir, CodeSigning.ResolveSecretsDirectory(null, defaultExists: true));
+        Assert.Equal(CodeSigning.LegacySecretsDir, CodeSigning.ResolveSecretsDirectory("", defaultExists: false));
+        Assert.StartsWith(@"C:\Software_Development\Projects_Sensitive_Data\FreeVideoStudio", CodeSigning.DefaultSecretsDir);
+    }
+
+    [Fact]
     public void Revoke01_TheCompiledListEqualsTheBuildList()
     {
         string root = AudioTempoFilterBuilderTests.FindRepoRoot();

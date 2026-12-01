@@ -33,6 +33,25 @@ public partial class MainWindow
 
     private bool PreviewMixActive => _mixGate.IsActive;
 
+    private bool _mixCoversPlayhead = true;
+
+    public const string MixRangeTag = "PREVIEWMIXRANGE_01";
+
+    internal const double MixRangeSlackMs = 20.0;
+
+    internal static bool MixCovers(double sourceMs, double startMs, double endMs)
+        => endMs <= startMs || (sourceMs >= startMs - MixRangeSlackMs && sourceMs <= endMs + MixRangeSlackMs);
+
+    private bool MixAudible => PreviewMixActive && _mixCoversPlayhead;
+
+    private void SetMixCoversPlayhead(bool covers)
+    {
+        if (covers == _mixCoversPlayhead) return;
+        _mixCoversPlayhead = covers;
+        RuntimeLog.Info("PreviewMix", $"{MixRangeTag}: playhead {(covers ? "back inside" : "outside")} the marked range; {(covers ? "rendered mix" : "live gameplay audio")} plays.");
+        ApplyPreviewPlayersVolume();
+    }
+
     private void RefreshPreviewMixState()
     {
         long now = Environment.TickCount64;
@@ -45,7 +64,7 @@ public partial class MainWindow
 
     private double PreviewGameDuckGain()
     {
-        if (PreviewMixActive) return 0.0;
+        if (MixAudible) return 0.0;
         return _voiceOverResult?.DuckAudio == true ? 1.0 - AudioFilterChain.VoiceDuckDepth * _previewVoicePulse : 1.0;
     }
 
@@ -177,7 +196,20 @@ public partial class MainWindow
         RefreshPreviewMixState();
         if (!PreviewMixActive)
         {
+            SetMixCoversPlayhead(true);
             if (_mixPlaying) StopPreviewMixPlaybackAsync().Forget();
+            return;
+        }
+
+        bool covers = _isCurrentlyFrozen || MixCovers(sourceTimeSec * 1000.0, _trimStartMs, PreviewVideoEndMs());
+        SetMixCoversPlayhead(covers);
+        if (!covers)
+        {
+            if (_mixPlaying)
+            {
+                _mixPlaying = false;
+                _mixClient?.SetPropertyAsync("pause", "yes").Forget();
+            }
             return;
         }
 

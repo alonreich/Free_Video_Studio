@@ -28,7 +28,7 @@ public partial class SettingsWindow
         };
         return s.State switch
         {
-            LocalAiPackState.Ready => "Installed. AI SMART ZOOM follows targets on your graphics card, free, and the video never leaves this PC." + detSuffix,
+            LocalAiPackState.Ready => "Installed. AI ZOOM follows targets on your graphics card, free, and the video never leaves this PC." + detSuffix,
             LocalAiPackState.Damaged => s.Message + " Press Reinstall." + detSuffix,
             LocalAiPackState.NotPublished => "The free PC AI is not available for download yet.",
             _ => "Not installed. Press Download to follow targets free on your graphics card" + (size.Length > 0 ? $" ({size}, one time)." : "."),
@@ -37,7 +37,7 @@ public partial class SettingsWindow
 
     internal static string LocalAiRemoveQuestion(AiMode saved, bool hasKey) => saved switch
     {
-        AiMode.LocalOnly or AiMode.Hybrid => "Remove the free PC AI from this computer?\n\nSmart Zoom will ask to download it again the next time it needs it.",
+        AiMode.LocalOnly or AiMode.Hybrid => "Remove the free PC AI from this computer?\n\nAI Zoom will ask to download it again the next time it needs it.",
         _ => "Remove the free PC AI from this computer? You can download it again later.",
     };
 

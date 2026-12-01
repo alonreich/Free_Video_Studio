@@ -14,9 +14,9 @@ What people who use Free Video Studio read: plain-English notes about what chang
 
 - **Full Thumbnail in Chats:** Portrait videos now start with your whole thumbnail slightly smaller on a soft blurred border, so WhatsApp and text messages no longer cut off its top.
 
-- **Easier Speed Editor:** The zoom box shows gentle centre lines while you move it and clicks into the exact middle of the picture. A short line above the video tells you the next step, freeze lengths appear only after FREEZE IMAGE, and the top lane is half as tall.
+- **Easier Speed Editor:** The zoom box has a dark outline, side handles and a forgiving edge; arrows or +/− nudge it. It snaps to centre lines (Alt/Ctrl: free) and turns orange when blurry. The line above the video shows the next step and short notes. Freeze lengths show after FREEZE IMAGE. Top lane: half height.
 
-- **Simpler AI Smart Zoom:** Mark what to follow and press Track; How close? sets the zoom and Next Image finds a clearer moment. The free PC AI needs a real graphics card and downloads once (108 MB) when you first pick it. The picker, check screen and Add Music steps 2 and 3 open big and remember their size.
+- **Simpler AI Zoom:** Mark what to track in 3 to 6 pictures (Next image ↻ shows another one), set ZOOM LEVEL (up to 6×), press PROCEED, then keep or discard. The free PC AI keeps the target centred and cuts to it on fast dashes. New Soft Zoom In switch glides in and out. Add Music steps 2 and 3 open big.
 
 - **Straight to the Video Merger:** After two or more videos, the finished screen offers VIDEO MERGER with them in order; once a video is done, leaving no longer warns you. Undo and Redo are now in the Edit menu, and the editor and Merger share the same speed buttons.
 
@@ -28,7 +28,7 @@ What people who use Free Video Studio read: plain-English notes about what chang
 
 - **Smaller logs, clearer problems:** Each diagnostic log stays within 5 MB, even when the preview player keeps reporting an error. If a setting cannot be saved, or a project holds values that cannot be used, a notice now says so instead of failing quietly. The AI picture picker frees its memory when closed.
 
-- **Speed Editor preview:** Fixed a startup race that could leave the preview black when opening the Speed Editor with a video already loaded. Resizing or recovering the preview now lets the current frame finish before replacing its video buffers. AI Smart Zoom keeps working after you fix the tracking.
+- **Steadier Preview, Tidier Messages:** The editor preview no longer starts black or flickers when resized. Messages over the video stack, similar ones share one bubble, smaller text. Tidier side panel. Sound no longer stutters before or after your marks. AI Zoom keeps working after you fix the tracking.
 
 - **Meme Gallery:** Memes now show as a picture gallery with video memes and picture memes in their own sections, each with its length. The main screen uses the same gallery. One button downloads the whole free meme library at once.
 

@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows.Input;
 using Avalonia.Input;
+using FreeVideoStudio.App.Controls;
 using FreeVideoStudio.App.Infrastructure;
 using FreeVideoStudio.App.Services;
 using FreeVideoStudio.Core.Media;
@@ -684,6 +685,18 @@ public sealed partial class SettingsViewModel : ViewModelBase
         }
     }
 
+    public int AiZoomModelIndex
+    {
+        get => AiZoomModels.Normalize(_p.AiZoomModelChoice);
+        set
+        {
+            int next = AiZoomModels.Normalize(value);
+            if (_p.AiZoomModelChoice == next) return;
+            _p.AiZoomModelChoice = next;
+            OnPropertyChanged();
+        }
+    }
+
     public bool AiEliminationTrackerEnabled { get => _p.AiEliminationTrackerEnabled; set { if (_p.AiEliminationTrackerEnabled == value) return; _p.AiEliminationTrackerEnabled = value; OnPropertyChanged(); } }
 
     public string GeminiTestModel
@@ -776,6 +789,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
                 to.AiEliminationTrackerEnabled = from.AiEliminationTrackerEnabled;
                 to.AiViralPostHelperEnabled = from.AiViralPostHelperEnabled;
                 to.AiAutoApproveUnderUsd = from.AiAutoApproveUnderUsd;
+                to.AiZoomModelChoice = AiZoomModels.Normalize(from.AiZoomModelChoice);
                 to.AiTrackingGameProfile = Enum.IsDefined(from.AiTrackingGameProfile) ? from.AiTrackingGameProfile : AiGameProfiles.Default;
                 break;
         }
@@ -976,8 +990,10 @@ public sealed partial class SettingsViewModel : ViewModelBase
 public static class AiZoomTuning
 {
     public const double MinStrength = 1.5;
-    public const double MaxStrength = 4.0;
+    public const double MaxStrength = FreeVideoStudio.Core.Media.AiTrajectorySmoother.MaxZoomLevel / FreeVideoStudio.Core.Media.AiTrajectorySmoother.StrengthToZoom;
     public const double DefaultStrength = 2.2;
+
+    public const double PickerMinStrength = FreeVideoStudio.Core.Media.AiTrajectorySmoother.MinBaseScale;
 
     public const double DeadbandPercent = 2.0;
 
@@ -987,7 +1003,8 @@ public static class AiZoomTuning
     {
         double s = strength > 0 ? strength : DefaultStrength;
         double v = 1.0 + (s - 1.0) * 0.25;
-        return Math.Round(Math.Clamp(v, 1.1, Math.Min(2.0, s)), 1);
+        double upper = Math.Max(1.0, Math.Min(2.0, s));
+        return Math.Round(Math.Clamp(v, Math.Min(1.1, upper), upper), 1);
     }
 }
 

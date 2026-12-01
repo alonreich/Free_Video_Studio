@@ -137,6 +137,30 @@ internal static class LocalAiPackService
         }
     }
 
+    public const string WarmUpTag = "LOCALAIWARM_01";
+
+    public static Task WarmUpAsync(CancellationToken ct)
+    {
+        if (!Status().IsReady || !LocalAiGpu.Current.IsSuitable) return Task.CompletedTask;
+        return Task.Run(async () =>
+        {
+            var started = System.Diagnostics.Stopwatch.StartNew();
+            try
+            {
+                await WithTrackerAsync(_ => Task.FromResult(true), null, ct).ConfigureAwait(false);
+                RuntimeLog.Info("LocalAi", $"{WarmUpTag}: tracking model ready in {started.ElapsedMilliseconds} ms while the pictures were shown.");
+            }
+            catch (OperationCanceledException)
+            {
+                RuntimeLog.Info("LocalAi", $"{WarmUpTag}: warm-up stopped because AI Zoom was cancelled.");
+            }
+            catch (Exception ex)
+            {
+                RuntimeLog.Info("LocalAi", $"{WarmUpTag}: warm-up failed ({ex.Message}); the run loads the model itself and reports any error.");
+            }
+        }, CancellationToken.None);
+    }
+
     internal const string SwapTag = "LOCALAISWAP_01";
 
     internal static void RestorePreviousPack(string folder, string old, bool hadOld, Exception cause)

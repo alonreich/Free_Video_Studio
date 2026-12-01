@@ -334,7 +334,7 @@ public class GranularSpeedBuilder
             zoomPhases.Add(new ZoomPhase(z.StartSec, z.EndSec, z, 1.0, 1.0));
             if (stealAfter > 0)
             {
-                zoomPhases.Add(new ZoomPhase(z.EndSec, z.EndSec + stealAfter, z, 1.0, 0.0));
+                zoomPhases.Add(new ZoomPhase(z.EndSec, z.EndSec + stealAfter, GlideOutConfig(z), 1.0, 0.0));
             }
         }
 
@@ -753,6 +753,14 @@ public class GranularSpeedBuilder
             finalDuration, TimeMapper);
     }
 
+    internal static ZoomConfig GlideOutConfig(ZoomConfig z)
+    {
+        if (string.IsNullOrEmpty(z.AiTrackingTrajectory)) return z;
+        var traj = AiTrajectorySmoother.SmoothedTrajectory.FromJson(z.AiTrackingTrajectory);
+        var (sw, sh) = CoordinateMath.GetResolutionInts(z.Res);
+        if (traj?.EndBox(sw, sh) is not { } box) return z;
+        return z with { X = box.X, Y = box.Y, W = box.W, H = box.H, AiTrackingTrajectory = null };
+    }
     internal static string BuildConstantZoomFilter(
         string preScale, ZoomConfig zc, double resW, double resH, int outW, int outH, double p, double chunkStartSec = 0)
     {
