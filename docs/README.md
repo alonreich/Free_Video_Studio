@@ -32,6 +32,7 @@
   not prove the running binary contains the fix (05 SYS-VERIFYTOOL).
 * **Storage inventory (STORAGEPATHS_01):** every new/changed storage category (including API keys) must update the production/development table and retention rules in [05 SYS-STORAGE-TABLE](05_SYSTEM_LIFECYCLE_STORAGE.md#SYS-STORAGE-TABLE), with path/lifecycle tests.
 * **Never commit secrets:** no keys, `.pfx`, `*.key.pem` or `*.password.txt` (`05` SECRETSCAN_01).
+* **Secrets live OUTSIDE the project folder, on purpose (SECRETSDIR_01, owner decision 2026-12-01):** the signing keys and passwords are kept in `C:\Software_Development\Projects_Sensitive_Data\FreeVideoStudio\` (signing files in its `ssl-certificate\` sub-folder; override with `FVS_SECRETS_DIR`), never in `C:\FreeVideoStudio\`. A copy or clone of the repository therefore never carries them. Never copy them back into the repo; back the secrets folder up separately (losing the root key breaks future updates). Details: `09` SECRETSDIR_01.
 * **Test output lives ONLY in `logs\<Suite>_Results\` (TESTOUT_01, §0.3b):** no test, script, runner or CI
   step may write results, fixtures, media or logs anywhere else in the repository.
 
@@ -135,7 +136,7 @@ logs\
 | A/V regression gate (before declaring ANY change done) | `tests\run-av-tests.cmd` (§0.3a) | everyone |
 | Compile / test | `dotnet build FreeVideoStudio.sln -c Release`, `dotnet test tests/FreeVideoStudio.Core.Tests/FreeVideoStudio.Core.Tests.csproj`, `dotnet test tests/FreeVideoStudio.App.Tests/FreeVideoStudio.App.Tests.csproj` | anyone |
 | Fix sentinels | `dotnet run --project build/FvsVerify/FvsVerify.csproj` | anyone |
-| Official stable release | `.\build.cmd` (release gate, `09` DIST-RELEASEGATE) | **human only** |
+| Official stable release | `.\build.cmd` (release gate, `09` DIST-RELEASEGATE). Needs the signing keys in the secrets folder (`FVS_SECRETS_DIR`, default `C:\Software_Development\Projects_Sensitive_Data\FreeVideoStudio\ssl-certificate`) or `FVS_SIGN_PFX`/`FVS_SIGN_PASS` (`09` SECRETSDIR_01); without them `build.cmd` is blocked and `dev_build.cmd` builds unsigned. | **owner, or an agent when the owner asks (AGENTBUILD_01)** |
 
 ### 0.5 Which document answers what
 
