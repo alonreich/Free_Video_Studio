@@ -58,7 +58,7 @@ public static class MemeCatalog
     {
         long startTicks = Environment.TickCount64;
 
-        List<ScanCandidate> candidates = await Task.Run(() => EnumerateCandidates(directory)).ConfigureAwait(false);
+        List<ScanCandidate> candidates = await Task.Run(() => WithoutDuplicates(EnumerateCandidates(directory))).ConfigureAwait(false);
         if (candidates.Count == 0) return new List<MemeItem>();
 
         MemeDimensionCache cache = MemeDimensionCache.Load();
@@ -150,6 +150,16 @@ public static class MemeCatalog
             $"{misses.Count} probed, {excluded} excluded, {Environment.TickCount64 - startTicks} ms.");
 
         return items;
+    }
+
+    private static List<ScanCandidate> WithoutDuplicates(List<ScanCandidate> candidates)
+    {
+        var duplicates = FreeVideoStudio.Core.Media.MemeDuplicates.SameContent(candidates.Select(c => (c.FullPath, c.Length)));
+        if (duplicates.Count == 0) return candidates;
+        var hidden = new HashSet<string>(duplicates.Select(d => d.Duplicate), StringComparer.OrdinalIgnoreCase);
+        foreach (var d in duplicates)
+            RuntimeLog.Info("Memes", $"{FreeVideoStudio.Core.Media.MemeDuplicates.Tag}: '{Path.GetFileName(d.Duplicate)}' is the same file as '{Path.GetFileName(d.SameAs)}', so it is listed once.");
+        return candidates.Where(c => !hidden.Contains(c.FullPath)).ToList();
     }
 
     private sealed class ScanCandidate

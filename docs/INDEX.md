@@ -595,6 +595,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   MainWindow.FinalLayout.cs                  04 UI-GRANULAR (FINALLAYOUT_01)
   OwnerRequestBatchTests.cs                  01 TL-ZOOM | 04 UI-AIZOOM / UI-GRANULAR | 05 SYS-RECOVERY | 02 AUD-MUSICWIN
   MemeCatalog.cs                             03
+  MemeDuplicates.cs, MemeDuplicatesTests.cs  03 FFM-MEMELIB (MEMEDUP_01)
   MemePickerWindow.axaml                     04
   MemePickerWindow.axaml.cs                  04 UI-MEMEFLOW
   MemePartRange.cs                           04 UI-MEMEFLOW (MEMEPART_02)
@@ -2047,6 +2048,7 @@ VOICEFIT_01                                  04 UI-AICOMMENTARY | 10 SYS-LOCALVO
 VOICESHORTEN_01                              10 SYS-LOCALVOICE   [VoiceLineShortener]
 VOICEENGLISH_01                              10 SYS-LOCALVOICE   [NarrationBuilder.LanguageCanSpeak]
 CAPTIONENGLISH_01                            04 UI-AICOMMENTARY | 10 SYS-LOCALVOICE   [AiCommentaryOptionsViewModel.Languages]
+MEMEDUP_01                                   03 FFM-MEMELIB   [MemeDuplicates]
 KOKORODML_01                                 09 DIST-LOCALAIPACK   [developer_tools/local_voice_pack/patch_kokoro_dml.py]
 LOCALMULTIMASK_01                            01 TL-LOCALTRACK (SAM2 candidates = multimask tokens 1-3)
 LOCALAIASK_01                                10 SYS-LOCALAIGPU | 04 UI-AIZOOM
