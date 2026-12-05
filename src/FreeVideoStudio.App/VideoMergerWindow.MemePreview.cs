@@ -26,7 +26,7 @@ public partial class VideoMergerWindow
             SpeedFactor = next.BaseSpeed, QualityPercent = 50,
             OutputRatio = portrait ? MergerWorker.TargetAspectRatio.Portrait9x16 : MergerWorker.TargetAspectRatio.Landscape16x9,
             AutoSpikeFlattening = prefs.Defaults.AutoSpikeFlattening, MatchClipLoudness = prefs.MergerMatchClipLoudness,
-            HardwareStrategy = encoder, CaptionTrack = state.Captions,
+            HardwareStrategy = encoder, CaptionTrack = state.Captions, ReplacementCanvasText = ReplacementCanvasText,
         };
         if (portrait)
         {

@@ -230,6 +230,9 @@ public partial class VideoMergerWindow
         CaptureEdlNow(flush: false);
         worker.Edl = CurrentEdl;
         worker.CaptionTrack = CurrentEdl.Captions ?? _captionTrack;
+        worker.ReplacementCanvasText = ReplacementCanvasText;
+        if (worker.ReplacementCanvasText != null)
+            RuntimeLog.Info("MERGER", $"{MergerCanvasText.Tag}: every tall video's top text strip is replaced {(string.IsNullOrWhiteSpace(worker.ReplacementCanvasText) ? "with a clean strip" : "with the user's text")}.");
         var voicePaths = _paths;
         worker.Narrate = (track, outputSec, ct) => Services.NarrationService.TakeForOutputAsync(voicePaths, track, outputSec, ct);
 

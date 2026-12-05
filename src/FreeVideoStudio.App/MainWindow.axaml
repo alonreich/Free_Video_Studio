@@ -136,6 +136,11 @@
                                 Content="🎯 AI Kill Tracker: OFF"
                                 AutomationProperties.Name="AI Kill Tracker"
                                 ToolTip.Tip="Puts a red ✕ above the timeline at each of your kills. Click to switch it on or off. Same switch as Settings › AI › Mark my kills."/>
+                        <Button Name="DevFactoryResetButton" Classes="Danger" Click="OnDevFactoryResetClick" Loaded="OnDevFactoryResetLoaded" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                Margin="14" Padding="10,5" FontSize="{DynamicResource AppFontSize11}" FontWeight="Bold" Cursor="Hand" ZIndex="2" IsVisible="False"
+                                Content="🧨 DEV: WIPE ALL DATA &amp; RESTART"
+                                AutomationProperties.Name="Developer factory reset"
+                                ToolTip.Tip="Developer runs only (.\dev.cmd). Deletes every setting, API key, saved session, cache, log and downloaded AI pack of this development copy, then restarts it as a first-time install. The installed app and your music, memes and videos are not touched."/>
                         <Grid Name="UploadDropCard" PointerPressed="OnUploadDropCardPressed" Margin="30" HorizontalAlignment="Center" VerticalAlignment="Center" Background="Transparent" Cursor="Hand"
                               ToolTip.Tip="Click to pick a video, or drop one here.">
                             <Rectangle Stroke="{DynamicResource AppBorderBrush}" StrokeThickness="2" StrokeDashArray="6,4" RadiusX="8" RadiusY="8" Fill="{DynamicResource AppSurfaceBrush}" Opacity="0.8" IsHitTestVisible="False" />

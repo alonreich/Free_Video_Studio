@@ -135,6 +135,7 @@ public partial class VideoMergerWindow
             };
 
             if (!_previewGate.MarkReady()) return;
+            ShowClipsAddedBeforePreviewReady();
         }
         catch (OperationCanceledException)
         {
@@ -146,6 +147,16 @@ public partial class VideoMergerWindow
         {
             await HandlePreviewInitializationFailure(ex);
         }
+    }
+
+    internal const string PreviewReadyTag = "MERGERREADYSHOW_01";
+
+    private void ShowClipsAddedBeforePreviewReady()
+    {
+        UpdatePreviewAvailable();
+        if (_edlUrl != null || VideoListCtl?.SelectedItem is not string path) return;
+        RuntimeLog.Info("MERGER-PREVIEW", $"{PreviewReadyTag}: the player became ready after {VideoQueue.Count} clip(s) were added; showing them now.");
+        StartAutoPreview(path);
     }
 
     private static string ResolveMpvPath()

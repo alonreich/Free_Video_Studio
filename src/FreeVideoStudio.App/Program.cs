@@ -9,6 +9,7 @@ using FreeVideoStudio.Core.Abstractions;
 try
 {
     DevelopmentEnvironment.InitializeFromRuntimeMarker();
+    if (args.FirstOrDefault() == DevFactoryReset.WorkerArgument) return DevFactoryReset.RunWorker(args);
     if (DevelopmentEnvironment.IsActive && args.Any(a =>
         a.StartsWith("--upgrade-", StringComparison.OrdinalIgnoreCase) ||
         a.StartsWith("--install", StringComparison.OrdinalIgnoreCase) ||

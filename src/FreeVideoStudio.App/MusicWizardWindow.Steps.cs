@@ -227,7 +227,20 @@ public partial class MusicWizardWindow
             _partCursorSec = EffectiveOut(_playlist[_editIndex]);
             StopPreview();
         }
+        else HandAuditionToVideoWhenHeard();
         UpdatePlayhead();
+    }
+
+    internal const string AuditionHandoverTag = "PARTHANDOVER_01";
+
+    private bool HandAuditionToVideoWhenHeard()
+    {
+        if (!_partAuditionActive || !_phase3Ready || _editIndex < 0 || _editIndex >= _playlist.Count) return false;
+        PartOutputFor(_partCursorSec, out bool inside);
+        if (!inside) return false;
+        RuntimeLog.Info("MUSIC_WIZARD", $"{AuditionHandoverTag}: the song reached the part your video hears at {_partCursorSec:F2}s; the video plays along from here.");
+        SeekPart(_partCursorSec, play: true);
+        return true;
     }
 
     private void SetPlayButtonPlaying(bool playing)

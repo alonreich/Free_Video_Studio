@@ -49,6 +49,33 @@ public partial class MainWindow
         SyncKillTrackerQuickToggle();
     }
 
+    private void OnDevFactoryResetLoaded(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button button) button.IsVisible = DevFactoryReset.IsAvailable;
+    }
+
+    private void OnDevFactoryResetClick(object? sender, RoutedEventArgs e)
+        => RunQuickStartActionAsync(DevFactoryResetAsync).Forget();
+
+    private async Task DevFactoryResetAsync()
+    {
+        if (!DevFactoryReset.IsAvailable || !string.IsNullOrEmpty(_loadedVideoPath)) return;
+        bool wipe = await Controls.ConfirmDialogWindow.AskAsync(this,
+            "This development copy will close, delete ALL of its data — settings, API keys, sign-ins, saved sessions, recovery, caches, logs, mask profiles and downloaded AI packs — and restart as if it were installed for the first time.\n\n" +
+            "The installed app and your music, memes and exported videos are not touched.",
+            "Wipe all dev data and restart?", "WIPE & RESTART", "CANCEL", destructive: true);
+        RuntimeLog.Info("UI", $"{DevFactoryReset.Tag}: wipe {(wipe ? "confirmed" : "cancelled")} by the user.");
+        if (!wipe) return;
+        if (!DevFactoryReset.Launch(out string? problem))
+        {
+            Controls.FloatingNotice.Show(this, "The dev data could not be wiped: " + problem, Controls.NoticeKind.Error);
+            return;
+        }
+        if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
+            desktop.Shutdown(0);
+        else Close();
+    }
+
     private void OnKillTrackerQuickToggleClick(object? sender, RoutedEventArgs e)
         => RunQuickStartActionAsync(OnKillTrackerQuickToggleAsync).Forget();
 

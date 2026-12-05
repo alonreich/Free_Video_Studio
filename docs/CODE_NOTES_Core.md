@@ -8831,7 +8831,8 @@ OUTNAME_01 — "<base>-<index>.mp4".
 ### OutputFileSize.MergerQualityRatio — MERGEQUALITY_01 (line 16)
 
 MERGEQUALITY_01 (Video-Merger-Migration.md P11) — share of the 100% bitrate a quality below 100%
-targets: 2^((15 − CQ)/6), the constant-quality curve (≈0.79 at 95%, ≈0.28 at 50%, ≈0.10 at 5%).
+targets: since MERGERQUALITYSIZE_01 (2026-12-05) simply p/100 (0.95 at 95%, 0.50 at 50%, 0.05 at 5%);
+it was 2^((15 − CQ)/6) (≈0.79 at 95%), which made the first step down feel drastic.
 Below 100% the Merger now ENCODES to this bitrate (VBR) instead of an uncapped CQ, and the size
 estimate uses the same number, so a lower setting can never produce a bigger file than 100%.
 

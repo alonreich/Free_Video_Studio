@@ -77,6 +77,7 @@ public partial class VideoMergerWindow
         _autoAdvanceArmed = false;
 
         LoadEdlAsync(ipc, url, at, playNow, audioStream).Forget();
+        UpdatePreviewAvailable();
         RuntimeLog.Info("MERGER", $"Preview: merge loaded as one EDL ({_timeline.Clips.Count} clip(s), {_timeline.TotalSec:F3}s) at {at:F3}s, {(playNow ? "playing" : "paused")}.");
         return true;
     }

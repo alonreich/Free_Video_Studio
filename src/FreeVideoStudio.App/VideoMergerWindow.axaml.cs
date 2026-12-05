@@ -118,6 +118,7 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
         _playbackTimer.Start();
 
         InitializeControls();
+        InitializeCanvasText();
         WireUpEvents();
         InitializeSliders();
         LoadOutputDirectoryAsync().Forget();
@@ -505,7 +506,7 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
     {
         var vl = VideoListCtl;
         bool hasVideo = _videoHost?.IpcClient != null && vl?.SelectedItem is string && VideoQueue.Count > 0;
-        var noVideo = this.FindControl<Border>("NoVideoOverlay");
+        var noVideo = _noVideoOverlay ??= this.FindControl<Border>("NoVideoOverlay");
         var timelineOverlay = this.FindControl<Border>("TimelineOverlay");
         var playBtn = this.FindControl<Button>("PlayPauseButton");
         var ffBtn = this.FindControl<Button>("FastForwardButton");
@@ -580,15 +581,7 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
         int quality = _lastMergerSizeRequest?.Quality ?? 100;
         var label = this.FindControl<TextBlock>("QualityLabel");
         if (label == null) return;
-        if (quality >= 100) { label.Text = "100% — Lossless"; return; }
-        if (!estimate.Megabytes.HasValue) { label.Text = $"{quality}%"; return; }
-        double bpp = estimate.VideoKbps * 1000 / (1920.0 * 1080 * 60 * 1.5);
-        string description = bpp switch
-        {
-            < 0.02 => "Unwatchable", < 0.04 => "Pixelated", < 0.06 => "Blurry",
-            < 0.1 => "Clear", < 0.15 => "Sharp", < 0.25 => "Crisp-Clear", _ => "Lifelike"
-        };
-        label.Text = $"{quality}% — {description}";
+        label.Text = $"{quality}% — {FreeVideoStudio.Core.Media.OutputFileSize.MergerQualityWords(quality)}";
     }
 
     private static string FormatDuration(double seconds)
