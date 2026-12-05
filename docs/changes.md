@@ -11,6 +11,8 @@ What ENGINEERS and AI agents read: every change, in technical terms, as it happe
 
 ## Unreleased
 
+- 2026-12-05 · MEMEDUP_01 · Meme duplicates: `MemeDuplicates.SameContent` (size groups → SHA-256 only within a group; first by name kept) runs inside `MemeCatalog.ScanAsync`, so identical files under different names are listed once (logged, never deleted). `MemeDuplicatesTests` guards `meme/` and `build/starter_meme/` in the A/V gate against the same bytes twice and against an unsplit original next to its ` - Portrait`/` - Landscape` versions (`SplitLeftovers`; the De Niro leftover had different bytes, so a hash alone would not have caught it).
+
 - 2026-12-05 · meme · Removed the leftover un-split `meme/What the fuck am I doing here (Robert Deniro).mp4`; the meme ships only as its `- Landscape` and `- Portrait` versions (owner).
 
 - 2026-12-05 · LOCALVOICEPACK_01 · AI Voice pack published to the GitHub pre-release `localvoice-v1` (5 files: patched Kokoro fp16 model, af_heart + am_fenrir voices, misaki us_gold/us_silver lexicons; the 2 runtime DLLs stay on `localai-v1`), each downloaded back and SHA-256 checked; `LocalVoicePackFiles.Released = true`. From the next build, users with a suitable graphics card see SPEAK IT in AI COMMENTARY.

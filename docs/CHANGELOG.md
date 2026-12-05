@@ -10,6 +10,8 @@ What people who use Free Video Studio read: plain-English notes about what chang
 
 ## Upcoming
 
+- **No Double Memes:** If your meme folder holds the same file twice under different names, the meme list now shows it only once.
+
 - **AI Captions In English:** AI COMMENTARY now writes its captions in English only, so the language choice is gone. Captions you already made in another language stay in your projects and still export.
 
 - **Captions That Talk:** AI COMMENTARY can now say your English captions out loud in a natural Female or Male voice (press ▶ to hear each). Switch on SPEAK IT; the free voice downloads once and runs on your graphics card. The game dips a little while it talks, and lines too long to say in time are shortened by the AI.
