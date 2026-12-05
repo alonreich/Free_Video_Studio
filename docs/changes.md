@@ -11,6 +11,8 @@ What ENGINEERS and AI agents read: every change, in technical terms, as it happe
 
 ## Unreleased
 
+- 2026-12-05 · NARRATIONPREVIEW_01 / MERGEVOICE_01 · AI Voice in the Speed Editor and Video Merger: `Services.NarrationPreview` (second `VoiceOverPreviewPlayer`, rebuild on track/timeline change after 700 ms) in `GranularSpeedEditorWindow.Narration.cs` and `VideoMergerWindow.NarrationPreview.cs`; Speak it offered in merge mode; `MergerWorker.Narrate` + `MergeNarrationFilters` mix the voice into merger exports with the game dip; `MapCaptionTrackForExport` made public; `NarrationService.TakeForOutputAsync`. Fix: `FitVoiceAsync` now places lines with trim-relative captions (`ClipRelativeCaptions`). Tests: `MergeVoiceTests`, `NarrationPreviewTests`.
+
 - 2026-12-05 · MEMEDUP_01 · Meme duplicates: `MemeDuplicates.SameContent` (size groups → SHA-256 only within a group; first by name kept) runs inside `MemeCatalog.ScanAsync`, so identical files under different names are listed once (logged, never deleted). `MemeDuplicatesTests` guards `meme/` and `build/starter_meme/` in the A/V gate against the same bytes twice and against an unsplit original next to its ` - Portrait`/` - Landscape` versions (`SplitLeftovers`; the De Niro leftover had different bytes, so a hash alone would not have caught it).
 
 - 2026-12-05 · meme · Removed the leftover un-split `meme/What the fuck am I doing here (Robert Deniro).mp4`; the meme ships only as its `- Landscape` and `- Portrait` versions (owner).

@@ -1648,6 +1648,7 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
 
         _mergerSizeWorker?.Dispose();
         ShutdownMergerMusicPreview();
+        _mergerNarration?.Dispose();
         Controls.CoachOverlay.Cancel(this);
         Controls.FloatingNotice.Clear(this);
         TeardownMergerCornerMemes();

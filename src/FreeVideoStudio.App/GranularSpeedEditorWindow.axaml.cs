@@ -4747,7 +4747,9 @@ public partial class GranularSpeedEditorWindow : Window
         var ipc = _videoHost?.IpcClient;
         if (ipc == null) return;
         bool hasVoice = _voiceOverPlayer.Result != null;
-        if (!hasVoice && !_musicBed.HasMusic) return;
+        WantNarrationPreview();
+        bool hasNarration = _narrationPreview?.HasVoice == true;
+        if (!hasVoice && !hasNarration && !_musicBed.HasMusic) return;
         var timeMapper = CurrentPreviewTimeMapper();
         double editedTimeSec = _isCurrentlyFrozen
             ? FreezeHoldStartOutSec() + Math.Clamp((DateTime.UtcNow - _freezeStartTime).TotalSeconds, 0, _edit.FreezeDurationS)
@@ -4756,6 +4758,8 @@ public partial class GranularSpeedEditorWindow : Window
         bool ended = !memeActive && t >= trimEndSec;
         if (hasVoice)
             _voiceOverPlayer.UpdatePlayback(paused || memeActive, ended, editedTimeSec, timeMapper, _isCurrentlyFrozen && !memeActive);
+        if (hasNarration)
+            _narrationPreview!.Update(paused || memeActive, ended, editedTimeSec, timeMapper, _isCurrentlyFrozen && !memeActive);
         var inlineMemes = new List<(double AnchorOutputSec, double DurationSec)>();
         foreach (var m in FreeVideoStudio.Core.Media.MemePlacement.InlineOnly(_edit.Memes))
             inlineMemes.Add((timeMapper(_edit.TrimStartMs / 1000.0 + m.AtSourceSecRelative), m.DurationSec));
@@ -5456,6 +5460,7 @@ public partial class GranularSpeedEditorWindow : Window
         _memePreview = null;
         TeardownEditorCornerMemes();
         _voiceOverPlayer.Dispose();
+        _narrationPreview?.Dispose();
         _musicBed.Dispose();
         _previewSpeed.Dispose();
         _videoHost = null;

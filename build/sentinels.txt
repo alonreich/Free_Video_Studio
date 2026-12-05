@@ -1292,3 +1292,5 @@ VOICESHORTEN_01=src/FreeVideoStudio.App/Services/VoiceLineShortener.cs#VoiceLine
 VOICEENGLISH_01=src/FreeVideoStudio.Core/LocalAi/Voice/NarrationBuilder.cs#EnglishOnlyTag
 CAPTIONENGLISH_01=src/FreeVideoStudio.App/ViewModels/AiCommentaryOptionsViewModel.cs#EnglishOnlyTag
 MEMEDUP_01=src/FreeVideoStudio.Core/Media/MemeDuplicates.cs#MemeDuplicates
+NARRATIONPREVIEW_01=src/FreeVideoStudio.App/Services/NarrationPreview.cs#NARRATIONPREVIEW_01
+MERGEVOICE_01=src/FreeVideoStudio.Core/Media/MergerWorker.cs#MERGEVOICE_01

@@ -263,7 +263,7 @@ public partial class GranularSpeedEditorWindow
             _edit.HasSelectedSegment,
             initialTone: _edit.CaptionTrack?.Tone ?? CaptionTone.Hype,
             initialProfile: settings.AiTrackingGameProfile,
-            voicePaths: _edit.IsMergeMode ? null : _granularRecoveryPaths);
+            voicePaths: _granularRecoveryPaths);
 
         if (dialogResult == null) return;
 
@@ -553,10 +553,11 @@ public partial class GranularSpeedEditorWindow
         try
         {
             var timeline = OutTimeline();
+            var clipTrack = ClipRelativeCaptions(track)!;
             Status("AI Voice: speaking the captions on your graphics card…");
-            var build = await Services.NarrationService.BuildAsync(paths, track, timeline, ct);
+            var build = await Services.NarrationService.BuildAsync(paths, clipTrack, timeline, ct);
             if (build == null) return track;
-            var tooLong = Services.VoiceLineShortener.Pick(track, build, timeline);
+            var tooLong = Services.VoiceLineShortener.Pick(clipTrack, build, timeline);
             if (tooLong.Count == 0)
             {
                 RuntimeLog.Info("LocalVoice", $"{VoiceFitTag}: all {build.Spoken} spoken line(s) fit their moment.");
@@ -571,7 +572,7 @@ public partial class GranularSpeedEditorWindow
                 if (shorter.Count == 0) return track;
                 var fitted = Services.VoiceLineShortener.Apply(track, shorter);
                 Status("AI Voice: speaking the shorter lines…");
-                await Services.NarrationService.BuildAsync(paths, fitted, timeline, ct);
+                await Services.NarrationService.BuildAsync(paths, ClipRelativeCaptions(fitted)!, timeline, ct);
                 RuntimeLog.Info("LocalVoice", $"{VoiceFitTag}: {shorter.Count} of {tooLong.Count} too-long line(s) rewritten shorter; the rest fade out before the next line.");
                 return fitted;
             }

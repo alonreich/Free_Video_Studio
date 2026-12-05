@@ -30,6 +30,10 @@ public class MergerWorker : IDisposable
     public TargetAspectRatio OutputRatio { get; set; } = TargetAspectRatio.Landscape16x9;
     public CaptionTrack? CaptionTrack { get; set; }
 
+    public Func<CaptionTrack, double, CancellationToken, Task<VoiceOverTake?>>? Narrate { get; set; }
+
+    public const string NarrationTag = "MERGEVOICE_01";
+
     public IReadOnlyList<(double X, double Y, double W, double H)>? CaptionHudRects { get; set; }
 
     public int QualityPercent { get; set; } = 100;
@@ -426,6 +430,12 @@ public class MergerWorker : IDisposable
                 var filters = new List<string>();
                 var cmdArgs = new List<string> { "-y", "-hide_banner", "-progress", "pipe:1" };
                 var effectiveMusicTracks = await BuildEffectiveMusicTracksAsync(outputDuration);
+                VoiceOverTake? narration = null;
+                if (Narrate != null && CaptionTrack is { Lines.Count: > 0 } && CaptionTrack.Voice != CaptionVoice.Off)
+                {
+                    narration = await Narrate(MapCaptionTrackForExport(CaptionTrack, frameAuthority, speedFactor, out _), outputDuration, cancellationToken).ConfigureAwait(false);
+                    if (narration != null && !File.Exists(narration.Path)) narration = null;
+                }
 
                 int musicInputIndex = InputFiles.Count;
                 bool hasThumbIntro = ThumbnailClipIndex >= 0 && ThumbnailClipIndex < InputFiles.Count;
@@ -455,6 +465,8 @@ public class MergerWorker : IDisposable
                     }
                     foreach (var mf in memeFiles)
                         args.AddRange(CornerMemeOverlayGraph.InputArgs(mf.Path, mf.IsImage, mf.DurationSec, "60", mf.ClipInSec));
+                    if (narration != null)
+                        args.AddRange(["-i", narration.Path]);
                     return args;
                 }
 
@@ -562,6 +574,16 @@ public class MergerWorker : IDisposable
                 }
 
                 string finalAudioLabel = aOutputLabel;
+                string? narrationLabel = null;
+                if (narration != null)
+                {
+                    int voiceInput = InputFiles.Count + effectiveMusicTracks.Count + (hasThumbIntro ? 1 : 0) + memeFiles.Count;
+                    var (voiceFilters, voiceLabel, dipped) = MergeNarrationFilters(narration, voiceInput, aOutputLabel);
+                    filters.AddRange(voiceFilters);
+                    narrationLabel = voiceLabel;
+                    aOutputLabel = dipped;
+                    CoreLogger.Info("Audio", $"{NarrationTag}: AI voice mixed in at {narration.StartSec + narration.OutputOffsetSec:F2}s; game dips {VoiceDuck.NarrationGameDip:P0} while it speaks ({VoiceDuck.Tag}).");
+                }
 
                 {
                     MusicConfig ??= new JsonObject();
@@ -584,7 +606,8 @@ public class MergerWorker : IDisposable
                         musicTracks: effectiveMusicTracks,
                         musicStartIndex: musicInputIndex,
                         totalProjectDuration: outputDuration,
-                        mainAudioLabel: aOutputLabel
+                        mainAudioLabel: aOutputLabel,
+                        voiceOverLabel: narrationLabel
                     );
 
                     filters.AddRange(duckChains);
@@ -1511,7 +1534,21 @@ public class MergerWorker : IDisposable
             "Merger",
             "Could not preserve the finished merge");
 
-    internal static CaptionTrack MapCaptionTrackForExport(
+    internal static (List<string> Filters, string VoiceLabel, string GameLabel) MergeNarrationFilters(VoiceOverTake take, int inputIndex, string gameLabel)
+    {
+        var ci = CultureInfo.InvariantCulture;
+        double start = take.StartSec + take.OutputOffsetSec;
+        var filters = new List<string>();
+        string trim = start < 0 ? $"atrim=start={(-start).ToString("F3", ci)},asetpts=PTS-STARTPTS," : "";
+        int delayMs = Math.Max(0, (int)Math.Round(start * 1000.0));
+        filters.Add($"[{inputIndex}:a]{VoiceOverLevel.Filter(take.Gain)},aresample=48000:async=1,aformat=sample_fmts=fltp:channel_layouts=stereo:sample_rates=48000,{trim}adelay={delayMs}|{delayMs}[vo_narration]");
+        string? pulse = VoiceDuck.PulseExpr(VoiceDuck.GameWindows(take, Math.Max(0, start), take.DurationSec ?? 0, userDuckOn: false));
+        if (pulse == null) return (filters, "[vo_narration]", gameLabel);
+        filters.AddRange(AudioFilterChain.GatedVoiceProtection(gameLabel, pulse, "vpg", "[a_narration_dip]"));
+        return (filters, "[vo_narration]", "[a_narration_dip]");
+    }
+
+    public static CaptionTrack MapCaptionTrackForExport(
         CaptionTrack source,
         CompositeTimeline? frameAuthority,
         double speedFactor,

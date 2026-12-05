@@ -48,6 +48,9 @@ internal static class NarrationService
     public static async Task<VoiceOverTake?> TakeForAsync(ApplicationPaths paths, CaptionTrack? track, OutputTimeline timeline, CancellationToken ct)
         => (await BuildAsync(paths, track, timeline, ct).ConfigureAwait(false))?.Take;
 
+    public static Task<VoiceOverTake?> TakeForOutputAsync(ApplicationPaths paths, CaptionTrack outputTrack, double outputSec, CancellationToken ct)
+        => TakeForAsync(paths, outputTrack, OutputTimeline.Create(Math.Max(0.001, outputSec) * 1000.0, null), ct);
+
     public static async Task<NarrationBuild?> BuildAsync(ApplicationPaths paths, CaptionTrack? track, OutputTimeline timeline, CancellationToken ct)
     {
         if (!NarrationBuilder.WantsVoice(track)) return null;

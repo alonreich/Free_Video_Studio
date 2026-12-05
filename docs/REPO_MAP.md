@@ -253,7 +253,7 @@ Local AI (optional):  Core\LocalAi\ (OrtRuntime.cs ONNX Runtime C API, LocalAiGp
                       GPU speech + WAV, Narration + NarrationBuilder captions -> cached narration take, 10 SYS-LOCALVOICE),
                       Core\Media\VoiceDuck.cs (voice/narration game dip), Core\Media\SceneCutDetector.cs,
                       RawVideoFrameReader.cs, HudOverlayEventDetector.cs (Kill Tracker on-screen check);
-                      Services\LocalAiPackService.cs, LocalTrackingService.cs, LocalVoicePackService.cs (AI Voice pack + speech), NarrationService.cs, VoiceLineShortener.cs,
+                      Services\LocalAiPackService.cs, LocalTrackingService.cs, LocalVoicePackService.cs (AI Voice pack + speech), NarrationService.cs, NarrationPreview.cs (AI voice in live previews), VoiceLineShortener.cs,
                       LocalAiRuntimeHost.cs (one shared ONNX Runtime); Controls\SettingsWindow.LocalAi.cs, Controls\LocalAiDownloadWindow.cs + LocalVoiceDownloadWindow.cs (ask-to-download),
                       pack builder developer_tools\local_ai_pack\ (Make_Local_AI_Pack.cmd -> make_pack.ps1,
                       export_sam2_onnx.py, build_pack.py; output in out\, git-ignored, used by the A/V gate);
