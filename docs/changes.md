@@ -11,6 +11,8 @@ What ENGINEERS and AI agents read: every change, in technical terms, as it happe
 
 ## Unreleased
 
+- 2026-12-05 · meme · Removed the leftover un-split `meme/What the fuck am I doing here (Robert Deniro).mp4`; the meme ships only as its `- Landscape` and `- Portrait` versions (owner).
+
 - 2026-12-05 · LOCALVOICEPACK_01 · AI Voice pack published to the GitHub pre-release `localvoice-v1` (5 files: patched Kokoro fp16 model, af_heart + am_fenrir voices, misaki us_gold/us_silver lexicons; the 2 runtime DLLs stay on `localai-v1`), each downloaded back and SHA-256 checked; `LocalVoicePackFiles.Released = true`. From the next build, users with a suitable graphics card see SPEAK IT in AI COMMENTARY.
 
 - 2026-12-05 · CAPTIONENGLISH_01 · Owner decision: AI captions and the AI voice are English only. `AiCommentaryOptionsViewModel.Languages` = ["English"], the `Language` setter always keeps English (a remembered `AiCommentaryLastLanguage` of another language opens as English), and the LANGUAGE picker is removed from `AiCommentaryDialogWindow.axaml` (PLACEMENT takes the row). Prompt code, Hebrew rendering and `CaptionTrack.Language` handling are unchanged so older projects keep their captions. Tests: `CommentaryPersonalityTests` (remembered Hebrew → English), `AiVoiceSwitchTests`.
