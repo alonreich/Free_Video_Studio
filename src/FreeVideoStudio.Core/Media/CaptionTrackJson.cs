@@ -20,6 +20,7 @@ public static class CaptionTrackJson
             ["look"] = track.Look.ToString(),
             ["size"] = track.Size.ToString(),
         };
+        if (track.Voice != CaptionVoice.Off) root["voice"] = track.Voice.ToString();
 
         if (track.Lines != null)
         {
@@ -62,6 +63,14 @@ public static class CaptionTrackJson
                     lineObj["words"] = wordsArray;
                 }
 
+                if (line.Pronunciations != null && line.Pronunciations.Count > 0)
+                {
+                    var pronArray = new JsonArray();
+                    foreach (var pr in line.Pronunciations)
+                        pronArray.AddNode(new JsonObject { ["word"] = pr.Word, ["ipa"] = pr.Ipa });
+                    lineObj["pron"] = pronArray;
+                }
+
                 linesArray.AddNode(lineObj);
             }
             root["lines"] = linesArray;
@@ -80,6 +89,7 @@ public static class CaptionTrackJson
         string lang = ReadString(obj, "language") ?? "en";
         CaptionLook look = Enum.TryParse<CaptionLook>(ReadString(obj, "look"), ignoreCase: true, out var lk) ? lk : CaptionLook.Outline;
         CaptionSize size = Enum.TryParse<CaptionSize>(ReadString(obj, "size"), ignoreCase: true, out var sz) ? sz : CaptionSize.Medium;
+        CaptionVoice voice = Enum.TryParse<CaptionVoice>(ReadString(obj, "voice"), ignoreCase: true, out var vc) && Enum.IsDefined(vc) ? vc : CaptionVoice.Off;
 
         List<CaptionLine>? lines = null;
         if (obj["lines"] is JsonArray linesArray)
@@ -122,12 +132,33 @@ public static class CaptionTrackJson
                     }
                 }
 
-                lines.Add(new CaptionLine(id, start, end, text, emphasis, conf, words));
+                lines.Add(new CaptionLine(id, start, end, text, emphasis, conf, words, ReadPronunciations(lineObj["pron"])));
             }
         }
 
-        return new CaptionTrack(style, pos, tone, lang, lines, look, size);
+        return new CaptionTrack(style, pos, tone, lang, lines, look, size, voice);
     }
+
+    public static IReadOnlyList<CaptionPronunciation>? ReadPronunciations(JsonNode? node)
+    {
+        if (node is not JsonArray arr) return null;
+        var list = new List<CaptionPronunciation>(arr.Count);
+        foreach (var item in arr)
+        {
+            if (item is not JsonObject o) continue;
+            string? word = ReadString(o, "word")?.Trim();
+            string? ipa = ReadString(o, "ipa")?.Trim();
+            if (string.IsNullOrEmpty(word) || string.IsNullOrEmpty(ipa)) continue;
+            if (word.Length > MaxPronunciationChars || ipa.Length > MaxPronunciationChars) continue;
+            list.Add(new CaptionPronunciation(word, ipa));
+            if (list.Count >= MaxPronunciationsPerLine) break;
+        }
+        return list.Count > 0 ? list : null;
+    }
+
+    public const int MaxPronunciationsPerLine = 8;
+
+    public const int MaxPronunciationChars = 64;
 
     private static string? ReadString(JsonObject o, string key)
     {

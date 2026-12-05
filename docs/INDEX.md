@@ -247,7 +247,27 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
 ⚠ Sam2BoxTracker.cs                         01 TL-LOCALTRACK | 10 SYS-LOCALAI
   SceneCutDetector.cs                        01 TL-LOCALTRACK (SCENECUT_01)
   RawVideoFrameReader.cs                     01 TL-LOCALTRACK
-  OrtRuntime.cs                              10 SYS-LOCALAI | 10 SYS-LOCALAIGPU (LOCALAIGPU_01)
+  OrtRuntime.cs                              10 SYS-LOCALAI | 10 SYS-LOCALAIGPU (LOCALAIGPU_01) | 10 SYS-LOCALVOICE (ORTINT64_01)
+  KokoroVocab.cs, KokoroVoice.cs             10 SYS-LOCALVOICE (LOCALVOICE_01)
+⚠ LocalVoicePack.cs, LocalVoicePackFiles.cs  10 SYS-LOCALVOICE | 09 DIST-LOCALAIPACK (LOCALVOICEPACK_01)
+  KokoroSynthesizer.cs                       10 SYS-LOCALVOICE (VOICENAN_01)
+⚠ LocalVoicePackService.cs                  10 SYS-LOCALVOICE | 09 DIST-LOCALAIPACK (LOCALVOICEPACK_01)
+  LocalAiRuntimeHost.cs                      10 SYS-LOCALVOICE | 10 SYS-LOCALAI (LOCALAIRUNTIME_01)
+  LocalVoicePackTests.cs, LocalVoiceModelTests.cs  10 SYS-LOCALVOICE | 09 DIST-LOCALAIPACK
+  make_voice_pack.ps1, patch_kokoro_dml.py   09 DIST-LOCALAIPACK (LOCALVOICEPACK_01, KOKORODML_01)
+  EnglishG2P.cs, EnglishLetterToSound.cs     10 SYS-LOCALVOICE (LOCALVOICE_01)
+  IpaToMisaki.cs, SpokenNumbers.cs           10 SYS-LOCALVOICE (LOCALVOICE_01)
+  PronunciationLexicon.cs                    10 SYS-LOCALVOICE (LOCALVOICE_01)
+  LocalVoiceTests.cs                         10 SYS-LOCALVOICE
+⚠ Narration.cs, NarrationBuilder.cs         10 SYS-LOCALVOICE | 02 AUD-VOICEOVER (NARRATION_01, NARRATIONFIT_01, NARRATIONCACHE_01)
+  VoiceWhineFilter.cs                        10 SYS-LOCALVOICE (VOICECLEAN_01)
+⚠ VoiceDuck.cs                              02 AUD-VOICEOVER | 10 SYS-LOCALVOICE (NARRATIONDIP_01)
+  NarrationService.cs                        10 SYS-LOCALVOICE (NARRATION_01)
+  VoiceLineShortener.cs                      10 SYS-LOCALVOICE | 04 UI-AICOMMENTARY (VOICESHORTEN_01)
+  LocalVoiceDownloadWindow.cs                04 UI-AICOMMENTARY | 10 SYS-LOCALVOICE (VOICEASK_01)
+  AiVoiceSwitchTests.cs                      04 UI-AICOMMENTARY | 10 SYS-LOCALVOICE (SPEAKIT_01)
+  NarrationTests.cs                          10 SYS-LOCALVOICE | 02 AUD-VOICEOVER
+  AiVoicePrepTests.cs                        10 SYS-LOCALVOICE | 01 TL-CAPTIONS (VOICEPROMPT_01)
   LocalAiGpu.cs                              10 SYS-LOCALAIGPU (LOCALAIGPU_01)
   LocalAiDownloadWindow.cs                   10 SYS-LOCALAIGPU | 04 UI-AIZOOM (LOCALAIASK_01)
   LocalAiGpuOnlyTests.cs                     10 SYS-LOCALAIGPU | 04 UI-AIZOOM
@@ -2010,6 +2030,24 @@ LOCALAI_01                                   10 SYS-LOCALAI | 04 UI-AIZOOM
 LOCALAIPACK_01                               09 DIST-LOCALAIPACK | 10 SYS-LOCALAI
 LOCALAIPACK_03                               09 DIST-LOCALAIPACK (publish probe on Windows PowerShell 5.1)
 LOCALAIGPU_01                                10 SYS-LOCALAIGPU | 04 UI-AIZOOM | 01 TL-LOCALTRACK
+LOCALVOICE_01                                10 SYS-LOCALVOICE   [EnglishG2P, KokoroVocab, KokoroVoice]
+VOICEPROMPT_01                               10 SYS-LOCALVOICE | 01 TL-CAPTIONS   [AiCommentaryPrompts.SchemaFor, CommentaryRequest.ForVoice]
+ORTINT64_01                                  10 SYS-LOCALVOICE   [OrtTensorInput, OrtSession.Run]
+LOCALVOICEPACK_01                            10 SYS-LOCALVOICE | 09 DIST-LOCALAIPACK | 05 SYS-STORAGE-TABLE   [LocalVoicePack, LocalVoicePackService]
+VOICENAN_01                                  10 SYS-LOCALVOICE   [KokoroSynthesizer.NonFiniteTag]
+LOCALAIRUNTIME_01                            10 SYS-LOCALVOICE | 10 SYS-LOCALAI   [LocalAiRuntimeHost]
+NARRATION_01                                 10 SYS-LOCALVOICE | 01 TL-CAPTIONS   [NarrationService, CaptionTrack.Voice]
+NARRATIONFIT_01                              10 SYS-LOCALVOICE   [NarrationFit]
+NARRATIONCACHE_01                            10 SYS-LOCALVOICE | 05 SYS-STORAGE-TABLE   [NarrationBuilder, ApplicationPaths.VoiceCacheDirectory]
+NARRATIONDIP_01                              02 AUD-VOICEOVER | 10 SYS-LOCALVOICE   [VoiceDuck]
+VOICECLEAN_01                                10 SYS-LOCALVOICE   [VoiceWhineFilter]
+SPEAKIT_01                                   04 UI-AICOMMENTARY | 10 SYS-LOCALVOICE   [AiCommentaryOptionsViewModel.Speak]
+VOICEASK_01                                  04 UI-AICOMMENTARY | 10 SYS-LOCALVOICE   [LocalVoiceDownloadWindow]
+VOICEFIT_01                                  04 UI-AICOMMENTARY | 10 SYS-LOCALVOICE   [GranularSpeedEditorWindow.FitVoiceAsync]
+VOICESHORTEN_01                              10 SYS-LOCALVOICE   [VoiceLineShortener]
+VOICEENGLISH_01                              10 SYS-LOCALVOICE   [NarrationBuilder.LanguageCanSpeak]
+CAPTIONENGLISH_01                            04 UI-AICOMMENTARY | 10 SYS-LOCALVOICE   [AiCommentaryOptionsViewModel.Languages]
+KOKORODML_01                                 09 DIST-LOCALAIPACK   [developer_tools/local_voice_pack/patch_kokoro_dml.py]
 LOCALMULTIMASK_01                            01 TL-LOCALTRACK (SAM2 candidates = multimask tokens 1-3)
 LOCALAIASK_01                                10 SYS-LOCALAIGPU | 04 UI-AIZOOM
 DIALOG90_01                                  04 UI-AIZOOM | UI-MUSICWIZARD

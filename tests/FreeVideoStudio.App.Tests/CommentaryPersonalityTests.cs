@@ -51,7 +51,7 @@ public sealed class CommentaryPersonalityTests
         Assert.True(vm.IsRoastMe);
         Assert.Equal(new CommentaryPersonality(4, 2, 0, 3, CommentaryChattiness.Quiet, true), vm.Personality);
         Assert.True(vm.IsMiddle && vm.IsBoxLook && vm.IsLarge && vm.IsQuiet && vm.IsPlainLines);
-        Assert.Equal("Hebrew", vm.Language);
+        Assert.Equal("English", vm.Language);
         Assert.False(vm.IsAdvancedOpen);
 
         var r = vm.ToResult();

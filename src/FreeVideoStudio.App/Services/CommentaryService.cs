@@ -32,7 +32,8 @@ public sealed record CommentaryRequest(
     string? RewriteOf = null,
     CaptionLook Look = CaptionLook.Outline,
     CaptionSize Size = CaptionSize.Medium,
-    int Parallelism = CommentaryService.MaxParallelParts)
+    int Parallelism = CommentaryService.MaxParallelParts,
+    bool ForVoice = false)
 {
     public CommentaryPersonality EffectivePersonality =>
         (Personality ?? CommentaryPersonality.FromPreset(CommentaryPersonality.PresetForTone(Tone))).Normalized();
@@ -251,7 +252,8 @@ public static class CommentaryService
                     canHearAudio: AiVisionProviders.WatchesVideoWithAudio(request.Vendor),
                     killTimesInPart: KillTimesForPart(request.KillTimesSec, chunkStartSec, chunkEndSec),
                     rewriteOf: request.RewriteOf,
-                    storyNotes: StoryNotes(i, chunks, request.DurationSec, EarlierLines(partLines, i)));
+                    storyNotes: StoryNotes(i, chunks, request.DurationSec, EarlierLines(partLines, i)),
+                    forVoice: request.ForVoice);
 
                 string partTag = chunks.Count > 1 ? $"part {i + 1} of {chunks.Count} · " : string.Empty;
                 progress?.Report($"Writing captions · {partTag}preparing {chunkDurSec:0} s of video on this PC…");
@@ -464,7 +466,7 @@ public static class CommentaryService
             consoleLog?.Invoke($"Sending {media.Video.Data.Length / 1024} KB video clip to {vendorName} ({model})…");
             return await provider.GenerateJsonAsync(
                 apiKey, model, prompt, Array.Empty<AiImageInput>(), media.Video,
-                AiCommentaryPrompts.CommentaryJsonSchema, null,
+                AiCommentaryPrompts.SchemaFor(request.ForVoice), null,
                 GeminiCallOptions.Creative, consoleLog, ct).ConfigureAwait(false);
         }
         if (media.Frames.Count == 0)
@@ -474,7 +476,7 @@ public static class CommentaryService
         consoleLog?.Invoke($"Sending {media.Frames.Count} still frame(s) ({totalKb} KB) to {vendorName} ({model})…");
         return await provider.GenerateJsonAsync(
             apiKey, model, prompt, media.Frames, null,
-            AiCommentaryPrompts.CommentaryJsonSchema, null,
+            AiCommentaryPrompts.SchemaFor(request.ForVoice), null,
             GeminiCallOptions.Creative, consoleLog, ct).ConfigureAwait(false);
     }
 
@@ -667,6 +669,10 @@ public static class CommentaryService
         if (el.TryGetProperty("confidence", out var confProp) && confProp.ValueKind == JsonValueKind.Number && confProp.TryGetDouble(out double c))
             confidence = Math.Clamp(c, 0.0, 1.0);
 
+        IReadOnlyList<CaptionPronunciation>? pron = null;
+        if (el.TryGetProperty("pron", out var pronProp) && pronProp.ValueKind == JsonValueKind.Array)
+            pron = CaptionTrackJson.ReadPronunciations(System.Text.Json.Nodes.JsonNode.Parse(pronProp.GetRawText()));
+
         if (string.IsNullOrWhiteSpace(text)) return false;
         if (end <= start) end = start + 1.5;
 
@@ -690,7 +696,8 @@ public static class CommentaryService
             absEnd,
             text.Trim(),
             emphasis.Count > 0 ? emphasis : null,
-            confidence);
+            confidence,
+            Pronunciations: pron);
 
         return true;
     }

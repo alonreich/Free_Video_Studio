@@ -391,6 +391,8 @@ public class AppSettings : FreezableSettings
     private bool? _aiCommentaryLastAllowSwearingField;
     public string AiCommentaryLastLook { get => _aiCommentaryLastLookField; set => Set(ref _aiCommentaryLastLookField, value); }
     private string _aiCommentaryLastLookField = "";
+    public string AiCommentaryLastVoice { get => _aiCommentaryLastVoiceField; set => Set(ref _aiCommentaryLastVoiceField, value); }
+    private string _aiCommentaryLastVoiceField = "";
     public string AiCommentaryLastSize { get => _aiCommentaryLastSizeField; set => Set(ref _aiCommentaryLastSizeField, value); }
     private string _aiCommentaryLastSizeField = "";
     [JsonConverter(typeof(ConsentVendorJsonConverter))]

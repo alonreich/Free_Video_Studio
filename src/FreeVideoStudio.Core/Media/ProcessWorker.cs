@@ -763,41 +763,29 @@ public class ProcessWorker : IDisposable
 
                 if (effectiveTakes.Count > 0)
                 {
-                    if (VoiceOverDuckAudio || VoiceOverProtectFromMusic)
+                    var gameWindows = new List<DuckWindow>();
+                    var musicWindows = new List<DuckWindow>();
+                    foreach (var take in effectiveTakes)
                     {
-                        var conditions = new List<string>();
-                        foreach (var take in effectiveTakes)
-                        {
-                            double dur = voiceDurations[take.Path];
-
-                            double voStartOutSec = granularTimeMapper != null
-                                ? granularTimeMapper(take.StartSec)
-                                : (take.StartSec - actualExtractStartMs / 1000.0) / SpeedFactor;
-                            voStartOutSec += take.OutputOffsetSec;
-
-                            double relStart = voStartOutSec;
-                            double relEnd = relStart + dur;
-
-                            string sStr = relStart.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                            string eStr = relEnd.ToString(System.Globalization.CultureInfo.InvariantCulture);
-
-                            string sRamp = $"(t-({sStr}-0.3))/0.3";
-                            string eRamp = $"(({eStr}+0.3)-t)/0.3";
-                            conditions.Add($"clip({sRamp},0,1)*clip({eRamp},0,1)");
-                        }
-
-                        if (conditions.Count > 0)
-                        {
-                            voicePulseExpr = $"clip({string.Join("+", conditions)},0,1)";
-                        }
+                        double dur = voiceDurations[take.Path];
+                        double voStartOutSec = granularTimeMapper != null
+                            ? granularTimeMapper(take.StartSec)
+                            : (take.StartSec - actualExtractStartMs / 1000.0) / SpeedFactor;
+                        voStartOutSec += take.OutputOffsetSec;
+                        gameWindows.AddRange(VoiceDuck.GameWindows(take, voStartOutSec, dur, VoiceOverDuckAudio));
+                        musicWindows.AddRange(VoiceDuck.MusicWindows(take, voStartOutSec, dur, VoiceOverProtectFromMusic));
                     }
+                    voicePulseExpr = VoiceDuck.PulseExpr(musicWindows);
+                    string? gamePulseExpr = VoiceDuck.PulseExpr(gameWindows);
 
-                    if (sourceHasAudio && VoiceOverDuckAudio && voicePulseExpr != null)
+                    if (sourceHasAudio && gamePulseExpr != null)
                     {
-                        coreFilters.AddRange(AudioFilterChain.GatedVoiceProtection(aPreparedPad, voicePulseExpr, "vpg", "[a_ducked]"));
+                        coreFilters.AddRange(AudioFilterChain.GatedVoiceProtection(aPreparedPad, gamePulseExpr, "vpg", "[a_ducked]"));
                         aPreparedPad = "[a_ducked]";
-                        CoreLogger.Info("Audio",
-                            $"Voice protection: game bus ducked 85% and carved at 2.5 kHz during {effectiveTakes.Count} take(s) only.");
+                        int narration = VoiceDuck.CountNarration(effectiveTakes);
+                        CoreLogger.Info("Audio", narration == 0
+                            ? $"Voice protection: game bus ducked 85% and carved at 2.5 kHz during {effectiveTakes.Count} take(s) only."
+                            : $"Voice protection ({VoiceDuck.Tag}): game bus ducked during {effectiveTakes.Count - narration} voice-over take(s) (85%, only if switched on) and lightly ({VoiceDuck.NarrationGameDip:P0}) while the AI voice speaks.");
                     }
 
                     int voBaseIndex = 1 + musicTracks.Count + (introDurationSec > 0.001 ? 1 : 0) + (textPngPath != null ? 1 : 0) + memes.Count + cornerMemes.Count;
@@ -822,7 +810,8 @@ public class ProcessWorker : IDisposable
                                 string postMemeLabel = $"[vo_delayed_{t}]";
                                 coreFilters.AddRange(VoiceOverSplice.Filters(inputIdx, postMemeLabel, $"vo_splice{t}", pieces, take.Gain));
                                 voMixedLabels.Add(postMemeLabel);
-                                musicProtectionWindows.AddRange(pieces.Select(p => (p.OutputStartSec, p.OutputStartSec + p.DurationSec)));
+                                if (!take.IsNarration)
+                                    musicProtectionWindows.AddRange(pieces.Select(p => (p.OutputStartSec, p.OutputStartSec + p.DurationSec)));
                                 continue;
                             }
                             string trimFilter = "";
@@ -2544,6 +2533,11 @@ public class ProcessWorker : IDisposable
     public void Dispose() => _lifetime.DisposeJob();
 }
 
+public readonly record struct SpeechSpan(double StartSec, double EndSec);
+
 public record VoiceOverTake(string Path, double StartSec, double OutputOffsetSec = 0,
     double? DurationSec = null, double? RecordedEndSec = null, string? TimingSignature = null,
-    bool NeedsTimingReview = false, double Gain = 1.0);
+    bool NeedsTimingReview = false, double Gain = 1.0, double? GameDip = null, IReadOnlyList<SpeechSpan>? Spans = null)
+{
+    public bool IsNarration => GameDip.HasValue;
+}

@@ -414,7 +414,23 @@ public partial class MainWindow
             VoiceOverProtectFromMusic = _voiceOverResult?.ProtectFromMusic ?? false,
             CaptionTrack = _viewModel.CaptionTrack is { Lines.Count: > 0 } captions ? captions : null
         };
-        return payload;
+        return await WithNarrationAsync(payload, allSegments);
+    }
+
+    private async Task<FreeVideoStudio.App.Models.ExportPayload> WithNarrationAsync(
+        FreeVideoStudio.App.Models.ExportPayload payload, System.Collections.Generic.List<FreeVideoStudio.Core.Media.SpeedSegment>? segments)
+    {
+        if (!FreeVideoStudio.Core.LocalAi.Voice.NarrationBuilder.WantsVoice(payload.CaptionTrack)) return payload;
+        double endMs = _trimEndMs > 0 ? _trimEndMs : _loadedVideoDurationMs;
+        var timeline = FreeVideoStudio.Core.Media.OutputTimeline.Create(endMs - _trimStartMs, segments, _baseSpeed, _trimStartMs, null,
+            FreeVideoStudio.Core.Media.CutRange.ToClipRelative(_cuts, _trimStartMs));
+        var take = await Services.NarrationService.TakeForAsync(_paths, payload.CaptionTrack, timeline, System.Threading.CancellationToken.None);
+        if (take == null) return payload;
+        var takes = new System.Collections.Generic.List<FreeVideoStudio.Core.Media.VoiceOverTake>();
+        if (payload.VoiceOverTakes is { Count: > 0 } existing) takes.AddRange(existing);
+        else if (!string.IsNullOrEmpty(payload.VoiceOverWavPath)) takes.Add(new(payload.VoiceOverWavPath, payload.VoiceOverStartSec));
+        takes.Add(take);
+        return payload with { VoiceOverTakes = takes };
     }
 
     private string? SelectedLegacyMemeFile()

@@ -9,6 +9,12 @@ public static class AiCommentaryPrompts
 {
     public const string CommentaryJsonSchema = "{\"type\":\"ARRAY\",\"items\":{\"type\":\"OBJECT\",\"properties\":{\"start\":{\"type\":\"NUMBER\"},\"end\":{\"type\":\"NUMBER\"},\"text\":{\"type\":\"STRING\"},\"emphasis\":{\"type\":\"ARRAY\",\"items\":{\"type\":\"STRING\"}},\"confidence\":{\"type\":\"NUMBER\"}},\"required\":[\"start\",\"end\",\"text\"]}}";
 
+    public const string CommentaryVoiceJsonSchema = "{\"type\":\"ARRAY\",\"items\":{\"type\":\"OBJECT\",\"properties\":{\"start\":{\"type\":\"NUMBER\"},\"end\":{\"type\":\"NUMBER\"},\"text\":{\"type\":\"STRING\"},\"emphasis\":{\"type\":\"ARRAY\",\"items\":{\"type\":\"STRING\"}},\"confidence\":{\"type\":\"NUMBER\"},\"pron\":{\"type\":\"ARRAY\",\"items\":{\"type\":\"OBJECT\",\"properties\":{\"word\":{\"type\":\"STRING\"},\"ipa\":{\"type\":\"STRING\"}},\"required\":[\"word\",\"ipa\"]}}},\"required\":[\"start\",\"end\",\"text\"]}}";
+
+    public const double SpokenWordsPerSecond = 2.5;
+
+    public static string SchemaFor(bool forVoice) => forVoice ? CommentaryVoiceJsonSchema : CommentaryJsonSchema;
+
     public static string BuildPrompt(CaptionTone tone, AiGameProfile profile, string language, string? customNotes = null, string? playbackNotes = null, bool canHearAudio = true)
         => BuildPrompt(CommentaryPersonality.FromPreset(CommentaryPersonality.PresetForTone(tone)), profile, language,
             customNotes, playbackNotes, canHearAudio);
@@ -22,7 +28,8 @@ public static class AiCommentaryPrompts
         bool canHearAudio = true,
         IReadOnlyList<double>? killTimesInPart = null,
         string? rewriteOf = null,
-        string? storyNotes = null)
+        string? storyNotes = null,
+        bool forVoice = false)
     {
         ArgumentNullException.ThrowIfNull(personality);
         var mix = personality.Normalized();
@@ -83,7 +90,7 @@ NEVER invent thoughts, hopes, plans or feelings you cannot see evidence for. If 
             ? string.Empty
             : $"REWRITE: return exactly ONE line for this moment that replaces: \"{rewriteOf.Trim()}\". Make it clearly different and better, and follow every rule above.\n";
 
-        return $"""
+        string prompt = $"""
 You are the gamer playing this video game. Narrate what you are doing in real time in the FIRST PERSON ("I", "me", "my", "we").
 {senses}
 {perspective}
@@ -101,5 +108,13 @@ You are the gamer playing this video game. Narrate what you are doing in real ti
 {rewrite}
 Return a JSON array of objects with keys: "start" (number), "end" (number), "text" (string), "emphasis" (array of strings), "confidence" (number 0.0 to 1.0).
 """;
+        return forVoice ? prompt + VoiceRules(ci) : prompt;
     }
+
+    private static string VoiceRules(System.Globalization.CultureInfo ci) => $"""
+Spoken voice: every line will ALSO be read aloud by a voice, exactly as written. So:
+- Each line must be easy to say out loud in its time: at most {SpokenWordsPerSecond.ToString("0.0", ci)} words per second of the line's length (end minus start).
+- Use punctuation to show how to say it: commas for short breaths, "!" for excitement, "?" for questions. No emojis, hashtags or symbols that cannot be spoken.
+- For every name, game term, weapon, place, slang word or abbreviation in the line that a voice might say wrongly, add an entry to "pron": "word" (exactly as written in "text") and "ipa" (American English IPA with stress marks, e.g. "fˈɔɹtnaɪt"). Leave "pron" empty when every word is ordinary English.
+""";
 }

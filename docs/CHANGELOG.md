@@ -10,6 +10,10 @@ What people who use Free Video Studio read: plain-English notes about what chang
 
 ## Upcoming
 
+- **AI Captions In English:** AI COMMENTARY now writes its captions in English only, so the language choice is gone. Captions you already made in another language stay in your projects and still export.
+
+- **Captions That Talk:** AI COMMENTARY can now say your English captions out loud in a natural Female or Male voice (press ▶ to hear each). Switch on SPEAK IT; the free voice downloads once and runs on your graphics card. The game dips a little while it talks, and lines too long to say in time are shortened by the AI.
+
 ## v2026.12.01.2207 — 2026-12-01
 
 - **Your Own Overlay Switches:** Every part you keep in Crop Tools gets its own named switch, saved per video, with Always on/off/Remember in Settings. Hover one to light it up in the faded phone preview (off in Settings). Crop Tools adds NEW BLANK profiles, plain names and a game type. Left/Right jump 2 seconds.
