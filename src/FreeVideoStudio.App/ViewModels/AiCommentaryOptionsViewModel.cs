@@ -10,8 +10,9 @@ namespace FreeVideoStudio.App.ViewModels;
 
 public sealed class AiCommentaryOptionsViewModel : ViewModelBase
 {
-    public static IReadOnlyList<string> Languages { get; } =
-        ["English", "Hebrew", "Spanish", "French", "German", "Japanese", "Korean", "Portuguese"];
+    public const string EnglishOnlyTag = "CAPTIONENGLISH_01";
+
+    public static IReadOnlyList<string> Languages { get; } = ["English"];
 
     public static IReadOnlyList<string> GameTypes { get; } =
         ["Third-Person (e.g. Fortnite, GTA)", "First-Person (e.g. COD, Valorant)", "Fortnite (Specific callouts)", "Generic (Any gameplay)"];
@@ -31,9 +32,15 @@ public sealed class AiCommentaryOptionsViewModel : ViewModelBase
     private bool _isAdvancedOpen;
     private string _providerCapabilityNote = AiVisionProviders.DescribeCommentaryCapability(AiVendor.Google);
 
-    public AiCommentaryOptionsViewModel(bool hasSelectedSegment)
+    private bool _speak;
+    private CaptionVoice _voiceChoice = CaptionVoice.Female;
+
+    public AiCommentaryOptionsViewModel(bool hasSelectedSegment, bool voiceOffered = false)
     {
         HasSelectedSegment = hasSelectedSegment;
+        VoiceOffered = voiceOffered;
+        PlayFemaleCommand = new RelayCommand(() => PlaySampleRequested?.Invoke(CaptionVoice.Female));
+        PlayMaleCommand = new RelayCommand(() => PlaySampleRequested?.Invoke(CaptionVoice.Male));
         ApplyPreset(CommentaryPreset.HypeStreamer);
         GenerateCommand = new RelayCommand(() => GenerateRequested?.Invoke());
         CancelCommand = new RelayCommand(() => CancelRequested?.Invoke());
@@ -43,6 +50,43 @@ public sealed class AiCommentaryOptionsViewModel : ViewModelBase
     public ICommand CancelCommand { get; }
     public event Action? GenerateRequested;
     public event Action? CancelRequested;
+    public event Action<CaptionVoice>? PlaySampleRequested;
+
+    public ICommand PlayFemaleCommand { get; }
+    public ICommand PlayMaleCommand { get; }
+
+    public const string SpeakTag = "SPEAKIT_01";
+
+    public bool VoiceOffered { get; }
+
+    public bool CanSpeak => VoiceOffered && FreeVideoStudio.Core.LocalAi.Voice.NarrationBuilder.LanguageCanSpeak(_language);
+
+    public bool Speak
+    {
+        get => _speak;
+        set { if (SetProperty(ref _speak, value)) { OnPropertyChanged(nameof(Voice)); OnPropertyChanged(nameof(GenerateTip)); } }
+    }
+
+    public bool IsFemaleVoice { get => _voiceChoice == CaptionVoice.Female; set { if (value) SetVoiceChoice(CaptionVoice.Female); } }
+    public bool IsMaleVoice { get => _voiceChoice == CaptionVoice.Male; set { if (value) SetVoiceChoice(CaptionVoice.Male); } }
+
+    public CaptionVoice VoiceChoice => _voiceChoice;
+
+    public CaptionVoice Voice => CanSpeak && _speak ? _voiceChoice : CaptionVoice.Off;
+
+    public string GenerateTip => Voice == CaptionVoice.Off
+        ? "Generate written AI commentary captions (no voice is created)"
+        : $"Generate AI commentary captions and say them out loud in the {(_voiceChoice == CaptionVoice.Male ? "male" : "female")} AI voice";
+
+    private void SetVoiceChoice(CaptionVoice v)
+    {
+        _voiceChoice = v == CaptionVoice.Male ? CaptionVoice.Male : CaptionVoice.Female;
+        OnPropertyChanged(nameof(IsFemaleVoice));
+        OnPropertyChanged(nameof(IsMaleVoice));
+        OnPropertyChanged(nameof(VoiceChoice));
+        OnPropertyChanged(nameof(Voice));
+        OnPropertyChanged(nameof(GenerateTip));
+    }
 
     public bool HasSelectedSegment { get; }
 
@@ -180,7 +224,13 @@ public sealed class AiCommentaryOptionsViewModel : ViewModelBase
     public string Language
     {
         get => _language;
-        set => SetProperty(ref _language, string.IsNullOrWhiteSpace(value) ? "English" : value);
+        set
+        {
+            if (!SetProperty(ref _language, Languages[0])) return;
+            OnPropertyChanged(nameof(CanSpeak));
+            OnPropertyChanged(nameof(Voice));
+            OnPropertyChanged(nameof(GenerateTip));
+        }
     }
 
     public int GameTypeIndex { get => _gameTypeIndex; set => SetProperty(ref _gameTypeIndex, Math.Clamp(value, 0, GameTypes.Count - 1)); }
@@ -211,12 +261,18 @@ public sealed class AiCommentaryOptionsViewModel : ViewModelBase
         string? notes = string.IsNullOrWhiteSpace(_notes) ? null : _notes.Trim();
         var mix = Personality;
         return new AiCommentaryDialogResult(mix.DominantTone, _style, _position, _language, IndexToProfile(_gameTypeIndex), notes,
-            _entireTimeline || !HasSelectedSegment, mix, _preset, _look, _size);
+            _entireTimeline || !HasSelectedSegment, mix, _preset, _look, _size, Voice, _speak ? _voiceChoice : CaptionVoice.Off);
     }
 
-    public static AiCommentaryOptionsViewModel FromSettings(AppSettings s, bool hasSelectedSegment, CaptionTone? initialTone, AiGameProfile initialProfile)
+    public static AiCommentaryOptionsViewModel FromSettings(AppSettings s, bool hasSelectedSegment, CaptionTone? initialTone, AiGameProfile initialProfile,
+        bool voiceOffered = false)
     {
-        var vm = new AiCommentaryOptionsViewModel(hasSelectedSegment);
+        var vm = new AiCommentaryOptionsViewModel(hasSelectedSegment, voiceOffered);
+        if (Enum.TryParse(s.AiCommentaryLastVoice, true, out CaptionVoice lastVoice) && lastVoice != CaptionVoice.Off)
+        {
+            vm.SetVoiceChoice(lastVoice);
+            vm.Speak = true;
+        }
 
         if (Enum.TryParse(s.AiCommentaryLastPreset, true, out CommentaryPreset preset)) vm.ApplyPreset(preset);
         else if (Enum.TryParse(s.AiCommentaryLastTone, true, out CaptionTone oldTone)) vm.ApplyPreset(CommentaryPersonality.PresetForTone(oldTone));
@@ -264,5 +320,6 @@ public sealed class AiCommentaryOptionsViewModel : ViewModelBase
         s.AiCommentaryLastAllowSwearing = mix.AllowSwearing;
         s.AiCommentaryLastLook = r.Look.ToString();
         s.AiCommentaryLastSize = r.Size.ToString();
+        s.AiCommentaryLastVoice = r.SpeakChoice.ToString();
     });
 }

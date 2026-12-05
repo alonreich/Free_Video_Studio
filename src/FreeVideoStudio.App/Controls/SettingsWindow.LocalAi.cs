@@ -128,5 +128,42 @@ public partial class SettingsWindow
         };
         Closed += (_, _) => _localAiCts?.Cancel();
         Show();
+        BuildLocalVoiceUi(scope);
+    }
+
+    internal static string LocalVoiceStatusLine(LocalAiPackStatus s) => s.State switch
+    {
+        LocalAiPackState.Ready => "Installed. Speak it in AI COMMENTARY uses it.",
+        LocalAiPackState.Damaged => "Damaged. AI COMMENTARY offers to download it again when Speak it is on.",
+        _ => "Not installed. AI COMMENTARY offers it when you switch Speak it on.",
+    };
+
+    private void BuildLocalVoiceUi(INameScope scope)
+    {
+        var expander = scope.Find("LocalVoiceExpander") as Control;
+        var status = scope.Find("LocalVoiceStatusText") as TextBlock;
+        var remove = scope.Find("LocalVoiceRemoveBtn") as Button;
+        if (expander == null || status == null || remove == null) return;
+        var paths = Vm.Services.Paths;
+
+        void Show()
+        {
+            var s = LocalVoicePackService.Status(paths);
+            bool present = s.State is LocalAiPackState.Ready or LocalAiPackState.Damaged;
+            expander.IsVisible = present;
+            SetStatusText(status, LocalVoiceStatusLine(s), s.State == LocalAiPackState.Damaged ? StatusTone.Warning : StatusTone.Success);
+            remove.IsVisible = present;
+        }
+
+        remove.Click += async (_, _) =>
+        {
+            if (!await ConfirmDialogWindow.AskAsync(this,
+                    "Remove the AI Voice from this computer? Your captions keep working. AI COMMENTARY asks to download the voice again when Speak it is on.\n\nThis happens right away, even if you press CANCEL afterwards.",
+                    "Remove AI Voice", "Remove", "Keep", destructive: true)) return;
+            bool gone = await LocalVoicePackService.RemoveAsync(paths);
+            Show();
+            if (!gone) SetStatusText(status, "Some files are in use. Restart Free Video Studio and press Remove again.", StatusTone.Warning);
+        };
+        Show();
     }
 }

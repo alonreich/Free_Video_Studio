@@ -247,13 +247,20 @@ AI features:          Services\Ai*.cs (AiVisionProviders.cs, AiHttpHelper.cs, Ai
                       Secret guard: tests\FreeVideoStudio.App.Tests\SecretLeakTests.cs (SECRETSCAN_01) — never commit
                       keys, .pfx, *.key.pem or *.password.txt.
 Local AI (optional):  Core\LocalAi\ (OrtRuntime.cs ONNX Runtime C API, LocalAiGpu.cs dedicated-GPU check, LocalAiPack*.cs pinned pack + check,
-                      Sam2BoxTracker.cs, LocalSubjectTracker.cs, LocalTrackingMath.cs, LocalSubjectDiscovery.cs, YoloOnnxDetector.cs), Core\Media\SceneCutDetector.cs,
+                      Sam2BoxTracker.cs, LocalSubjectTracker.cs, LocalTrackingMath.cs, LocalSubjectDiscovery.cs, YoloOnnxDetector.cs,
+                      Voice\ = AI Voice groundwork: KokoroVocab/KokoroVoice model input, EnglishG2P + EnglishLetterToSound + IpaToMisaki +
+                      SpokenNumbers + PronunciationLexicon text-to-phonemes, LocalVoicePack(+Files) pinned voice pack, KokoroSynthesizer
+                      GPU speech + WAV, Narration + NarrationBuilder captions -> cached narration take, 10 SYS-LOCALVOICE),
+                      Core\Media\VoiceDuck.cs (voice/narration game dip), Core\Media\SceneCutDetector.cs,
                       RawVideoFrameReader.cs, HudOverlayEventDetector.cs (Kill Tracker on-screen check);
-                      Services\LocalAiPackService.cs, LocalTrackingService.cs; Controls\SettingsWindow.LocalAi.cs, Controls\LocalAiDownloadWindow.cs (ask-to-download),
+                      Services\LocalAiPackService.cs, LocalTrackingService.cs, LocalVoicePackService.cs (AI Voice pack + speech), NarrationService.cs, VoiceLineShortener.cs,
+                      LocalAiRuntimeHost.cs (one shared ONNX Runtime); Controls\SettingsWindow.LocalAi.cs, Controls\LocalAiDownloadWindow.cs + LocalVoiceDownloadWindow.cs (ask-to-download),
                       pack builder developer_tools\local_ai_pack\ (Make_Local_AI_Pack.cmd -> make_pack.ps1,
-                      export_sam2_onnx.py, build_pack.py; output in out\, git-ignored, used by the A/V gate). Installed pack: %LocalAppData%\FreeVideoStudio\LocalAi\v1.
+                      export_sam2_onnx.py, build_pack.py; output in out\, git-ignored, used by the A/V gate);
+                      AI Voice pack builder developer_tools\local_voice_pack\ (Make_Local_Voice_Pack.cmd -> make_voice_pack.ps1,
+                      patch_kokoro_dml.py DirectML fix; output in out\, git-ignored, used by the A/V gate). Installed pack: %LocalAppData%\FreeVideoStudio\LocalAi\v1.
                       Controls\OwnerSizedDialog.cs (90%-of-owner first size, DIALOG90_01). Published pack: GitHub pre-release localai-v1.
-                      Specs: 01 TL-LOCALTRACK, 10 SYS-LOCALAI, 10 SYS-LOCALAIGPU, 09 DIST-LOCALAIPACK.
+                      Specs: 01 TL-LOCALTRACK, 10 SYS-LOCALAI, 10 SYS-LOCALAIGPU, 10 SYS-LOCALVOICE, 09 DIST-LOCALAIPACK.
 AI ease of use:       Controls\AiZoomStartWindow.cs (AI Zoom start choices: Cloud AI Model vs Local AI Model (100% Free); AiZoomModels = Settings filter),
                       Controls\AiSubjectPickerWindow.axaml(.cs/.Correction.cs/.FrameView.cs/.FinalShot.cs/.Session.cs/.Pictures.cs) (.Session.cs: one-screen mark → track → review; .Pictures.cs: 3–6 code-built pictures, Refresh, ask-again on unsure moments; AIZOOMWIZARD_01 wizard, AIPICKERELLIPSE_01 glowing red oval target selection & guided AskManualDescriptionAsync failover; .FrameView.cs: per-picture zoom/pan, portrait 2:3 view, Next Image, editor-sized window; .FinalShot.cs: YOUR VIDEO box and ZOOM LEVEL panel),
                       Controls\AiZoomReviewPanel.cs (review player shared by the picker and the preview modal),

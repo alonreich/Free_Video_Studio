@@ -63,6 +63,8 @@ public sealed class ApplicationPaths
 
     public string AiAnswerCacheDirectory => Path.Combine(IsProductionDefault ? TempDirectory : PreferencesDirectory, "cache", "ai");
 
+    public string VoiceCacheDirectory => Path.Combine(IsProductionDefault ? TempDirectory : PreferencesDirectory, "cache", "voice");
+
     public string LocalAiDirectory => Path.Combine(ProgramDataRoot, "LocalAi");
 
     public string InstallerReportFile => Path.Combine(TempDirectory, "FreeVideoStudio_Install_Report.txt");

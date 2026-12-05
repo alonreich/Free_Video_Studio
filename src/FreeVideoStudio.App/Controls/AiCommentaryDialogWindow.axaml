@@ -68,8 +68,8 @@
                         </Border>
 
                         <Border Background="{DynamicResource AppSurfaceSubtleBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14">
-                            <Grid ColumnDefinitions="*, 16, *">
-                                <StackPanel Grid.Column="0" Spacing="8">
+                            <Grid>
+                                <StackPanel Spacing="8">
                                     <TextBlock Text="PLACEMENT" FontSize="{DynamicResource AppFontSize11}" FontWeight="Bold" Foreground="{DynamicResource AppAccentBrush}" LetterSpacing="1"/>
                                     <StackPanel Orientation="Horizontal" Spacing="14">
                                         <RadioButton GroupName="CaptionPos" Content="Upper" IsChecked="{Binding IsUpper}"
@@ -80,12 +80,33 @@
                                                      ToolTip.Tip="Lower third, above your health and hotbar."/>
                                     </StackPanel>
                                 </StackPanel>
-                                <StackPanel Grid.Column="2" Spacing="6">
-                                    <TextBlock Text="LANGUAGE" FontSize="{DynamicResource AppFontSize11}" FontWeight="Bold" Foreground="{DynamicResource AppAccentBrush}" LetterSpacing="1"/>
-                                    <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:AiCommentaryOptionsViewModel.Languages}"
-                                              SelectedItem="{Binding Language}" AutomationProperties.Name="Caption language"/>
-                                </StackPanel>
                             </Grid>
+                        </Border>
+
+                        <Border Background="{DynamicResource AppSurfaceSubtleBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14"
+                                IsVisible="{Binding CanSpeak}">
+                            <StackPanel Spacing="8">
+                                <Grid ColumnDefinitions="*, Auto">
+                                    <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock Text="SPEAK IT" FontSize="{DynamicResource AppFontSize11}" FontWeight="Bold" Foreground="{DynamicResource AppAccentBrush}" LetterSpacing="1"/>
+                                        <TextBlock Text="An AI voice says each caption out loud, as you. Runs free on your graphics card." TextWrapping="Wrap"
+                                                   FontSize="{DynamicResource AppFontSize12}" Foreground="{DynamicResource AppTextMutedBrush}"/>
+                                    </StackPanel>
+                                    <ToggleSwitch Grid.Column="1" x:Name="SpeakItSwitch" IsChecked="{Binding Speak}" OnContent="On" OffContent="Off" VerticalAlignment="Center"
+                                                  AutomationProperties.Name="Speak the captions out loud"
+                                                  ToolTip.Tip="The captions stay the same; an AI voice also says them in your video."/>
+                                </Grid>
+                                <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding Speak}">
+                                    <RadioButton GroupName="CaptionVoice" Content="Female" IsChecked="{Binding IsFemaleVoice}" VerticalAlignment="Center"/>
+                                    <Button Classes="Secondary" Content="▶" Padding="10,2" Command="{Binding PlayFemaleCommand}" Cursor="Hand"
+                                            AutomationProperties.Name="Play the female voice" ToolTip.Tip="Hear the female voice"/>
+                                    <RadioButton GroupName="CaptionVoice" Content="Male" IsChecked="{Binding IsMaleVoice}" VerticalAlignment="Center" Margin="14,0,0,0"/>
+                                    <Button Classes="Secondary" Content="▶" Padding="10,2" Command="{Binding PlayMaleCommand}" Cursor="Hand"
+                                            AutomationProperties.Name="Play the male voice" ToolTip.Tip="Hear the male voice"/>
+                                    <TextBlock x:Name="VoiceSampleStatus" VerticalAlignment="Center" Margin="8,0,0,0"
+                                               FontSize="{DynamicResource AppFontSize12}" Foreground="{DynamicResource AppTextMutedBrush}"/>
+                                </StackPanel>
+                            </StackPanel>
                         </Border>
 
                         <Border Background="{DynamicResource AppSurfaceSubtleBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14">
@@ -193,7 +214,7 @@
                     <Button Grid.Column="0" Classes="Secondary" Content="CANCEL" MinWidth="110" MinHeight="42" Cursor="Hand" IsCancel="True"
                             Command="{Binding CancelCommand}" ToolTip.Tip="Close without generating commentary"/>
                     <Button Grid.Column="2" Classes="Success" Content="GENERATE CAPTIONS" MinWidth="220" MinHeight="42" Cursor="Hand" IsDefault="True"
-                            Command="{Binding GenerateCommand}" ToolTip.Tip="Generate written AI commentary captions (no voice is created)"/>
+                            Command="{Binding GenerateCommand}" ToolTip.Tip="{Binding GenerateTip}"/>
                 </Grid>
             </Grid>
         </Border>

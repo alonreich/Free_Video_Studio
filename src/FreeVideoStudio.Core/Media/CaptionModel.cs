@@ -33,6 +33,13 @@ public enum CaptionSize
     Large
 }
 
+public enum CaptionVoice
+{
+    Off,
+    Female,
+    Male
+}
+
 public enum CaptionTone
 {
     Hype,
@@ -47,6 +54,10 @@ public sealed record CaptionWord(
     [property: JsonPropertyName("end")] double EndSec,
     [property: JsonPropertyName("syllables")] int Syllables = 1);
 
+public sealed record CaptionPronunciation(
+    [property: JsonPropertyName("word")] string Word,
+    [property: JsonPropertyName("ipa")] string Ipa);
+
 public sealed record CaptionLine(
     [property: JsonPropertyName("id")] int Id,
     [property: JsonPropertyName("start")] double SourceStartSec,
@@ -54,7 +65,8 @@ public sealed record CaptionLine(
     [property: JsonPropertyName("text")] string Text,
     [property: JsonPropertyName("emphasis")] IReadOnlyList<string>? Emphasis = null,
     [property: JsonPropertyName("confidence")] double Confidence = 1.0,
-    [property: JsonPropertyName("words")] IReadOnlyList<CaptionWord>? Words = null)
+    [property: JsonPropertyName("words")] IReadOnlyList<CaptionWord>? Words = null,
+    [property: JsonPropertyName("pron")] IReadOnlyList<CaptionPronunciation>? Pronunciations = null)
 {
     public bool Equals(CaptionLine? other)
     {
@@ -66,7 +78,8 @@ public sealed record CaptionLine(
                string.Equals(Text, other.Text, StringComparison.Ordinal) &&
                Confidence.Equals(other.Confidence) &&
                ListEquals(Emphasis, other.Emphasis) &&
-               ListEquals(Words, other.Words);
+               ListEquals(Words, other.Words) &&
+               ListEquals(Pronunciations, other.Pronunciations);
     }
 
     public override int GetHashCode()
@@ -86,6 +99,11 @@ public sealed record CaptionLine(
         {
             h.Add(Words.Count);
             foreach (var w in Words) h.Add(w);
+        }
+        if (Pronunciations != null)
+        {
+            h.Add(Pronunciations.Count);
+            foreach (var p in Pronunciations) h.Add(p);
         }
         return h.ToHashCode();
     }
@@ -110,8 +128,11 @@ public sealed record CaptionTrack(
     [property: JsonPropertyName("language")] string Language = "en",
     [property: JsonPropertyName("lines")] IReadOnlyList<CaptionLine>? Lines = null,
     [property: JsonPropertyName("look")] CaptionLook Look = CaptionLook.Outline,
-    [property: JsonPropertyName("size")] CaptionSize Size = CaptionSize.Medium)
+    [property: JsonPropertyName("size")] CaptionSize Size = CaptionSize.Medium,
+    [property: JsonPropertyName("voice")] CaptionVoice Voice = CaptionVoice.Off)
 {
+    public bool Speaks => Voice != CaptionVoice.Off;
+
     public bool Equals(CaptionTrack? other)
     {
         if (other is null) return false;
@@ -122,6 +143,7 @@ public sealed record CaptionTrack(
                string.Equals(Language, other.Language, StringComparison.Ordinal) &&
                Look == other.Look &&
                Size == other.Size &&
+               Voice == other.Voice &&
                ListEquals(Lines, other.Lines);
     }
 
@@ -134,6 +156,7 @@ public sealed record CaptionTrack(
         h.Add(Language, StringComparer.Ordinal);
         h.Add(Look);
         h.Add(Size);
+        h.Add(Voice);
         if (Lines != null)
         {
             h.Add(Lines.Count);

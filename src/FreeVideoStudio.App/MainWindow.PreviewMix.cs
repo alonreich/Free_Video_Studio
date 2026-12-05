@@ -28,7 +28,8 @@ public partial class MainWindow
     private long _mixDriftSinceMs;
     private long _mixHoldUntilTicks;
     private int _mixSlot;
-    private double _previewVoicePulse;
+    private double _previewGamePulse;
+    private double _previewMusicPulse;
     private string? _liveGameFilter;
 
     private bool PreviewMixActive => _mixGate.IsActive;
@@ -65,23 +66,30 @@ public partial class MainWindow
     private double PreviewGameDuckGain()
     {
         if (MixAudible) return 0.0;
-        return _voiceOverResult?.DuckAudio == true ? 1.0 - AudioFilterChain.VoiceDuckDepth * _previewVoicePulse : 1.0;
+        return 1.0 - AudioFilterChain.VoiceDuckDepth * _previewGamePulse;
     }
 
     private double PreviewMusicDuckGain()
     {
         if (PreviewMixActive) return 0.0;
-        return _voiceOverResult?.ProtectFromMusic == true ? 1.0 - AudioFilterChain.VoiceDuckDepth * _previewVoicePulse : 1.0;
+        return 1.0 - AudioFilterChain.VoiceDuckDepth * _previewMusicPulse;
     }
 
     private void UpdatePreviewVoicePulse(double outputSec)
     {
-        double pulse = outputSec < 0 ? 0 : AudioFilterChain.VoiceProtectionPulseAt(outputSec,
-            _voiceOverPreviewTakes.Select(take => (take.StartProjectSec, take.StartProjectSec + take.Reader.TotalTime.TotalSeconds)));
-        if (Math.Abs(pulse - _previewVoicePulse) < 0.02 && !(pulse == 0 && _previewVoicePulse != 0)) return;
-        _previewVoicePulse = pulse;
-        if (_voiceOverResult?.DuckAudio == true || _voiceOverResult?.ProtectFromMusic == true) ApplyPreviewPlayersVolume();
+        bool duck = _voiceOverResult?.DuckAudio == true;
+        bool protect = _voiceOverResult?.ProtectFromMusic == true;
+        double game = outputSec < 0 ? 0 : VoiceDuck.PulseAt(outputSec, _voiceOverPreviewTakes.SelectMany(take =>
+            VoiceDuck.GameWindows(take.Take, take.StartProjectSec, take.Reader.TotalTime.TotalSeconds, duck)));
+        double music = outputSec < 0 ? 0 : VoiceDuck.PulseAt(outputSec, _voiceOverPreviewTakes.SelectMany(take =>
+            VoiceDuck.MusicWindows(take.Take, take.StartProjectSec, take.Reader.TotalTime.TotalSeconds, protect)));
+        if (!PulseMoved(game, _previewGamePulse) && !PulseMoved(music, _previewMusicPulse)) return;
+        _previewGamePulse = game;
+        _previewMusicPulse = music;
+        ApplyPreviewPlayersVolume();
     }
+
+    private static bool PulseMoved(double next, double current) => Math.Abs(next - current) >= 0.02 || (next == 0 && current != 0);
 
     private void ApplyLivePreviewFilters()
     {
@@ -324,8 +332,9 @@ public partial class MainWindow
         var vo = _voiceOverResult;
         string? legacyMeme = SelectedLegacyMemeFile();
         bool hasVo = vo != null && (vo.VoiceOverTakes.Count > 0 || !string.IsNullOrEmpty(vo.VoiceOverWavPath));
+        string? narration = Services.NarrationService.Signature(_viewModel.CaptionTrack);
         var exportSegments = BuildExportSpeedSegments();
-        if (!PreviewMixPolicy.NeedsRenderedMix(music != null, hasVo, _memePlacements.Count > 0 || legacyMeme != null, tamer,
+        if (!PreviewMixPolicy.NeedsRenderedMix(music != null, hasVo || narration != null, _memePlacements.Count > 0 || legacyMeme != null, tamer,
                 _baseSpeed, exportSegments?.Select(s => s.Speed))) return null;
 
         var ci = CultureInfo.InvariantCulture;
@@ -368,6 +377,7 @@ public partial class MainWindow
                   .Append("g").Append(VoiceOverLevel.Clamp(t.Gain).ToString("R", ci));
             }
         }
+        if (narration != null) sb.Append("|N:").Append(narration);
         return sb.ToString();
     }
 }

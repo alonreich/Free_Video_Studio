@@ -166,7 +166,8 @@ public partial class GranularSpeedEditorWindow
             + $"|{Num(_edit.BaseSpeed)}|{Num(_edit.TrimStartMs)}";
         return AiResultCache.Key("commentary-last-run-v1", identity, Num(startSec), Num(durationSec), vendor.ToString(), model,
             options.EffectivePersonality.ToString(), options.Tone.ToString(), options.Profile.ToString(), options.Language,
-            options.CustomNotes ?? "", killTimes == null ? "" : string.Join(",", killTimes.Select(Num)), timeline);
+            options.CustomNotes ?? "", killTimes == null ? "" : string.Join(",", killTimes.Select(Num)), timeline,
+            options.Voice == CaptionVoice.Off ? "" : "voice");
     }
 
     private Task<bool> EnsureAiCommentaryConsentAsync()
@@ -261,7 +262,8 @@ public partial class GranularSpeedEditorWindow
             this,
             _edit.HasSelectedSegment,
             initialTone: _edit.CaptionTrack?.Tone ?? CaptionTone.Hype,
-            initialProfile: settings.AiTrackingGameProfile);
+            initialProfile: settings.AiTrackingGameProfile,
+            voicePaths: _edit.IsMergeMode ? null : _granularRecoveryPaths);
 
         if (dialogResult == null) return;
 
@@ -404,7 +406,8 @@ public partial class GranularSpeedEditorWindow
             Personality: dialogResult.EffectivePersonality,
             KillTimesSec: killTimes,
             Look: dialogResult.Look,
-            Size: dialogResult.Size);
+            Size: dialogResult.Size,
+            ForVoice: dialogResult.Voice != CaptionVoice.Off);
 
         RuntimeLog.Info("AiCommentary",
             $"Run started: {(segmentOnly ? "selected block" : "whole video")} {startSec:0.###}s + {durationSec:0.###}s of source, " +
@@ -487,6 +490,8 @@ public partial class GranularSpeedEditorWindow
             CaptionTrack candidate = segmentOnly
                 ? CommentaryService.MergeSegment(_edit.CaptionTrack, finalTrack, startSec, startSec + durationSec)
                 : finalTrack;
+            candidate = candidate with { Voice = dialogResult.Voice };
+            candidate = await FitVoiceAsync(candidate, commentaryConfig.Vendor, apiKey, model, consoleLog, token);
 
             BeginAiCommentaryPreview(candidate, startSec);
             if (AiCommentaryPreviewBarCtl is { } bar) SetAiUsageLines(bar, "AiCommentary", (usage.PlainSummary(), ""), $"{usageLines.Usage}\n{usageLines.Allowance}");
@@ -528,6 +533,58 @@ public partial class GranularSpeedEditorWindow
         {
             RuntimeLog.Info("AiCommentary", $"{AiAccountFix.Tag}: the AI account was fixed; starting AI Commentary again.");
             Dispatcher.UIThread.Post(() => OnAiCommentaryClickedAsync().Forget());
+        }
+    }
+
+    internal const string VoiceFitTag = "VOICEFIT_01";
+
+    private async Task<CaptionTrack> FitVoiceAsync(CaptionTrack track, AiVendor vendor, string apiKey, string model, Action<string> log, CancellationToken ct)
+    {
+        var paths = _granularRecoveryPaths;
+        if (!FreeVideoStudio.Core.LocalAi.Voice.NarrationBuilder.WantsVoice(track) || !Services.NarrationService.Ready(paths)) return track;
+        var overlay = AiCommentaryProgressOverlayCtl;
+        void Status(string text)
+        {
+            if (AiCommentaryStatusLabelCtl is { } label) label.Text = text;
+            log(text);
+        }
+        _aiCommentaryRunning = true;
+        if (overlay != null) overlay.IsVisible = true;
+        try
+        {
+            var timeline = OutTimeline();
+            Status("AI Voice: speaking the captions on your graphics card…");
+            var build = await Services.NarrationService.BuildAsync(paths, track, timeline, ct);
+            if (build == null) return track;
+            var tooLong = Services.VoiceLineShortener.Pick(track, build, timeline);
+            if (tooLong.Count == 0)
+            {
+                RuntimeLog.Info("LocalVoice", $"{VoiceFitTag}: all {build.Spoken} spoken line(s) fit their moment.");
+                return track;
+            }
+            Status($"AI Voice: {tooLong.Count} line(s) are too long to say in time — asking the AI for shorter words…");
+            using var usage = AiUsageMeter.BeginTask("AI Voice shorter lines", vendor);
+            try
+            {
+                var shorter = await Services.VoiceLineShortener.ShortenAsync(vendor, apiKey, model, track.Language, tooLong, log, ct);
+                RuntimeLog.Info("AiUsage", $"AI Voice shorter lines: {usage.PlainSummary()}");
+                if (shorter.Count == 0) return track;
+                var fitted = Services.VoiceLineShortener.Apply(track, shorter);
+                Status("AI Voice: speaking the shorter lines…");
+                await Services.NarrationService.BuildAsync(paths, fitted, timeline, ct);
+                RuntimeLog.Info("LocalVoice", $"{VoiceFitTag}: {shorter.Count} of {tooLong.Count} too-long line(s) rewritten shorter; the rest fade out before the next line.");
+                return fitted;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                RuntimeLog.Warn("LocalVoice", $"{VoiceFitTag}: the AI could not shorten the long lines ({ex.Message}); they fade out before the next line.");
+                return track;
+            }
+        }
+        finally
+        {
+            _aiCommentaryRunning = false;
+            if (overlay != null) overlay.IsVisible = false;
         }
     }
 

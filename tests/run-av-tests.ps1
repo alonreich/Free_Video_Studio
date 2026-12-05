@@ -57,7 +57,13 @@ try {
         if (-not $env:FVS_TEST_LOCALAI_DIR -and (Test-Path (Join-Path $devPack 'sam2_small_encoder.onnx'))) { $env:FVS_TEST_LOCALAI_DIR = $devPack }
         if (-not $env:FVS_TEST_ORT_DIR -and (Test-Path (Join-Path $devOrt 'tiny.onnx'))) { $env:FVS_TEST_ORT_DIR = $devOrt }
         $localAiReady = [bool]$env:FVS_TEST_ORT_DIR -and [bool]$env:FVS_TEST_LOCALAI_DIR
-        $coreFilter = if ($localAiReady) { '' } else { 'Category!=LocalAiRuntime' }
+        $devVoice = Join-Path $root 'developer_tools\local_voice_pack\out\pack'
+        if (-not $env:FVS_TEST_VOICE_DIR -and (Test-Path (Join-Path $devVoice 'kokoro_v1_fp16.onnx'))) { $env:FVS_TEST_VOICE_DIR = $devVoice }
+        $voiceReady = [bool]$env:FVS_TEST_VOICE_DIR
+        $coreFilters = @()
+        if (-not $localAiReady) { $coreFilters += 'Category!=LocalAiRuntime' }
+        if (-not $voiceReady) { $coreFilters += 'Category!=LocalVoiceRuntime' }
+        $coreFilter = $coreFilters -join '&'
         $all += Invoke-Suite 'Core' 'tests/FreeVideoStudio.Core.Tests/FreeVideoStudio.Core.Tests.csproj' $coreFilter
         $all += Invoke-Suite 'App' 'tests/FreeVideoStudio.App.Tests/FreeVideoStudio.App.Tests.csproj' ''
         $all += Invoke-Suite 'Verifier' 'tests/FvsVerify.Tests/FvsVerify.Tests.csproj' ''
@@ -85,6 +91,9 @@ try {
     }
     if ($Mode -ne 'quick' -and -not $localAiReady) {
         $summary += "  LOCALAITEST_01: Local AI real-model tests NOT RUN (run developer_tools\local_ai_pack\Make_Local_AI_Pack.cmd once, or set FVS_TEST_ORT_DIR and FVS_TEST_LOCALAI_DIR)"
+    }
+    if ($Mode -ne 'quick' -and -not $voiceReady) {
+        $summary += "  LOCALAITEST_01: AI Voice real-model test NOT RUN (run developer_tools\local_voice_pack\Make_Local_Voice_Pack.cmd -NoPublish once, or set FVS_TEST_VOICE_DIR)"
     }
     $lines = @()
     foreach ($failure in $failed) {

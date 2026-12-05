@@ -14,7 +14,6 @@ internal static class LocalAiPackService
 {
     private static readonly HttpClient Http = CreateHttp();
     private static readonly SemaphoreSlim ModelGate = new(1, 1);
-    private static OrtRuntime? s_runtime;
     private static Sam2BoxTracker? s_tracker;
     private static string? s_loadedFolder;
 
@@ -34,9 +33,9 @@ internal static class LocalAiPackService
         if (!LocalAiPackManifest.IsPublished)
             return LocalAiPack.Check(LocalAiPack.InstallFolder(ApplicationPaths.CreateDefault()), Array.Empty<LocalAiPackFile>());
 
-        if (s_runtime != null)
-            throw new FreeVideoStudio.App.Infrastructure.UserFacingIOException("The Local AI pack is in use. Restart Free Video Studio, then install it again.");
         string folder = LocalAiPack.InstallFolder(ApplicationPaths.CreateDefault());
+        if (LocalAiRuntimeHost.IsLoadedFrom(folder))
+            throw new FreeVideoStudio.App.Infrastructure.UserFacingIOException("The Local AI pack is in use. Restart Free Video Studio, then install it again.");
         string staging = folder + ".download";
         Directory.CreateDirectory(staging);
         var files = LocalAiPackManifest.Files;
@@ -115,8 +114,8 @@ internal static class LocalAiPackService
             {
                 UnloadModelLocked();
                 log?.Invoke("Loading the local tracking model…");
-                s_runtime ??= OrtRuntime.Load(status.Folder);
-                s_tracker = new Sam2BoxTracker(s_runtime, status.Folder, preferGpu: true, gpuDeviceId: gpu.DeviceId, requireGpu: true);
+                OrtRuntime runtime = LocalAiRuntimeHost.Acquire(status.Folder);
+                s_tracker = new Sam2BoxTracker(runtime, status.Folder, preferGpu: true, gpuDeviceId: gpu.DeviceId, requireGpu: true);
                 s_loadedFolder = status.Folder;
                 log?.Invoke($"PC AI ready on your graphics card ({gpu.Adapter?.Name}).");
             }

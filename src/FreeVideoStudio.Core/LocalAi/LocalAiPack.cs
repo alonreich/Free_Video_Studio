@@ -108,10 +108,12 @@ public static class LocalAiPack
         return new(LocalDetectorState.PackUnavailable, path, "No local object detector pack is installed; local suggestions use motion and standout regions (not neural object recognition).");
     }
 
-    public static LocalAiPackStatus Check(string folder, IReadOnlyList<LocalAiPackFile> files)
+    public const string DefaultPackName = "Local AI";
+
+    public static LocalAiPackStatus Check(string folder, IReadOnlyList<LocalAiPackFile> files, string packName = DefaultPackName)
     {
         if (files.Count == 0)
-            return new(LocalAiPackState.NotPublished, folder, "The Local AI pack has not been published yet. AI features keep using your online AI.", false);
+            return new(LocalAiPackState.NotPublished, folder, $"The {packName} pack has not been published yet." + (packName == DefaultPackName ? " AI features keep using your online AI." : ""), false);
         if (!Directory.Exists(folder))
             return new(LocalAiPackState.NotInstalled, folder, "Not installed.", false);
 
@@ -123,16 +125,18 @@ public static class LocalAiPack
             present++;
             var info = new FileInfo(path);
             if (info.Length != f.Length || !string.Equals(HashOf(info), f.Sha256, StringComparison.OrdinalIgnoreCase))
-                return new(LocalAiPackState.Damaged, folder, $"A Local AI file ({f.Name}) is damaged or was changed. Reinstall the pack.", false);
+                return new(LocalAiPackState.Damaged, folder, $"{("AEIOU".Contains(char.ToUpperInvariant(packName[0])) ? "An" : "A")} {packName} file ({f.Name}) is damaged or was changed. Reinstall the pack.", false);
         }
         if (present == 0) return new(LocalAiPackState.NotInstalled, folder, "Not installed.", false);
-        if (present < files.Count) return new(LocalAiPackState.Damaged, folder, "The Local AI pack is incomplete. Reinstall it.", false);
+        if (present < files.Count) return new(LocalAiPackState.Damaged, folder, $"The {packName} pack is incomplete. Reinstall it.", false);
         return new(LocalAiPackState.Ready, folder, "Installed and checked.", true);
     }
 
-    public static LocalAiPackStatus CheckUnpinned(string folder)
+    public static LocalAiPackStatus CheckUnpinned(string folder) => CheckUnpinned(folder, LocalAiPackManifest.RequiredNames);
+
+    public static LocalAiPackStatus CheckUnpinned(string folder, IReadOnlyList<string> requiredNames)
     {
-        foreach (string name in LocalAiPackManifest.RequiredNames)
+        foreach (string name in requiredNames)
             if (!File.Exists(Path.Combine(folder, name)))
                 return new(LocalAiPackState.NotInstalled, folder, $"Development pack folder is missing {name}.", false);
         return new(LocalAiPackState.Ready, folder, "Development pack (unverified).", false);

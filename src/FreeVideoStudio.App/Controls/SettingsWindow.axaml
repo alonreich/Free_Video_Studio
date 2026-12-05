@@ -560,6 +560,16 @@
                                                 </StackPanel>
                                             </StackPanel>
                                         </Expander>
+                                        <Expander Name="LocalVoiceExpander" Header="AI Voice (speaks your captions)" HorizontalAlignment="Stretch" IsVisible="False"
+                                                  ToolTip.Tip="The optional voice that says AI captions out loud when Speak it is on in AI COMMENTARY. It runs free on your graphics card.">
+                                            <StackPanel Spacing="6" Margin="0,8,0,0">
+                                                <TextBlock Name="LocalVoiceStatusText" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <Button Name="LocalVoiceRemoveBtn" Classes="Secondary" Content="Remove" Cursor="Hand"
+                                                            ToolTip.Tip="Deletes the AI Voice files from this computer to free space (it asks first). Captions keep working; AI COMMENTARY asks to download the voice again when Speak it is on."/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Expander>
                                         </StackPanel>
                                     </Expander>
                                 </StackPanel>
