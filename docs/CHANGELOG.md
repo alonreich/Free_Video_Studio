@@ -10,6 +10,8 @@ What people who use Free Video Studio read: plain-English notes about what chang
 
 ## Upcoming
 
+- **Hear The AI Voice Everywhere:** The AI voice now plays while you preview in the Speed Editor and the Video Merger, and "Speak it" now works in the Video Merger too: merged videos come out with the voice.
+
 - **No Double Memes:** If your meme folder holds the same file twice under different names, the meme list now shows it only once.
 
 - **AI Captions In English:** AI COMMENTARY now writes its captions in English only, so the language choice is gone. Captions you already made in another language stay in your projects and still export.

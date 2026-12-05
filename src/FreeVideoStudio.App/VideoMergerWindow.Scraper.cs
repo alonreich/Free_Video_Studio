@@ -230,6 +230,8 @@ public partial class VideoMergerWindow
         CaptureEdlNow(flush: false);
         worker.Edl = CurrentEdl;
         worker.CaptionTrack = CurrentEdl.Captions ?? _captionTrack;
+        var voicePaths = _paths;
+        worker.Narrate = (track, outputSec, ct) => Services.NarrationService.TakeForOutputAsync(voicePaths, track, outputSec, ct);
 
         if (!TimelineMatchesQueue())
         {

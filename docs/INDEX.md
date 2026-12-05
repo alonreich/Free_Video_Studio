@@ -263,6 +263,9 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   VoiceWhineFilter.cs                        10 SYS-LOCALVOICE (VOICECLEAN_01)
 ⚠ VoiceDuck.cs                              02 AUD-VOICEOVER | 10 SYS-LOCALVOICE (NARRATIONDIP_01)
   NarrationService.cs                        10 SYS-LOCALVOICE (NARRATION_01)
+  NarrationPreview.cs                        10 SYS-LOCALVOICE (NARRATIONPREVIEW_01)
+  GranularSpeedEditorWindow.Narration.cs     10 SYS-LOCALVOICE (NARRATIONPREVIEW_01)
+  VideoMergerWindow.NarrationPreview.cs      10 SYS-LOCALVOICE (MERGEVOICE_01)
   VoiceLineShortener.cs                      10 SYS-LOCALVOICE | 04 UI-AICOMMENTARY (VOICESHORTEN_01)
   LocalVoiceDownloadWindow.cs                04 UI-AICOMMENTARY | 10 SYS-LOCALVOICE (VOICEASK_01)
   AiVoiceSwitchTests.cs                      04 UI-AICOMMENTARY | 10 SYS-LOCALVOICE (SPEAKIT_01)
@@ -2049,6 +2052,8 @@ VOICESHORTEN_01                              10 SYS-LOCALVOICE   [VoiceLineShort
 VOICEENGLISH_01                              10 SYS-LOCALVOICE   [NarrationBuilder.LanguageCanSpeak]
 CAPTIONENGLISH_01                            04 UI-AICOMMENTARY | 10 SYS-LOCALVOICE   [AiCommentaryOptionsViewModel.Languages]
 MEMEDUP_01                                   03 FFM-MEMELIB   [MemeDuplicates]
+NARRATIONPREVIEW_01                          10 SYS-LOCALVOICE   [Services.NarrationPreview]
+MERGEVOICE_01                                10 SYS-LOCALVOICE | 04 UI-AICOMMENTARY   [MergerWorker.Narrate, MergeNarrationFilters]
 KOKORODML_01                                 09 DIST-LOCALAIPACK   [developer_tools/local_voice_pack/patch_kokoro_dml.py]
 LOCALMULTIMASK_01                            01 TL-LOCALTRACK (SAM2 candidates = multimask tokens 1-3)
 LOCALAIASK_01                                10 SYS-LOCALAIGPU | 04 UI-AIZOOM

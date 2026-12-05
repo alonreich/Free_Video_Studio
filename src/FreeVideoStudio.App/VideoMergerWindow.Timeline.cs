@@ -166,6 +166,7 @@ public partial class VideoMergerWindow
 
         UpdateMergerThumbnailButton();
         UpdateMergerMusicPreview(PreviewOutputSec(merged), playing);
+        UpdateMergerNarrationPreview(PreviewOutputSec(merged), playing);
         return true;
     }
 
