@@ -54,7 +54,7 @@ structure without all of these ([`09` DIST-RELEASENOTES](09_DISTRIBUTION_AND_REL
 2. **User notes — [`CHANGELOG.md`](CHANGELOG.md) → `## Upcoming`** (never a guessed version heading): plain,
    short, oversimplified English for end users, `**Headline:** one or two sentences`. Technical jargon,
    method, class and file names and engineering tags are forbidden. MERGE with an existing bullet instead of
-   adding a near-duplicate; at most 15 bullets, each under 320 characters, no backticks (the release lint,
+   adding a near-duplicate; at most 15 bullets, each at most 320 characters, no backticks (the release lint,
    RELNOTES_02, refuses more and CI fails).
    Internal-only changes (tests, docs, build tooling) need no user bullet.
 3. **Map sync:** new or removed files, components or rules → update [`REPO_MAP.md`](REPO_MAP.md) and
@@ -106,11 +106,13 @@ logs\
   Gate_Results\LAST_RESULT.txt        verdict of the last tests\run-av-tests.cmd run (any mode)
   <Suite>_Results\                    one folder per suite, e.g. AV, Core, App, Verifier, Sentinels,
     console.log                       Python, DevSandbox, Harness, DesktopPreview, MergerDesktop,
-    <Suite>.trx                       MergerSilentDesktop, Media, DecoderSoak, NativeSmoke
+    <Suite>.trx                       MergerSilentDesktop, MergerMusicDesktop, Media, DecoderSoak, NativeSmoke
     work\                             everything the suite generates (media, app state, exports, fixtures)
   Qa_Results\<TestFile>.log           tests\run-qa-tests.cmd: one latest result per QA test file; <TestFile>\ holds its TRX and work\
 ```
 
+* **Local QA audit (QAAUDIT_05).** With the .NET test projects already restored, run `tests\run-qa-tests.cmd -NoRestore` to reproduce the ranked project defects. Add `-SkipKnownDefects` to verify the ordinary xUnit skips. Add `-EditingWorkflows` to exercise the editor models, music wizard, settings transactions, mocked AI responses and the A/V scenario files. The A/V scenarios use the bundled FFmpeg and libmpv. Set `FVS_AV_AUDIO=null` for the simulated audio clock. Each source file has a replacement log, TRX and working directory under `logs\Qa_Results\`. The full regression gate remains the command in §0.3a.
+  To rerun one file in the selected set, pass its name without the extension, for example `-EditingWorkflows -TestFile S15_S20_SpeedEditorAndMemeTests`.
 * **One latest result per suite, no junk.** Running a suite replaces ITS folder (and only its folder) before
   it starts; other suites keep their last result. Running suite A twice leaves one A result; running B
   afterwards leaves one A and one B result.
@@ -194,5 +196,5 @@ One spec per domain. File-level routing (including every `⚠` co-governed file)
 | [`07`](07_UNDO_AND_HISTORY.md) | Undo/redo — gesture coalescing, ceiling on push, redo invalidation, no-op rejection, immutable state, re-entrancy guard, persistence. |
 | [`08`](08_APPLICATION_COMPOSITION.md) | Composition root, service seams, fault tiers (Recoverable/Degraded/Fatal), architecture tests, CI. |
 | [`09`](09_DISTRIBUTION_AND_RELEASE.md) | Inno Setup installer, smart (per-file, content-hashed) updates, release gate, release notes & retention, LFS enforcement and the history-rewrite runbook, Authenticode signing & publisher trust, auto-update lifecycle, transactional install/upgrade (elevation trust, Controlled folder access, install UX). |
-| [`10`](10_AI_FEATURES.md) | AI features — the seven online features, providers/transport, keys & AI settings, usage & cost lines, the optional Local AI pack, AI audit rules. |
+| [`10`](10_AI_FEATURES.md) | AI features — the seven online features, providers/transport, keys & AI settings, usage & cost lines, the optional Local AI pack (PC tracking), the optional AI Voice (spoken captions, incl. its deliberate preview rules), AI audit rules. |
 | [`REBRAND_MIGRATION.md`](REBRAND_MIGRATION.md) | Old→new identity map, old-brand update flow, residue removal, automatic output names. |

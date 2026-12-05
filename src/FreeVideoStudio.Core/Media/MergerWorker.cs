@@ -29,6 +29,7 @@ public class MergerWorker : IDisposable
     public enum TargetAspectRatio { Landscape16x9, Portrait9x16 }
     public TargetAspectRatio OutputRatio { get; set; } = TargetAspectRatio.Landscape16x9;
     public CaptionTrack? CaptionTrack { get; set; }
+    public string? ReplacementCanvasText { get; set; }
 
     public Func<CaptionTrack, double, CancellationToken, Task<VoiceOverTake?>>? Narrate { get; set; }
 
@@ -441,6 +442,13 @@ public class MergerWorker : IDisposable
                 bool hasThumbIntro = ThumbnailClipIndex >= 0 && ThumbnailClipIndex < InputFiles.Count;
                 int thumbInputIndex = InputFiles.Count + effectiveMusicTracks.Count;
                 var clipCanvasChains = new string[InputFiles.Count];
+                var canvasStrips = new CanvasStripRect?[InputFiles.Count];
+                string? canvasTextPng = null;
+                if (!string.IsNullOrWhiteSpace(ReplacementCanvasText))
+                {
+                    canvasTextPng = Path.Combine(tempJobDir!, "merger_canvas_text.png");
+                    TextOverlayGenerator.GeneratePng(ReplacementCanvasText, canvasTextPng);
+                }
 
                 List<string> BuildInputArgs(ExportVideoPipeline pipeline)
                 {
@@ -483,6 +491,8 @@ public class MergerWorker : IDisposable
                     int canvasW = OutputRatio == TargetAspectRatio.Portrait9x16 ? 1080 : 1920;
                     int canvasH = OutputRatio == TargetAspectRatio.Portrait9x16 ? 1920 : 1080;
                     var resolution = fileResolutions[i];
+                    canvasStrips[i] = ReplacementCanvasText == null ? null : MergerCanvasText.StripRect(resolution.width, resolution.height, canvasW, canvasH);
+                    string clipOut = canvasStrips[i] == null ? $"[v{i}]" : $"[v{i}_keeptext]";
                     if (resolution.width > 0 && resolution.height > 0 &&
                         (long)resolution.width * canvasH == (long)resolution.height * canvasW)
                     {
@@ -526,7 +536,8 @@ public class MergerWorker : IDisposable
                             bodyAudioFilter: fileHasAudio[i] ? ClipAudioFilter(i) : "",
                             canvasW: canvasW, canvasH: canvasH);
                         filters.AddRange(fxGraph.Filters);
-                        filters.Add($"{fxGraph.VideoLabel}null[v{i}]");
+                        filters.Add($"{fxGraph.VideoLabel}null{clipOut}");
+                        if (canvasStrips[i] is { } fxStrip) filters.AddRange(MergerCanvasText.Filters(clipOut, $"[v{i}]", fxStrip, canvasTextPng, $"ct{i}"));
                         filters.Add($"{fxGraph.AudioLabel}anull{(InputFiles.Count > 1 ? MemeLoudness.SpliceFade(fxGraph.DurationSec) : "")}[a{i}]");
                         CoreLogger.Info("Merger", $"  [{i + 1}] effects graph: {fxGraph.DurationSec:F3}s out, {fxGraph.MemeCount} meme(s) spliced.");
                         avInputs += $"[v{i}][a{i}]";
@@ -545,7 +556,8 @@ public class MergerWorker : IDisposable
                             audioBound = $",apad,atrim=end={boundSec.ToString("F6", CultureInfo.InvariantCulture)}";
                         }
                     }
-                    filters.Add($"[{i}:v]{vTrim}setpts=PTS-STARTPTS,{colorPart}{scaleFilter},setsar=1,setpts=PTS/{speedFactor.ToString("F4", CultureInfo.InvariantCulture)},fps=60:start_time=0:round=near{frameBound}[v{i}]");
+                    filters.Add($"[{i}:v]{vTrim}setpts=PTS-STARTPTS,{colorPart}{scaleFilter},setsar=1,setpts=PTS/{speedFactor.ToString("F4", CultureInfo.InvariantCulture)},fps=60:start_time=0:round=near{frameBound}{clipOut}");
+                    if (canvasStrips[i] is { } strip) filters.AddRange(MergerCanvasText.Filters(clipOut, $"[v{i}]", strip, canvasTextPng, $"ct{i}"));
                     double clipDur = clipDurations[i] > 0 ? clipDurations[i] : totalDuration;
                     if (fileHasAudio[i])
                     {
@@ -624,7 +636,10 @@ public class MergerWorker : IDisposable
                     int introFrames = Math.Max(1, (int)Math.Round(thumbIntroSec * 60.0));
                     filters.Add($"[{thumbInputIndex}:v]trim=duration=0.3000,setpts=PTS-STARTPTS,select='eq(n\\,0)',{clipCanvasChains[ThumbnailClipIndex]}," +
                                 $"loop=loop={Math.Max(0, introFrames - 1)}:size=1:start=0,fps=60:round=near," +
-                                $"trim=duration={introF},setpts=PTS-STARTPTS[{(OutputRatio == TargetAspectRatio.Portrait9x16 ? "v_thumb_raw" : "v_thumb_intro")}]");
+                                $"trim=duration={introF},setpts=PTS-STARTPTS[v_thumb_keeptext]");
+                    string thumbLabel = OutputRatio == TargetAspectRatio.Portrait9x16 ? "[v_thumb_raw]" : "[v_thumb_intro]";
+                    if (canvasStrips[ThumbnailClipIndex] is { } thumbStrip) filters.AddRange(MergerCanvasText.Filters("[v_thumb_keeptext]", thumbLabel, thumbStrip, canvasTextPng, "ctthumb"));
+                    else filters.Add($"[v_thumb_keeptext]null{thumbLabel}");
                     if (OutputRatio == TargetAspectRatio.Portrait9x16)
                         filters.Add(ShareCover.ShrinkFrames("[v_thumb_raw]", "[v_thumb_intro]", "mc"));
                     filters.Add($"{vOutputLabel}setsar=1[v_thumb_body]");
@@ -701,7 +716,7 @@ public class MergerWorker : IDisposable
                 string currentEncoder = encoderMgr.GetInitialEncoder(!encoderMgr.ForcedCpu);
 
                 int cqValue = OutputFileSize.MergerConstantQuality(QualityPercent);
-                int qualityLevel = QualityPercent >= 100 ? 3 : (QualityPercent >= 50 ? 2 : 1);
+                int qualityLevel = QualityPercent >= 100 || averageSourceVideoBitrateKbps > 0 ? 3 : (QualityPercent >= 50 ? 2 : 1);
 
                 int? losslessBitrateKbps = null;
                 int losslessMaxrateKbps = 0;
@@ -716,8 +731,8 @@ public class MergerWorker : IDisposable
                     int full = OutputFileSize.MergerTargetKbps(averageSourceVideoBitrateKbps);
                     int target = Math.Max(300, (int)Math.Round(full * OutputFileSize.MergerQualityRatio(QualityPercent)));
                     losslessBitrateKbps = target;
-                    losslessMaxrateKbps = Math.Min(Math.Max(target, (int)Math.Min(EncoderManager.MaxBitrateKbps, peakSourceVideoBitrateKbps)), target * 2);
-                    CoreLogger.Info("Merger", $"Quality {QualityPercent}%: target {target} kbps (= {full} kbps × {OutputFileSize.MergerQualityRatio(QualityPercent):F3}), maxrate {losslessMaxrateKbps} kbps — smaller than 100% by construction.");
+                    losslessMaxrateKbps = Math.Max(target, (int)Math.Min(EncoderManager.MaxBitrateKbps, peakSourceVideoBitrateKbps * OutputFileSize.MergerQualityRatio(QualityPercent)));
+                    CoreLogger.Info("Merger", $"Quality {QualityPercent}%: target {target} kbps (= {full} kbps × {OutputFileSize.MergerQualityRatio(QualityPercent):F3}), maxrate {losslessMaxrateKbps} kbps (peak × the same share) — encoded the same way as 100% ({OutputFileSize.QualitySizeTag}).");
                 }
 
                 string corePath = Path.Combine(tempJobDir, "merged_output.mp4");
@@ -777,7 +792,6 @@ public class MergerWorker : IDisposable
 
                     bool twoPass = currentEncoder == "libx264"
                                    && losslessBitrateKbps.HasValue
-                                   && QualityPercent >= 100
                                    && !twoPassDisabled;
 
                     CoreLogger.Info("FFmpeg", $"Executing merge: decode={videoPipeline.DecoderDescription}, encode={EncoderManager.DescribeEncoder(currentEncoder)}, mode={rcLabel}, route={(twoPass ? (twoPassFastRoute ? "two-pass(fast)" : "two-pass(slow)") : "single-pass")}.");

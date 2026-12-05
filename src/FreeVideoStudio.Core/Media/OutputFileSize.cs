@@ -10,11 +10,24 @@ public static class OutputFileSize
         return mb >= 10 ? $"{mb:0} MB" : $"{mb:0.0} MB";
     }
 
+    public const string QualitySizeTag = "MERGERQUALITYSIZE_01";
+
     public static int MergerConstantQuality(int percent)
-        => percent >= 100 ? 15 : Math.Max(15, 35 - (int)((percent - 5) * 20.0 / 95.0));
+        => percent >= 100 ? 15 : Math.Min(35, 15 + (int)Math.Ceiling(-6 * Math.Log2(MergerQualityRatio(percent)) - 1e-9));
 
     public static double MergerQualityRatio(int percent)
-        => percent >= 100 ? 1.0 : Math.Pow(2, (15 - MergerConstantQuality(percent)) / 6.0);
+        => percent >= 100 ? 1.0 : Math.Clamp(percent, 5, 100) / 100.0;
+
+    public static string MergerQualityWords(int percent) => percent switch
+    {
+        >= 100 => "Same as your videos",
+        >= 95 => "Looks the same",
+        >= 85 => "Almost the same",
+        >= 70 => "Slightly softer",
+        >= 50 => "Softer",
+        >= 30 => "Noticeably softer",
+        _ => "Low quality",
+    };
 
     public static int MergerTargetKbps(double averageSourceKbps)
         => Math.Max(800, (int)Math.Min(EncoderManager.MaxBitrateKbps, averageSourceKbps));

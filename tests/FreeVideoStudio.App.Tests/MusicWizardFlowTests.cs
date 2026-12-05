@@ -170,6 +170,36 @@ public sealed class MusicWizardFlowTests
         finally { Close(w); }
     }
     [AvaloniaFact]
+    public void Screen2_PlayFromBeforeTheStartHandsTheSongToTheVideoWhenTheHeardPartBegins()
+    {
+        string dir = WorkDir();
+        using var isolated = LiveCaptureDriver.IsolateProgramData(Path.Combine(dir, "programdata"));
+        var w = OpenOnPart(dir, 60, 180);
+        try
+        {
+            Set(w, "_partCursorSec", 20.0);
+            Call(w, "SetPartEdgeHere", true);
+            Assert.Equal(20, Get<List<MusicPlaylistEntry>>(w, "_playlist")[0].InSec, 3);
+            Set(w, "_phase3Ready", true);
+            Set(w, "_partAuditionActive", true);
+            Set(w, "_partCursorSec", 5.0);
+            Assert.False((bool)Call(w, "HandAuditionToVideoWhenHeard")!);
+            Assert.True(Get<bool>(w, "_partAuditionActive"));
+            Assert.False(Get<bool>(w, "_isPreviewPlaying"));
+            Set(w, "_partCursorSec", 20.2);
+            Assert.True((bool)Call(w, "HandAuditionToVideoWhenHeard")!);
+            Assert.False(Get<bool>(w, "_partAuditionActive"));
+            Assert.True(Get<bool>(w, "_isPreviewPlaying"));
+            double songStart = (double)typeof(MusicWizardWindow).GetProperty("_songStartSeconds", Flags)!.GetValue(w)!;
+            Assert.InRange(Get<double>(w, "_previewCurrentOffset") - songStart, 0.0, 0.5);
+            Call(w, "StopPreview");
+            Set(w, "_partAuditionActive", true);
+            Set(w, "_partCursorSec", 170.0);
+            Assert.False((bool)Call(w, "HandAuditionToVideoWhenHeard")!);
+        }
+        finally { Close(w); }
+    }
+    [AvaloniaFact]
     public void Screen2_NearlyEqualLengthsGiveEqualLanesAndAShortSongLeavesThePlainDarkLane()
     {
         string dir = WorkDir();

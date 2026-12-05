@@ -10,13 +10,21 @@ What people who use Free Video Studio read: plain-English notes about what chang
 
 ## Upcoming
 
+- **Gentler Quality Dial In The Merger:** OUTPUT QUALITY now lowers the file size step by step (95% really makes a file about 95% the size), and its label tells you how the result compares with your own videos, like "Looks the same" or "Softer".
+
+- **Merged Videos Show Right Away:** When you send two or more finished videos to the Video Merger, its player now shows them at once instead of the empty "no video" screen.
+
+- **Music Screen No Longer Freezes:** In Add Music, pressing Play before the part of the song you picked now starts the video as soon as that part begins, instead of leaving a frozen picture while the music plays.
+
+- **Your Own Title On Merged Videos:** The Video Merger has a new NEW CANVAS TEXT switch. Turn it on to remove the old text at the top of every tall video, and type your own text to put there instead, or leave it empty for a clean top.
+
 - **Hear The AI Voice Everywhere:** The AI voice now plays while you preview in the Speed Editor and the Video Merger, and "Speak it" now works in the Video Merger too: merged videos come out with the voice.
 
 - **No Double Memes:** If your meme folder holds the same file twice under different names, the meme list now shows it only once.
 
 - **AI Captions In English:** AI COMMENTARY now writes its captions in English only, so the language choice is gone. Captions you already made in another language stay in your projects and still export.
 
-- **Captions That Talk:** AI COMMENTARY can now say your English captions out loud in a natural Female or Male voice (press ▶ to hear each). Switch on SPEAK IT; the free voice downloads once and runs on your graphics card. The game dips a little while it talks, and lines too long to say in time are shortened by the AI.
+- **Captions That Talk:** AI COMMENTARY can now say your English captions out loud in a natural Female or Male voice (press ▶ to hear each). Switch on SPEAK IT; the free voice downloads once and runs on your graphics card. The game dips a little while it talks, and the AI shortens lines too long to say in time.
 
 ## v2026.12.01.2207 — 2026-12-01
 

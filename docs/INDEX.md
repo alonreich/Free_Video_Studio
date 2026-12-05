@@ -86,7 +86,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   NewVideoCleanTests.cs                      05 SYS-RECOVERY (NEWVIDEOCLEAN_01)
   ProjectSafetyQaTests.cs                    06 PROJ-DISK | 06 PROJ-CLOSEGUARD | 06 PROJ-INTEGRITY | 06 PROJ-RECENT | 07 | 05 SYS-RECOVERY | 04 UI-MEMEFLOW (QAREG_01, picker through project reload)
   ProjectSafetyQaTests.MemeExport.cs         04 UI-MEMEFLOW | 06 PROJ-DISK | 03 FFM-MEMECONCAT / FFM-MEMECORNER / FFM-FADES (Add, Change, Apply, reopen and final export)
-  QaEditorStateTests.cs                      06 PROJ-INPUTS | 07 | 06 PROJ-DISK (THREADING) | 06 PROJ-RECENT (QAAUDIT_04: QA #1 marks on undo/open, QA #4 Open Recent on the UI thread)
+  QaEditorStateTests.cs                      06 PROJ-INPUTS / PROJ-CLOSEGUARD / PROJ-DISK / PROJ-SCHEMA / PROJ-RECENT | 07 UNDO-PERSIST (QAAUDIT_04/05: editor state, project I/O, close, relink and undo)
   QaKnownDefectAttributes.cs                 README.md GOV-TESTOUT (QAAUDIT_04: "QA #n" skip unless FVS_QA_RUN_KNOWN_DEFECTS=1)
   UiQaFixTests.cs                            04 UI-SAFEGUARDS (SHAREFAIL_01, ESCDIALOG_01, FONTMIN_01, MENUDEDUPE_01, OPENVIDEO_01)
   AiFrameCrop.cs                             10 SYS-AIAUDIT6 (AIKILLCROP_01) | 01 TL-AITRACKING
@@ -266,6 +266,35 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   NarrationPreview.cs                        10 SYS-LOCALVOICE (NARRATIONPREVIEW_01)
   GranularSpeedEditorWindow.Narration.cs     10 SYS-LOCALVOICE (NARRATIONPREVIEW_01)
   VideoMergerWindow.NarrationPreview.cs      10 SYS-LOCALVOICE (MERGEVOICE_01)
+  VideoMergerWindow.Scraper.cs               01 TL-COMPOSITE (intro scraper, thumbnail) | 03 (worker setup) | 10 SYS-LOCALVOICE (MERGEVOICE_01: worker.Narrate)
+  VideoMergerWindow.Navigation.cs            04 UI-MERGERQUEUE
+  EditorTimelineCache.cs                     01 TL-OUTPUTTIMELINE (cached editor OutputTimeline; NARRATIONPREVIEW_01 keys on its instance)
+  SettingsWindow.AiStatus.cs                 04 UI-AIEASE | 10 (AISTATUSLINE_01)
+  KeyboardShortcutService.cs                 04 UI-SAFEGUARDS (Keyboard Shortcuts card, MENUDEDUPE_01, SHEETFOCUS_01)
+  AudioFixPromptWindow.axaml(.cs)            04 UI-PROMPTS (ForHarshPeaks) | 02
+  CloudSyncProgressWindow.axaml(.cs)         03 FFM-MEMELIB (cloud delta sync progress)
+  TaskbarProgress.cs                         03 FFM-PROGRESS (Windows taskbar progress, PhaseOverlayControl)
+  DeploymentProgressWindow.axaml(.cs)        05 SYS-MUTEX (Deployment Installer Gate)
+  DeploymentReporter.cs                      05 SYS-MUTEX (Deployment Installer Gate) | 05 SYS-LOGGING
+  Phase2Gate.cs                              05 SYS-RECOVERY (dev gate: phase2-crash / phase2-check, Program.cs)
+  Phase3Gate.cs                              05 SYS-DEVBUILD (dev gate: phase3-gate, Program.cs)
+  ProcessArgs.cs                             05 SYS-LOGGING (FormatForLog: process command lines in logs)
+  Win32FileDropInterop.cs                    04 UI-MERGERQUEUE (Dual Drop Paths: native WM_DROPFILES path)
+  RadialMenuControl.axaml(.cs)               04 UI-BORDERLESS (Main App and Crop Tools overlay)
+  AmbientDropzoneControl.axaml(.cs)          04 UI-BORDERLESS (Main App and Crop Tools overlay)
+  ParticleBurstCanvas.cs                     04 UI-BORDERLESS (Main App overlay)
+  LiquidMorph.cs                             04 UI-BORDERLESS (Main App portrait morph)
+  OverlayHostLayout.cs                       04 UI-BORDERLESS (overlay host panel)
+  BoolToOpacityConverter.cs                  04 UI-BORDERLESS (XAML value converter)
+  MergerCanvasText.cs                        04 UI-MERGERQUEUE (MERGECANVASTEXT_01 strip math + export filters) | 03 (merge graph)
+  VideoMergerWindow.CanvasText.cs            04 UI-MERGERQUEUE (MERGECANVASTEXT_01 switch, text box, live strip preview)
+  DevFactoryReset.cs                         04 UI-AIEASE (DEVRESET_01 start-screen dev button) | 05 SYS-STORAGE-TABLE (what it deletes)
+  DevFactoryResetTests.cs                    05 SYS-STORAGE-TABLE (DEVRESET_01: only the three FreeVideoStudio_DEV folders, after exit)
+  MergerCanvasTextTests.cs                   04 UI-MERGERQUEUE (MERGECANVASTEXT_01)
+  MergerQualitySizeTests.cs                  03 (MERGERQUALITYSIZE_01)
+  S47_MergerQualitySizeTests.cs              03 (MERGERQUALITYSIZE_01 real merge: 95% ≈ 95% of 100%, 50% ≈ half)
+  S46_MergerCanvasTextTests.cs               04 UI-MERGERQUEUE (MERGECANVASTEXT_01 real merge: kept / clean / new text / wide output)
+  MergerMusicSmokeApp.cs                     04 UI-MERGERQUEUE (MERGERREADYSHOW_01, MERGECANVASTEXT_01 preview) | 04 UI-MUSICWIZARD (PARTHANDOVER_01) — desktop tier
   VoiceLineShortener.cs                      10 SYS-LOCALVOICE | 04 UI-AICOMMENTARY (VOICESHORTEN_01)
   LocalVoiceDownloadWindow.cs                04 UI-AICOMMENTARY | 10 SYS-LOCALVOICE (VOICEASK_01)
   AiVoiceSwitchTests.cs                      04 UI-AICOMMENTARY | 10 SYS-LOCALVOICE (SPEAKIT_01)
@@ -296,7 +325,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   CaptionAuditFixTests.cs                    01 TL-CAPTIONS | 03 FFM-CAPTIONS (AIAUDIT_01)
   QaAuditRegressionTests.cs                  01 TL-CAPTIONS | 03 FFM-CAPTIONS | 06 (recent projects) | 03 RESCUE_02 (CAPTIONEMPH_02, CAPTIONFIT_02, PROJ_09B)
   QaChaosRegressionTests.cs                  03 RESCUE_01 | 06 (backup fallback) | 03 OUTNAME_01 (QAAUDIT_03)
-  QaPersistenceChaosTests.cs                 06 PROJ-DISK | 05 SYS-RECOVERY | 05 (crop backup cascade) (QAAUDIT_04: QA #2 backup overwritten by a damaged file, QA #3 locked file treated as damaged)
+  QaPersistenceChaosTests.cs                 06 PROJ-DISK / PROJ-RECENT | 05 SYS-RECOVERY | 05 (crop backup cascade) (QAAUDIT_04/05: damaged backups and locked project, recovery and recent-list files)
   QaKnownDefectFactAttribute.cs              README.md GOV-TESTOUT (QAAUDIT_04: "QA #n" skip unless FVS_QA_RUN_KNOWN_DEFECTS=1)
 ⚠ MusicWizardResult.Plan.cs                  02 AUD-PREVIEWSYNC | 03 (mini-map only)
 ⚠ MusicWizardViewModel.cs                    04 UI-MUSICWIZARD | 02 AUD-MUSICWIN
@@ -2054,6 +2083,12 @@ CAPTIONENGLISH_01                            04 UI-AICOMMENTARY | 10 SYS-LOCALVO
 MEMEDUP_01                                   03 FFM-MEMELIB   [MemeDuplicates]
 NARRATIONPREVIEW_01                          10 SYS-LOCALVOICE   [Services.NarrationPreview]
 MERGEVOICE_01                                10 SYS-LOCALVOICE | 04 UI-AICOMMENTARY   [MergerWorker.Narrate, MergeNarrationFilters]
+NARRATIONPREVIEWDIP_01                       10 SYS-LOCALVOICE §10.6 | 02 AUD-PREVIEWSYNC (PREVIEWLAYERS_01)   [deliberate: no game dip in Speed Editor / Merger live previews]
+MERGERREADYSHOW_01                           04 UI-MERGERQUEUE | 05 SYS-RECOVERY (MERGESESSIONVIDEOS_01)   [VideoMergerWindow.ShowClipsAddedBeforePreviewReady, EnsureEdlLoaded]
+PARTHANDOVER_01                              04 UI-MUSICWIZARD   [MusicWizardWindow.HandAuditionToVideoWhenHeard]
+MERGECANVASTEXT_01                           04 UI-MERGERQUEUE | 03 (merge graph)   [MergerCanvasText, MergerWorker.ReplacementCanvasText, VideoMergerWindow.CanvasText.cs]
+MERGERQUALITYSIZE_01                         03 (MERGEQUALITY_01 follow-up) | 04 UI-MERGERQUEUE   [OutputFileSize.MergerQualityRatio / MergerQualityWords, VideoMergerWindow.PaintSizeEstimate]
+DEVRESET_01                                  04 UI-AIEASE | 05 SYS-STORAGE-TABLE   [Services.DevFactoryReset, MainWindow.DevFactoryResetAsync, Program.cs dev-factory-reset]
 KOKORODML_01                                 09 DIST-LOCALAIPACK   [developer_tools/local_voice_pack/patch_kokoro_dml.py]
 LOCALMULTIMASK_01                            01 TL-LOCALTRACK (SAM2 candidates = multimask tokens 1-3)
 LOCALAIASK_01                                10 SYS-LOCALAIGPU | 04 UI-AIZOOM

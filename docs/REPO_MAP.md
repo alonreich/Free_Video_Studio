@@ -41,11 +41,15 @@ QA audit runner:      .\tests\run-qa-tests.cmd (+ run-qa-tests.ps1, QAAUDIT_04) 
                       enabled (FVS_QA_RUN_KNOWN_DEFECTS=1; -SkipKnownDefects leaves them as "QA #n" skips). One result per test file:
                       .\logs\Qa_Results\<TestFile>.log; its TRX and scratch in .\logs\Qa_Results\<TestFile>\ (replaced each run).
                       Files: Core QaPersistenceChaosTests.cs, App QaEditorStateTests.cs, QaKnownDefect* attributes.
+                      -NoRestore uses existing packages. -EditingWorkflows adds editor, settings, AI and A/V scenario files.
 Desktop preview:      .\tests\DesktopPreviewSmoke (real WGL/D3D pixels, seek/resize/detach/shutdown;
                       --speed-editor verifies paused and playing pixels with the main preview open, then verifies return to main playback;
                       --merger runs the actual VideoMergerWindow across three clips added during playback;
-                      --silent-middle also covers a clip without audio). Requires an unobscured interactive Windows desktop.
-                      Output: logs\DesktopPreview_Results, logs\MergerDesktop_Results, logs\MergerSilentDesktop_Results.
+                      --silent-middle also covers a clip without audio;
+                      --merger-music (MergerMusicSmokeApp.cs) opens the Merger with two session videos, checks the picture shows
+                      (MERGERREADYSHOW_01), the NEW CANVAS TEXT strip preview (MERGECANVASTEXT_01), then Add Music → starting point →
+                      Play from before the song's start: the picture must move and reach clip 2 (PARTHANDOVER_01)). Requires an unobscured interactive Windows desktop.
+                      Output: logs\DesktopPreview_Results, logs\MergerDesktop_Results, logs\MergerMusicDesktop_Results, logs\MergerSilentDesktop_Results.
 Export save retry:    .\src\FreeVideoStudio.Core\Media\FinalOutputCommit.cs (03 FFM-EXPORTLIFETIME).
 Voice gain binding:   .\src\FreeVideoStudio.App\ViewModels\VoiceOverGainViewModel.cs (02 AUD-VOICEOVER, 04 UI-THEME, 08 COMP-MVVM).
 Command launcher:     .\dev.cmd, .\dev_build.cmd, .\build.cmd are one identical wrapper -> build\Bootstrap.ps1 (SDK check/auto-install) + build\app.json (ONECMD_01).
@@ -199,6 +203,7 @@ Add Music wizard:     .\src\FreeVideoStudio.App\MusicWizardWindow.axaml(.cs) + .
                       Coverage handoff: .Playlist.cs maps output coverage to source endpoints (MUSICEND_01).
                       Saved windows: MusicWizardResult.Plan.cs (MusicStartsSeconds / MusicEndsSeconds, ToBedTracks).
                       Merger EDIT/REMOVE + named song blocks: VideoMergerWindow.MusicButton.cs (MERGERMUSIC_01/02).
+                      Merger NEW CANVAS TEXT: VideoMergerWindow.CanvasText.cs + Core\Media\MergerCanvasText.cs (MERGECANVASTEXT_01).
                       Specs: docs/02 AUD-DIALOGS / AUD-MUSICWIN / AUD-MUSICFADE, docs/04 UI-MUSICWIZARD.
 Background filmstrip: .\src\FreeVideoStudio.App\Services\WholeVideoFilmstrip.cs (whole-video quick + fine takes, WHOLESTRIP_01).
 Review timeline:      .\src\FreeVideoStudio.App\Controls\ReviewTimelineRuler.cs (Check & finish time ruler + song blocks).
@@ -216,7 +221,8 @@ Memes (MEMEAUDIT_01): Core\Media\MemeTransitions.cs (full-screen cut/fade/zoom, 
                       GranularSpeedEditorWindow.Memes.cs / .MemeBands.cs (editor memes, corner drag, list, keys, selected thumbnail + Preview/Change/Remove),
                       GranularSpeedEditorWindow.Guide.cs (next-step line above the video, freeze lengths revealed with a left-to-right glow),
                       MainWindow.Memes.cs (ordinary placements from the main Add meme button, legacy markers, candidate payload);
-                      MainWindow.QuickStart.cs (start screen: drop-card click, AI Kill Tracker switch, AI setup tip; docs/04 UI-AIEASE);
+                      MainWindow.QuickStart.cs (start screen: drop-card click, AI Kill Tracker switch, AI setup tip, dev-only
+                      WIPE ALL DATA & RESTART via Services\DevFactoryReset.cs, DEVRESET_01; docs/04 UI-AIEASE);
                       tests: Core MemeAuditTests.cs, App MemeAuditAppTests.cs. Specs: docs/01 TL-MEME, docs/04 UI-MEMEFLOW (click/action guide + validation), docs/03 FFM-MEMECONCAT /
                       FFM-MEMECORNER / FFM-MEMEPREVIEW, docs/04 UI-MEMESELECT, docs/06 PROJ-SCHEMA (schema 7).
 Speed Editor desktop: tests/DesktopPreviewSmoke/SpeedEditorSmokeApp.cs (--speed-editor; real GPU preview of the Speed Editor: startup pixels, live zoom move/resize, repeated play/pause, shutdown, main preview resumes; PREVIEWSPEED_02).
