@@ -28,6 +28,8 @@ public record ExportPayload
 
     public string HardwareMode { get; init; } = "Auto";
     public double? GameplayLoudnessLufs { get; init; }
+
+    public int? AudioTrackIndex { get; init; }
     public double? FreezeVideoLufs { get; init; }
     public bool? ApplyPeakFlattening { get; init; }
     public bool IsMobileFormat { get; init; }

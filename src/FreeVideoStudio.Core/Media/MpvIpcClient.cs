@@ -32,6 +32,12 @@ public class MpvIpcClient : IDisposable
     private ulong _durationObsId;
     private ulong _eofObsId;
     private ulong _fpsObsId;
+    private ulong _channelsObsId;
+    private ulong _outChannelsObsId;
+    private int _sourceChannels;
+    private int _outputChannels;
+    private string _appAudioFilter = "";
+    private string _aid = "auto";
 
     public static int GlobalMasterVolume { get; private set; } = 100;
     public static bool GlobalMuted { get; private set; }
@@ -209,6 +215,9 @@ public class MpvIpcClient : IDisposable
         _durationObsId = MpvWrapper.ObserveProperty(_mpvHandle, "duration",  MpvWrapper.MpvFormat.Double);
         _eofObsId     = MpvWrapper.ObserveProperty(_mpvHandle, "eof-reached", MpvWrapper.MpvFormat.Double);
         _fpsObsId     = MpvWrapper.ObserveProperty(_mpvHandle, "container-fps", MpvWrapper.MpvFormat.Double);
+        _channelsObsId = MpvWrapper.ObserveProperty(_mpvHandle, "audio-params/channel-count", MpvWrapper.MpvFormat.Double);
+        _outChannelsObsId = MpvWrapper.ObserveProperty(_mpvHandle, "audio-out-params/channel-count", MpvWrapper.MpvFormat.Double);
+        MpvWrapper.mpv_hook_add(_mpvHandle, 0, PreloadedHook, 0);
 
         _eventLoopThread = new Thread(EventLoopWorker)
         {
@@ -243,6 +252,9 @@ public class MpvIpcClient : IDisposable
                             break;
                         case MpvWrapper.MpvEventId.PropertyChange:
                             HandlePropertyChange(ev);
+                            break;
+                        case MpvWrapper.MpvEventId.Hook:
+                            HandleHook(ev);
                             break;
 
                         case MpvWrapper.MpvEventId.Seek:
@@ -320,7 +332,7 @@ public class MpvIpcClient : IDisposable
         }
         int error = request.ReadProperty is { } property
             ? MpvWrapper.mpv_get_property_async(_mpvHandle, request.Id, property, MpvWrapper.MpvFormat.String)
-            : MpvWrapper.CommandAsync(_mpvHandle, request.Id, request.Arguments);
+            : MpvWrapper.CommandAsync(_mpvHandle, request.Id, WithComposedAf(request.Arguments));
         if (error < 0) _commands.Complete(request.Id, new(MpvCommandStatus.Rejected, error));
     }
 
@@ -485,6 +497,14 @@ public class MpvIpcClient : IDisposable
             case "container-fps":
                 if (value > 1.0 && value < 1000.0) VideoFps = value;
                 break;
+
+            case "audio-params/channel-count":
+                OnSourceChannels((int)Math.Round(value));
+                break;
+
+            case "audio-out-params/channel-count":
+                OnOutputChannels((int)Math.Round(value));
+                break;
         }
     }
 
@@ -584,10 +604,93 @@ public class MpvIpcClient : IDisposable
         }
     }
 
+    public int SourceChannels => _sourceChannels;
+
+    public int OutputChannels => _outputChannels;
+
+    public const string PreloadedHook = "on_preloaded";
+
+    private static readonly string ComposedAfMarker = new('', 1);
+
+    public string AppliedAudioFilter
+    {
+        get { lock (_seekGate) return ComposedAf(); }
+    }
+
+    private string ComposedAf() => AudioLayout.JoinAf(AudioLayout.MpvAf(_sourceChannels, _outputChannels), _appAudioFilter);
+
+    private string[] WithComposedAf(string[] args)
+    {
+        if (args.Length != 3 || !ReferenceEquals(args[2], ComposedAfMarker)) return args;
+        lock (_seekGate) return [args[0], args[1], ComposedAf()];
+    }
+
+    private bool TakeSourceChannels(int channels)
+    {
+        if (channels <= 0) return false;
+        bool before = AudioLayout.WantsMonoUpmix(_sourceChannels, _outputChannels);
+        _sourceChannels = channels;
+        return before != AudioLayout.WantsMonoUpmix(_sourceChannels, _outputChannels);
+    }
+
+    private bool TakeOutputChannels(int channels)
+    {
+        if (channels <= 0) return false;
+        bool before = AudioLayout.WantsMonoUpmix(_sourceChannels, _outputChannels);
+        _outputChannels = channels;
+        return before != AudioLayout.WantsMonoUpmix(_sourceChannels, _outputChannels);
+    }
+
+    private void OnOutputChannels(int channels)
+    {
+        lock (_seekGate)
+        {
+            if (TakeOutputChannels(channels)) Enqueue(["set", "af", ComposedAfMarker]).Forget();
+        }
+    }
+
+    private void OnSourceChannels(int channels)
+    {
+        lock (_seekGate)
+        {
+            if (TakeSourceChannels(channels)) Enqueue(["set", "af", ComposedAfMarker]).Forget();
+        }
+    }
+
+    private void HandleHook(MpvWrapper.MpvEvent ev)
+    {
+        if (ev.Data == nint.Zero) return;
+        var hook = Marshal.PtrToStructure<MpvWrapper.MpvEventHook>(ev.Data);
+        try
+        {
+            int channels = AudioLayout.ChannelsOfTrackToPlay(
+                MpvWrapper.GetPropertyString(_mpvHandle, "track-list"), MpvWrapper.GetPropertyString(_mpvHandle, "aid"));
+            bool monoOutput = AudioLayout.IsMonoOutputOption(MpvWrapper.GetPropertyString(_mpvHandle, "audio-channels"));
+            string? af = null;
+            lock (_seekGate)
+            {
+                bool changed = monoOutput && TakeOutputChannels(1);
+                if (TakeSourceChannels(channels) | changed) af = ComposedAf();
+            }
+            if (af != null) MpvWrapper.mpv_set_property_string(_mpvHandle, "af", af);
+        }
+        catch (Exception ex) { CoreLogger.Swallowed(ex); }
+        finally
+        {
+            MpvWrapper.mpv_hook_continue(_mpvHandle, hook.Id);
+        }
+    }
+
     public Task<MpvCommandResult> SetPropertyAsync(string name, string value)
     {
         lock (_seekGate)
         {
+            if (name == "aid") _aid = value ?? "auto";
+            if (name == "af")
+            {
+                _appAudioFilter = value ?? "";
+                return Enqueue(["set", "af", ComposedAfMarker]);
+            }
             if (name == "pause" && value == "no" && IsEof && !_seekInProgress && (Duration <= 0 || CurrentTime >= Duration - 0.05))
                 SendCommandAsync("seek", 0, "absolute").Forget();
             return Enqueue(["set", name, value]);
@@ -605,6 +708,8 @@ public class MpvIpcClient : IDisposable
         lock (_seekGate)
         {
             Task<MpvCommandResult> start = SetPropertyDoubleAsync("start", startTime ?? 0);
+            string aid = AudioTrackChoice.MpvAid(path);
+            if (aid != _aid) start = LoadResultAsync(start, SetPropertyAsync("aid", aid));
             Task<MpvCommandResult> load = SendCommandAsync("loadfile", path);
             Task<MpvCommandResult> play = SetPropertyAsync("pause", "no");
             return LoadResultAsync(start, load, play);
@@ -694,6 +799,8 @@ public class MpvIpcClient : IDisposable
             MpvWrapper.UnobserveProperty(_mpvHandle, _durationObsId);
             MpvWrapper.UnobserveProperty(_mpvHandle, _eofObsId);
             MpvWrapper.UnobserveProperty(_mpvHandle, _fpsObsId);
+            MpvWrapper.UnobserveProperty(_mpvHandle, _channelsObsId);
+            MpvWrapper.UnobserveProperty(_mpvHandle, _outChannelsObsId);
         }
 
         lock (_nativeReadGate)

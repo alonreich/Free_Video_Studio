@@ -1,0 +1,43 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:CompileBindings="True"
+        xmlns:controls="clr-namespace:FreeVideoStudio.App.Controls"
+        x:DataType="controls:AudioTrackDialogWindow"
+        x:Class="FreeVideoStudio.App.Controls.AudioTrackDialogWindow"
+        Title="Which sound should this video use?"
+        MinWidth="460" MinHeight="260" SizeToContent="WidthAndHeight"
+        Background="{DynamicResource AppSurfaceBrush}"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="30">
+
+    <Grid>
+        <Border Background="{DynamicResource AppSurfaceBrush}" CornerRadius="0" Padding="0" BorderBrush="{DynamicResource WindowTitleBorder}" BorderThickness="3">
+            <Grid RowDefinitions="30, Auto, *">
+                <Border Grid.Row="0" Background="{DynamicResource TitleBarBackground}">
+                    <TextBlock Name="DialogTitle" Text="Which sound should this video use?" Classes="WindowTitleText" Foreground="{DynamicResource TitleBarForeground}" />
+                </Border>
+
+                <Border Grid.Row="1" Padding="25,20,25,10">
+                    <TextBlock Name="MessageText" MaxWidth="520" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize12}" TextWrapping="Wrap" TextAlignment="Center"
+                               Text="This video has more than one sound track (for example game sound and your microphone). Pick the one to hear, edit and export."/>
+                </Border>
+
+                <ItemsControl Grid.Row="2" Name="TrackButtons" ItemsSource="{Binding Rows}" HorizontalAlignment="Center" Margin="25,0,25,25">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Vertical" Spacing="10"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="controls:AudioTrackRow">
+                            <Button Content="{Binding Label}" Command="{Binding Choose}" MinWidth="320" Cursor="Hand"
+                                    Classes.Primary="{Binding IsCurrent}" Classes.Secondary="{Binding !IsCurrent}" IsDefault="{Binding IsCurrent}"
+                                    ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding AutomationName}"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

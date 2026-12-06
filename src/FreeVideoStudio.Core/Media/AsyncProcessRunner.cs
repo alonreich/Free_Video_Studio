@@ -13,7 +13,8 @@ public static class AsyncProcessRunner
         ProcessStartInfo psi, 
         TimeSpan? timeout = null,
         CancellationToken cancellationToken = default,
-        Action<string>? standardOutputLine = null)
+        Action<string>? standardOutputLine = null,
+        ProcessPriorityClass? priority = null)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         if (timeout.HasValue)
@@ -29,6 +30,10 @@ public static class AsyncProcessRunner
         }
 
         try { ChildProcessTracker.AddProcess(process); } catch (System.Exception ex) { CoreLogger.Swallowed(ex); }
+        if (priority is ProcessPriorityClass wanted)
+        {
+            try { process.PriorityClass = wanted; } catch (System.Exception ex) { CoreLogger.Swallowed(ex); }
+        }
 
         Task<string> outputTask = standardOutputLine == null
             ? process.StandardOutput.ReadToEndAsync()

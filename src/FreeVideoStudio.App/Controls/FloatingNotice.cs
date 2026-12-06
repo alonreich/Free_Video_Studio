@@ -125,8 +125,17 @@ public static class FloatingNotice
 
     public static void Success(Window? window, string text) => Show(window, text, NoticeKind.Success);
     public static void Info(Window? window, string text) => Show(window, text, NoticeKind.Info);
-    public static void Warn(Window? window, string text) => Show(window, text, NoticeKind.Warning);
-    public static void Error(Window? window, string text) => Show(window, text, NoticeKind.Error);
+    public static void Warn(Window? window, string text)
+    {
+        if (window != null && !string.IsNullOrWhiteSpace(text)) UiSoundEffect.PlayWarning();
+        Show(window, text, NoticeKind.Warning);
+    }
+
+    public static void Error(Window? window, string text)
+    {
+        if (window != null && !string.IsNullOrWhiteSpace(text)) UiSoundEffect.PlayError();
+        Show(window, text, NoticeKind.Error);
+    }
 
     public static void Clear(Window? window)
     {

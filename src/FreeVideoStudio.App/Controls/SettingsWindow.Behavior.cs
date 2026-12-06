@@ -103,7 +103,7 @@ public partial class SettingsWindow
         _clickPreviewTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(180), DispatcherPriority.Background, (_, _) =>
         {
             _clickPreviewTimer?.Stop();
-            UiSoundEffect.PlayPreview((int)Vm.UiSoundVolume);
+            UiSoundEffect.PlayPreview((int)Vm.UiSoundVolume, Vm.SelectedUiSoundStyle);
         });
         _clickPreviewTimer.Stop();
         _clickPreviewTimer.Start();

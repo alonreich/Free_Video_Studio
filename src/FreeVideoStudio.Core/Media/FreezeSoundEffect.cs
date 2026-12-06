@@ -86,7 +86,10 @@ public static class FreezeSoundEffect
     public static Func<string> CacheDirectoryProvider { get; set; } = () => ApplicationPaths.CreateDefault().FreezeSoundCacheDirectory;
 
     private static readonly ConcurrentDictionary<FreezeSound, float[]> Assets = new();
-    private static readonly ConcurrentDictionary<string, float[]> Renders = new();
+    public const int RenderCacheCapacity = 8;
+    private static readonly BoundedRenderCache Renders = new(RenderCacheCapacity);
+
+    internal static int CachedRenderCount => Renders.Count;
     private static readonly object FileLock = new();
 
     private static string F(double v) => Math.Abs(v) < 1e-12 ? "0" : v.ToString("0.###############", CultureInfo.InvariantCulture);
@@ -189,6 +192,48 @@ public static class FreezeSoundEffect
             }
             return IsBell(s) ? RingOut(src, d) : Splice(src, d);
         });
+    }
+
+    internal sealed class BoundedRenderCache
+    {
+        private readonly int _capacity;
+        private readonly Dictionary<string, LinkedListNode<(string Key, float[] Value)>> _map = new(StringComparer.Ordinal);
+        private readonly LinkedList<(string Key, float[] Value)> _order = new();
+        private readonly object _gate = new();
+
+        public BoundedRenderCache(int capacity) => _capacity = Math.Max(1, capacity);
+
+        public int Count { get { lock (_gate) return _map.Count; } }
+
+        public float[] GetOrAdd(string key, Func<string, float[]> factory)
+        {
+            lock (_gate)
+            {
+                if (_map.TryGetValue(key, out var hit))
+                {
+                    _order.Remove(hit);
+                    _order.AddFirst(hit);
+                    return hit.Value.Value;
+                }
+            }
+            float[] made = factory(key);
+            lock (_gate)
+            {
+                if (_map.TryGetValue(key, out var raced))
+                {
+                    _order.Remove(raced);
+                    _order.AddFirst(raced);
+                    return raced.Value.Value;
+                }
+                _map[key] = _order.AddFirst((key, made));
+                while (_map.Count > _capacity && _order.Last is { } oldest)
+                {
+                    _order.RemoveLast();
+                    _map.Remove(oldest.Value.Key);
+                }
+                return made;
+            }
+        }
     }
 
     public static float[] PreviewSlice(double holdSec, FreezeSound? sound = null, double gainDb = 0, double? tailRoomSec = null, double startAtSec = 0)

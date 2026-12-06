@@ -77,6 +77,8 @@ Comment removal:      .\developer_tools\CommentRemover\CommentRemover.csproj (fo
 Developer helpers:    .\developer_tools\ holds EVERY developer-only tool (DEVTOOLS_01; there is no tools\ folder):
                       BuildLog.ps1, Manual_UnInstall.bat, Redundant_Code_Finder.py, SetConsoleFont.ps1,
                       Pull_Code_files.py, AiBakeOff\, Find_and_Remove_Comments.cmd -> CommentRemover\, local_ai_pack\,
+                      ui_sounds\make_ui_sounds.py (regenerates the UI cue WAVs in App/Assets/Sounds, soft\ and crisp\;
+                      UISOUNDCUES_01 docs/02 mini-map; pure Python, no ffmpeg),
                       Sanitize.cmd -> Sanitize\ (Sanitize.ps1 + allowlist.txt around a git-ignored copy of
                       ai-sanitize.exe; SANITIZE_01 docs/05 SYS-SETTINGSSCHEMA; also run by the release gate)
                       (developer-only; not shipped; no spec unless named)
@@ -226,6 +228,12 @@ Memes (MEMEAUDIT_01): Core\Media\MemeTransitions.cs (full-screen cut/fade/zoom, 
                       tests: Core MemeAuditTests.cs, App MemeAuditAppTests.cs. Specs: docs/01 TL-MEME, docs/04 UI-MEMEFLOW (click/action guide + validation), docs/03 FFM-MEMECONCAT /
                       FFM-MEMECORNER / FFM-MEMEPREVIEW, docs/04 UI-MEMESELECT, docs/06 PROJ-SCHEMA (schema 7).
 Speed Editor desktop: tests/DesktopPreviewSmoke/SpeedEditorSmokeApp.cs (--speed-editor; real GPU preview of the Speed Editor: startup pixels, live zoom move/resize, repeated play/pause, shutdown, main preview resumes; PREVIEWSPEED_02).
+UI cue sounds:        App/UiSoundEffect.cs + App/Assets/Sounds/*.wav (Current) + soft/*.wav + crisp/*.wav, embedded as UiSound[.style].<cue>.wav;
+                      12 cues x 3 styles, leveled to -29 dBFS (UISOUNDLEVEL_01, UISOUNDCUES_01, UISNDRETRY_01); Settings › Sound & Music › Sound effects;
+                      Infrastructure/SnapCue.cs; tests UiSoundLevelTests.cs, UiSoundCueTests.cs, UiSoundDeviceRetryTests.cs.
+Audio layout/tracks:  Core/Media/AudioLayout.cs, AudioStreamInfo.cs, AudioTrackChoice.cs + App/Controls/AudioTrackDialogWindow (AUDIOLAYOUT_01 /
+                      AUDIOTRACK_01, docs/02 AUD-LAYOUT, docs/03 FFM-AUDIOLAYOUT; gate AV S49); Windows mixer: Infrastructure/WindowsAudioSessionSync.cs +
+                      SessionVolumeMirror.cs (VOLSYNC_01, AUDIODUCK_01). Live music fades: Core/Media/MusicPreviewEnvelope.cs (MUSICPREVIEWFADE_01, AV S48).
 Freeze sound:         Core/Media/FreezeSoundEffect.cs + Core/Assets/FreezeSounds/*.wav (Church_Bell with ring-out, default, plus Church_Bell_Mid / Church_Bell_Late; Cinematic_Dramatic_Slow-Down
                       spliced to the hold; picked in Settings › Sound & Music; one render for export and preview; music duck/carve/underwater,
                       FREEZESFX_05 / FREEZEMUSIC_01, docs/02 AUD-FREEZESFX; gate AV S44-S45);

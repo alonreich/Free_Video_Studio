@@ -1371,6 +1371,7 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
 
         _previewMuted = false;
         _videoHost?.IpcClient?.SetPropertyAsync("mute", "no").Forget();
+        _freezeSound.SetGameBalance(MergerGameBalance());
         RuntimeLog.Info("MERGER", "User took manual control of the preview — sound on for the rest of the session.");
         Controls.FloatingNotice.Show(this, "Sound on.", Controls.NoticeKind.Info);
     }

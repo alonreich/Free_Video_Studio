@@ -55,6 +55,7 @@ public partial class GranularSpeedEditorWindow : Window
         {
             _previewLayers = value ?? FreeVideoStudio.App.Models.EditorPreviewLayers.None;
             _musicBed.Result = _previewLayers.Music;
+            ApplySpeedEditorGameVolume();
             if (_previewLayers.VoiceOver != null && !ReferenceEquals(_previewLayers.VoiceOver, _voiceOverPlayer.Result))
                 _voiceOverPlayer.Result = _previewLayers.VoiceOver;
             RefreshFinalLayoutPreviewAsync().Forget();
@@ -617,8 +618,7 @@ public partial class GranularSpeedEditorWindow : Window
         AttachResizeGrip();
         StartUiWatchdog();
         Opened += (_, _) => { FreeVideoStudio.Core.Media.MpvIpcClient.GlobalMasterVolumeChanged -= OnGlobalMasterVolumeChanged; FreeVideoStudio.Core.Media.MpvIpcClient.GlobalMasterVolumeChanged += OnGlobalMasterVolumeChanged; };
-        FreeVideoStudio.Core.Media.VideoLoudnessCache.EnsureAsync(
-            FreeVideoStudio.Core.Infrastructure.BinaryPathResolver.Resolve("ffmpeg.exe", "backend", "binaries"), FreezeLoudnessPath).Forget();
+        EnsureFreezeLoudness();
 
         _edit.PendingSpeed = _edit.BaseSpeed;
         _previewSpeed.Invalidate();
@@ -700,6 +700,7 @@ public partial class GranularSpeedEditorWindow : Window
         WirePreviewDetach();
 
         _videoHost = this.FindControl<MpvVideoView>("GranularVideoHost");
+        _audioFidelity ??= Infrastructure.WindowFidelityBadge.Start(this, "Speed Editor", () => _videoHost, SpeedEditorFidelityInputs);
         if (_videoHost != null)
         {
             RuntimeLog.Info("Granular", "Initializing MPV video host for Granular Speed Editor.");
@@ -1089,6 +1090,7 @@ public partial class GranularSpeedEditorWindow : Window
 
         await _videoHost.IpcClient.LoadFileAsync(_edit.VideoPath, startSec);
         await _videoHost.IpcClient.SetPropertyAsync("pause", "yes");
+        ApplySpeedEditorGameVolume();
         _previewSpeed.Invalidate();
         RuntimeLog.Info("Granular", $"Loaded preview video at {startSec:0.###}s.");
     }
@@ -3886,7 +3888,11 @@ public partial class GranularSpeedEditorWindow : Window
         }
         Show(_zoomGuides[0]!, _zoomGuideV, vertical: true);
         Show(_zoomGuides[1]!, _zoomGuideH, vertical: false);
+        _zoomSnapCue.Update(_zoomDrag != ZoomDrag.None
+            && (_zoomGuideV == Infrastructure.ZoomGuideState.Snapped || _zoomGuideH == Infrastructure.ZoomGuideState.Snapped));
     }
+
+    private readonly Infrastructure.SnapCue _zoomSnapCue = new();
 
     private bool _zoomBoxTouched;
 
@@ -4659,6 +4665,7 @@ public partial class GranularSpeedEditorWindow : Window
                 _isCurrentlyFrozen = true;
                 _freezeArmed = false;
                 _freezeStartTime = DateTime.UtcNow;
+                EnsureFreezeLoudness();
                 _freezeSound.PlayHold(_edit.FreezeDurationS, FreezeLoudnessPath, SpeedEditorGameBalance, FreezeTailRoomSec());
                 _videoHost.IpcClient.SetPropertyAsync("pause", "yes").Forget();
                 _videoHost.IpcClient.SetPropertyAsync("time-pos", (_edit.FreezeTimeMs / 1000.0).ToString(System.Globalization.CultureInfo.InvariantCulture)).Forget();
@@ -5467,20 +5474,32 @@ public partial class GranularSpeedEditorWindow : Window
         base.OnClosed(e);
     }
 
-    internal const double SpeedEditorGameBalance = 1.0;
+    internal double SpeedEditorGameBalance => _previewLayers.GameBalance;
 
-    private string? FreezeLoudnessPath => IsMergeMode ? null : _edit.VideoPath;
+    private Infrastructure.WindowFidelityBadge? _audioFidelity;
+
+    internal FreeVideoStudio.Core.Media.PreviewFidelityInputs SpeedEditorFidelityInputs() => new()
+    {
+        MusicDuckingNotPreviewed = Infrastructure.WindowFidelityBadge.MusicDucks(_previewLayers.Music),
+        LimiterNotPreviewed = Infrastructure.WindowFidelityBadge.LimiterWanted(),
+    };
+
+    private string? FreezeLoudnessPath => !IsMergeMode ? _edit.VideoPath
+        : _mergeSource is { Clips.Count: > 0 } src && _edit.FreezeTimeMs >= 0 ? src.Clips[src.ClipAt(_edit.FreezeTimeMs)].Path : null;
+
+    private void EnsureFreezeLoudness() =>
+        FreeVideoStudio.Core.Media.VideoLoudnessCache.EnsureAsync(
+            FreeVideoStudio.Core.Infrastructure.BinaryPathResolver.Resolve("ffmpeg.exe", "backend", "binaries"), FreezeLoudnessPath).Forget();
 
     private double FreezeTailRoomSec() =>
         Math.Max(0, OutDurationSec() - (FreezeHoldStartOutSec() + _edit.FreezeDurationS));
 
-    private void OnGlobalMasterVolumeChanged(int masterVolumePercentage)
+    private void OnGlobalMasterVolumeChanged(int masterVolumePercentage) => ApplySpeedEditorGameVolume();
+
+    private void ApplySpeedEditorGameVolume()
     {
         _freezeSound.SetGameBalance(SpeedEditorGameBalance);
-        if (_videoHost?.IpcClient != null)
-        {
-            _videoHost.IpcClient.ApplyPreviewGainAsync().Forget();
-        }
+        _videoHost?.IpcClient?.ApplyPreviewGainAsync(SpeedEditorGameBalance).Forget();
     }
 
     private long _lastDragSampleTicks;

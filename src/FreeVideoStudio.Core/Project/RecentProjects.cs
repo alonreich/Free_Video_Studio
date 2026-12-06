@@ -33,12 +33,42 @@ public sealed class RecentProjects
         catch (ArgumentException ex) { CoreLogger.Swallowed(ex); return path; }
     }
 
+    public const string LockedListTag = "QAFIX_09";
+
     public IReadOnlyList<RecentProject> Read()
+    {
+        try
+        {
+            return Parse(AtomicJsonFile.ReadObjectWhenAvailable(_storePath, AtomicJsonFile.DefaultAccessPatience));
+        }
+        catch (Exception ex)
+        {
+            CoreLogger.Swallowed(ex);
+            return new List<RecentProject>();
+        }
+    }
+
+    private bool TryReadForUpdate(out List<RecentProject> entries)
+    {
+        try
+        {
+            entries = Parse(AtomicJsonFile.ReadObjectWhenAvailable(_storePath, AtomicJsonFile.DefaultAccessPatience));
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            CoreLogger.Info("PROJECT", $"{LockedListTag}: the recent-project list is in use by another program; left unchanged this time.");
+            CoreLogger.Swallowed(ex);
+            entries = new List<RecentProject>();
+            return false;
+        }
+    }
+
+    private static List<RecentProject> Parse(JsonObject? root)
     {
         List<RecentProject> result = new();
         try
         {
-            JsonObject? root = AtomicJsonFile.ReadObject(_storePath);
             if (root?["entries"] is not JsonArray array) return result;
 
             foreach (JsonNode? node in array)
@@ -74,7 +104,7 @@ public sealed class RecentProjects
 
         try
         {
-            List<RecentProject> existing = new(Read());
+            if (!TryReadForUpdate(out List<RecentProject> existing)) return;
             existing.RemoveAll(e => string.Equals(e.Path, path, StringComparison.OrdinalIgnoreCase));
             existing.Insert(0, new RecentProject(path, title, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), true));
             if (existing.Count > MaxEntries) existing.RemoveRange(MaxEntries, existing.Count - MaxEntries);
@@ -90,7 +120,7 @@ public sealed class RecentProjects
     {
         try
         {
-            List<RecentProject> existing = new(Read());
+            if (!TryReadForUpdate(out List<RecentProject> existing)) return;
             if (existing.RemoveAll(e => string.Equals(e.Path, path, StringComparison.OrdinalIgnoreCase)) == 0) return;
             WriteAll(existing);
         }

@@ -75,6 +75,12 @@ public static partial class MpvWrapper
     [LibraryImport(LibraryName)]
     public static partial void mpv_free(nint data);
 
+    [LibraryImport(LibraryName, StringMarshalling = StringMarshalling.Utf8)]
+    public static partial int mpv_hook_add(nint ctx, ulong replyUserdata, string name, int priority);
+
+    [LibraryImport(LibraryName)]
+    public static partial int mpv_hook_continue(nint ctx, ulong id);
+
     [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
     public static extern int mpv_observe_property(nint ctx, ulong reply_userdata,
         [MarshalAs(UnmanagedType.LPUTF8Str)] string name, int format);
@@ -102,6 +108,14 @@ public static partial class MpvWrapper
         Seek = 20,
         PlaybackRestart = 21,
         PropertyChange = 22,
+        Hook = 25,
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MpvEventHook
+    {
+        public nint Name;
+        public ulong Id;
     }
 
     public enum MpvFormat : int

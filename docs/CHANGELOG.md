@@ -10,6 +10,20 @@ What people who use Free Video Studio read: plain-English notes about what chang
 
 ## Upcoming
 
+- **Projects Keep Everything:** Saved projects now remember your cover frame, your fade choice and the sound track you picked, keep data from newer app versions, and keep your edits safer when closing, undoing, relinking a moved video or when another program has a file open.
+
+- **Sounds Like Any Other Player:** Videos recorded in mono now play and export at their real level instead of 3 dB quieter, surround videos sound the same in the preview and the file, and the Windows Volume Mixer and headset keys can lower the app again.
+
+- **Choose The Sound Track:** If a video has more than one sound track, like game sound and your microphone, the app asks which one to use. The preview, the loudness matching and the export all use your choice, and your project remembers it.
+
+- **Memes Sound Right:** Meme sound in the editor previews is now exactly as loud as in the exported video. In the Video Merger, each meme's Music continues or Music stops choice is kept and followed in both the preview and the file.
+
+- **Same Balance Everywhere:** The Speed Editor and Voice-Over Studio now use your Video volume, so game and music sound the same as in the main window. Merger freeze sounds match each clip's loudness, and a muted merger preview stays silent.
+
+- **Previews Closer To The Export:** Music in the previews now fades and blends between songs like the exported video, the Video Merger's music keeps in step, and the Speed Editor, Voice-Over Studio and Video Merger tell you when the exported sound will differ from what you hear.
+
+- **New Sound Effects:** Click sounds are evened out and follow the main volume. New sounds for undo, redo, snapping, starting an export, dropping a video and warnings. Pick a style in Settings, Sound & Music, and press play to hear each one. Sounds come back on their own when you plug in a speaker.
+
 - **Gentler Quality Dial In The Merger:** OUTPUT QUALITY now lowers the file size step by step (95% really makes a file about 95% the size), and its label tells you how the result compares with your own videos, like "Looks the same" or "Softer".
 
 - **Merged Videos Show Right Away:** When you send two or more finished videos to the Video Merger, its player now shows them at once instead of the empty "no video" screen.

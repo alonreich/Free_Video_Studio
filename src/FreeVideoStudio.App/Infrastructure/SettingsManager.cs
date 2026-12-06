@@ -508,6 +508,9 @@ public class AppSettings : FreezableSettings
     public int UiSoundVolume { get => _uiSoundVolumeField; set => Set(ref _uiSoundVolumeField, value); }
     private int _uiSoundVolumeField = 70;
 
+    public string UiSoundStyle { get => _uiSoundStyleField; set => Set(ref _uiSoundStyleField, value); }
+    private string _uiSoundStyleField = nameof(FreeVideoStudio.App.UiSoundStyle.Current);
+
     public string FreezeSound { get => _freezeSoundField; set => Set(ref _freezeSoundField, value); }
     private string _freezeSoundField = FreeVideoStudio.Core.Media.FreezeSoundEffect.NameOf(FreeVideoStudio.Core.Media.FreezeSoundEffect.Default);
 

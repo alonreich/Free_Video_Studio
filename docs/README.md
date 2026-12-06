@@ -1,7 +1,8 @@
 ﻿# FREE VIDEO STUDIO: ARCHITECTURAL SPECIFICATIONS — START HERE
 
 > **This file is the ONE entry point for every developer and AI agent** (ONBOARD_01). `project_structure.txt`
-> and `AGENTS.md` at the repository root only point here. Read §0 completely before you inspect or change
+> at the repository root only points here; `AGENTS.md` is the owner's own short rule list for agents, and this
+> file stays the one complete rulebook. Read §0 completely before you inspect or change
 > anything; it tells you what you may never do, what to read for your task, and what you must record
 > before you finish.
 
@@ -160,7 +161,7 @@ Free Video Studio is a specialized, hardware-accelerated desktop video editing s
 
 `FreeVideoStudio.sln` contains `src/FreeVideoStudio.App`, `src/FreeVideoStudio.Core`, `build/FvsVerify`, `tests/FreeVideoStudio.App.Tests`, `tests/FreeVideoStudio.Core.Tests`, `tests/FvsVerify.Tests` and `tests/FreeVideoStudio.AvRegression.Tests` (`build/FvsBuild` is built separately). The application assembly is `FreeVideoStudio`; its root namespace remains `FreeVideoStudio.App`. The core assembly and namespace are `FreeVideoStudio.Core`. `FvsBuild`, `FvsVerify`, `.fvsproj` and the existing `FVS_*` environment variables retain their internal names.
 
-Use [distribution identity](09_DISTRIBUTION_AND_RELEASE.md#DIST-IDENTITY) for packaging names, and [storage migration](05_SYSTEM_LIFECYCLE_STORAGE.md#SYS-REBRAND) for canonical AppData paths and legacy compatibility. `project_structure.txt` and `AGENTS.md` at the repository root only point to THIS file, the single entry point; the repository map that used to live in `project_structure.txt` is [`REPO_MAP.md`](REPO_MAP.md). Repository links are relative to the checkout; the GitHub repository is `alonreich/Free_Video_Studio` ([`REBRAND_MIGRATION.md`](REBRAND_MIGRATION.md)).
+Use [distribution identity](09_DISTRIBUTION_AND_RELEASE.md#DIST-IDENTITY) for packaging names, and [storage migration](05_SYSTEM_LIFECYCLE_STORAGE.md#SYS-REBRAND) for canonical AppData paths and legacy compatibility. `project_structure.txt` at the repository root only points to THIS file, the single entry point (`AGENTS.md` holds the owner's own short agent rules; this file stays the complete rulebook); the repository map that used to live in `project_structure.txt` is [`REPO_MAP.md`](REPO_MAP.md). Repository links are relative to the checkout; the GitHub repository is `alonreich/Free_Video_Studio` ([`REBRAND_MIGRATION.md`](REBRAND_MIGRATION.md)).
 
 ---
 

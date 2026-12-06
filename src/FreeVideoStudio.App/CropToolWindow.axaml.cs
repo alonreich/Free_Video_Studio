@@ -3657,11 +3657,14 @@ public partial class CropToolWindow : Window, System.ComponentModel.INotifyDataE
         return 0;
     }
 
+    private readonly Infrastructure.SnapCue _snapCue = new();
+
     private (double x, double y) SnapPosition(CropEditorItem item, double x, double y, double width, double height)
     {
         ClearGuides();
         if (this.FindControl<CheckBox>("SnapToggle")?.IsChecked != true)
         {
+            _snapCue.Update(false);
             return (x, y);
         }
 
@@ -3691,6 +3694,7 @@ public partial class CropToolWindow : Window, System.ComponentModel.INotifyDataE
 
         (double snappedX, double? guideX) = SnapAxis(x, width, xTargets);
         (double snappedY, double? guideY) = SnapAxis(y, height, yTargets);
+        _snapCue.Update(guideX.HasValue || guideY.HasValue);
 
         if (guideX.HasValue)
         {

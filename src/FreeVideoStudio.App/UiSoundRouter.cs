@@ -8,7 +8,7 @@ internal static class UiSoundRouter
 {
     private static readonly HashSet<string> Silent = new(StringComparer.Ordinal)
     {
-        "MicRecordButton"
+        "MicRecordButton", "MenuUndo", "MenuRedo"
     };
 
     private static readonly HashSet<string> MarkNames = new(StringComparer.Ordinal)
@@ -44,6 +44,8 @@ internal static class UiSoundRouter
         string name = control.Name ?? string.Empty;
 
         if (name.Length > 0 && Silent.Contains(name)) return null;
+
+        if (control.Classes.Contains("CuePreview")) return null;
 
         if (control is MenuItem mi && mi.ItemCount > 0) return null;
 

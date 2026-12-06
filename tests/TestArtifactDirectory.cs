@@ -35,6 +35,13 @@ internal static class TestArtifactDirectory
         {
             string marker = "FVS_TEST_SUITE_READY_" + suite;
             string repository = FindRepository();
+            if (Environment.GetEnvironmentVariable("FVS_QA_ARTIFACTS") is { Length: > 0 } qaWork)
+            {
+                string relative = Path.GetRelativePath(repository, qaWork).Replace('\\', '/');
+                if (!Regex.IsMatch(relative, @"^logs/Qa_Results/[A-Za-z0-9_]+/work$") || !Directory.Exists(qaWork))
+                    throw new InvalidOperationException("Expected an existing per-file QA work directory.");
+                return Path.GetFullPath(qaWork);
+            }
             if (Environment.GetEnvironmentVariable(marker) == "1")
                 return Directory.CreateDirectory(Path.Combine(repository, LogsFolder, suite + "_Results", "work")).FullName;
             string work = PrepareSuite(repository, suite);

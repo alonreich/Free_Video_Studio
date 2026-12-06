@@ -70,6 +70,26 @@ public class ProcessWorker : IDisposable
     public List<CutRange>? Cuts { get; set; }
     public string HardwareStrategy { get; set; } = "CPU";
     public List<MusicTrack>? MusicTracks { get; set; }
+
+    public int? AudioTrackIndex { get; set; }
+
+    private async Task<List<MusicTrack>> WithMusicChannelsAsync(List<MusicTrack> tracks)
+    {
+        var known = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var result = new List<MusicTrack>(tracks.Count);
+        foreach (var t in tracks)
+        {
+            if (!known.TryGetValue(t.Path, out int ch))
+            {
+                ch = 2;
+                try { if (File.Exists(t.Path)) { int probed = await new MediaProber(_ffprobePath, t.Path).GetAudioChannelsAsync(); if (probed > 0) ch = probed; } }
+                catch (Exception ex) { CoreLogger.Swallowed(ex); }
+                known[t.Path] = ch;
+            }
+            result.Add(t with { Channels = ch });
+        }
+        return result;
+    }
     public double? TargetMbOverride { get; set; }
 
     public bool ComplexityProbeRan { get; private set; }
@@ -135,6 +155,7 @@ public class ProcessWorker : IDisposable
         public MemeOverlayAnimation Animation = MemeOverlayAnimation.None;
         public MemeTransition Transition = MemeTransition.Cut;
         public bool MusicContinues;
+        public int Channels = 2;
 
         public string VLabel => $"[{Id}_v]";
         public string ALabel => $"[{Id}_a]";
@@ -259,6 +280,11 @@ public class ProcessWorker : IDisposable
             {
                 var prober = new MediaProber(_ffprobePath, InputPath);
                 bool sourceHasAudio = await prober.HasAudioAsync();
+                var sourceAudioStreams = sourceHasAudio ? await prober.GetAudioStreamsAsync() : Array.Empty<AudioStreamInfo>();
+                int audioTrack = AudioTrackIndex is int pinned && sourceAudioStreams.Count > 0
+                    ? Math.Clamp(pinned, 0, sourceAudioStreams.Count - 1)
+                    : AudioTrackChoice.Resolve(InputPath, sourceAudioStreams);
+                int sourceAudioChannels = sourceAudioStreams.Count > 0 ? sourceAudioStreams[audioTrack].Channels : 0;
                 int sourceAudioKbps = await prober.GetAudioBitrateAsync();
                 double sourceDuration = await prober.GetDurationAsync();
                 OriginalResolution = await prober.GetResolutionStringAsync();
@@ -366,6 +392,7 @@ public class ProcessWorker : IDisposable
                             m.DurationSec = await memeProber.GetDurationAsync();
                             if (m.DurationSec <= 0.0) m.IsImage = true;
                             else m.HasAudio = await memeProber.HasAudioAsync();
+                            if (m.HasAudio) m.Channels = await memeProber.GetAudioChannelsAsync();
                         }
 
                         if (m.IsImage)
@@ -423,7 +450,13 @@ public class ProcessWorker : IDisposable
                 double actualExtractEndMs = EndTimeMs + (sourcePadEndSec * 1000.0);
 
                 var coreFilters = new List<string>();
-                string baseAudioLabel = "[0:a]";
+                string baseAudioLabel = AudioTrackChoice.FilterInput(0, audioTrack, sourceAudioStreams.Count);
+                if (sourceHasAudio)
+                {
+                    baseAudioLabel = AudioLayout.Input(baseAudioLabel, sourceAudioChannels, "[a_src_layout]", out string? layoutFilter);
+                    if (layoutFilter != null) coreFilters.Add(layoutFilter);
+                    CoreLogger.Info("Audio", $"{AudioLayout.Tag}: track {audioTrack + 1} of {sourceAudioStreams.Count}, {AudioLayout.Describe(sourceAudioChannels)}.");
+                }
 
                 string granularFilters = "";
                 string gV = "", gVHud = "", gA = "";
@@ -514,6 +547,7 @@ public class ProcessWorker : IDisposable
                         $"Music aligned to the preview: fade-in pad {padStartHumanSec:F3}s, fade-out pad {padEndHumanSec:F3}s; " +
                         $"first track starts at {musicTracks[0].TimelineStartDelay:F3}s of the body (was {firstBefore:F3}s from MARK START).");
                 }
+                musicTracks = await WithMusicChannelsAsync(musicTracks).ConfigureAwait(false);
                 if (musicTracks.Count == 0 && MusicConfig != null)
                 {
                     string? mPath = MusicConfig["path"]?.ToString();
@@ -690,7 +724,7 @@ public class ProcessWorker : IDisposable
                     var gameReading = await AudioLoudnessProbe.MeasureAsync(
                         _ffmpegPath, InputPath, cancellationToken,
                         segmentStartSec: Math.Max(0, StartTimeMs / 1000.0),
-                        segmentDurationSec: Math.Max(0, (EndTimeMs - StartTimeMs) / 1000.0)).ConfigureAwait(false);
+                        segmentDurationSec: Math.Max(0, (EndTimeMs - StartTimeMs) / 1000.0), audioTrack: audioTrack).ConfigureAwait(false);
                     gameplayLufs = gameReading?.IntegratedLufs ?? GameplayLoudnessLufs;
                     CoreLogger.Info("Audio", gameplayLufs.HasValue
                         ? $"Gameplay loudness {gameplayLufs:F2} LUFS ({(gameReading != null ? "measured over the export range" : "upload-time fallback")})."
@@ -1078,7 +1112,7 @@ public class ProcessWorker : IDisposable
                             $"pad={canvas}:(ow-iw)/2:(oh-ih)/2:color=black," +
                             $"scale=w=floor(iw/2)*2:h=floor(ih/2)*2,format=yuv420p,setsar=1,fps={targetFps}:start_time=0:round=near";
 
-                        string memeAudio = "aresample=48000:async=1";
+                        string memeAudio = AudioLayout.Prefix(m.Channels) + "aresample=48000:async=1";
 
                         double memeGainDb = MemeLoudness.GainFor(m.MeasuredLufs, gameplayLufs);
                         memeAudio += MemeLoudness.Chain(memeGainDb);
@@ -1344,7 +1378,8 @@ public class ProcessWorker : IDisposable
                                 "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", AudioPreviewOutputPath!]);
                     foreach (var arg in a) psi.ArgumentList.Add(arg);
 
-                    var (exit, _, err) = await AsyncProcessRunner.RunAsync(psi, TimeSpan.FromMinutes(5), cancellationToken).ConfigureAwait(false);
+                    var (exit, _, err) = await AsyncProcessRunner.RunAsync(psi, TimeSpan.FromMinutes(5), cancellationToken,
+                        priority: ProcessPriorityClass.BelowNormal).ConfigureAwait(false);
                     if (exit != 0 || !File.Exists(AudioPreviewOutputPath))
                     {
                         string tail = string.Join(" | ", err.Split('\n').Where(l => l.Trim().Length > 0).TakeLast(4));

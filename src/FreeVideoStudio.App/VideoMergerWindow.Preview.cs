@@ -99,6 +99,20 @@ public partial class VideoMergerWindow
 
         RunPreviewInitializationAsync(_previewInitCts.Token).Forget();
     }
+    private Infrastructure.WindowFidelityBadge? _audioFidelity;
+
+    internal FreeVideoStudio.Core.Media.PreviewFidelityInputs MergerFidelityInputs()
+    {
+        var memes = _plan?.MemePlacements ?? (System.Collections.Generic.IReadOnlyList<FreeVideoStudio.Core.Media.MemePlacement>)Array.Empty<FreeVideoStudio.Core.Media.MemePlacement>();
+        return new()
+        {
+            MusicDuckingNotPreviewed = Infrastructure.WindowFidelityBadge.MusicDucks(_musicResult),
+            LimiterNotPreviewed = Infrastructure.WindowFidelityBadge.MergerLimiterWanted(),
+            ClipLevelsNotPreviewed = Infrastructure.WindowFidelityBadge.MergerClipMatchWanted() && _timeline.Clips.Count(c => ClipHasAudio(c.Path)) > 1,
+            MemeLevelsNotPreviewed = memes.Any(m => m.PlaySound && !FreeVideoStudio.Core.Media.MemePlacement.IsStillImageFile(m.FilePath)),
+        };
+    }
+
     private async Task RunPreviewInitializationAsync(CancellationToken cancellationToken)
     {
         try
@@ -106,6 +120,7 @@ public partial class VideoMergerWindow
             cancellationToken.ThrowIfCancellationRequested();
 
             _videoHost = this.FindControl<MpvVideoView>("VideoHost");
+            _audioFidelity ??= Infrastructure.WindowFidelityBadge.Start(this, "Video Merger", () => _videoHost, MergerFidelityInputs);
             if (_previewDetach == null) WirePreviewDetach();
 
             var host = _videoHost;

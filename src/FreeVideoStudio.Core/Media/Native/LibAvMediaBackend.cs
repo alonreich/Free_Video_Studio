@@ -179,6 +179,14 @@ public sealed class LibAvMediaBackend : INativeMediaBackend
                 AddColor(s, "color_primaries", par->color_primaries, LibAvConstants.AVCOL_PRI_UNSPECIFIED, LibAv.av_color_primaries_name(par->color_primaries));
             }
 
+            if (par->codec_type == LibAvConstants.AVMEDIA_TYPE_AUDIO)
+            {
+                if (par->nb_channels > 0) s["channels"] = par->nb_channels;
+                s["disposition"] = new JsonObject { ["default"] = (st->disposition & 1) != 0 ? 1 : 0 };
+                var streamTags = ReadDictionary(st->metadata);
+                if (streamTags.Count > 0) s["tags"] = streamTags;
+            }
+
             s["avg_frame_rate"] = $"{st->avg_frame_rate.num.ToString(CultureInfo.InvariantCulture)}/{st->avg_frame_rate.den.ToString(CultureInfo.InvariantCulture)}";
             if (Seconds(st->duration, st->time_base.num, st->time_base.den) is { } dur) s["duration"] = dur;
             if (par->bit_rate > 0) s["bit_rate"] = par->bit_rate.ToString(CultureInfo.InvariantCulture);

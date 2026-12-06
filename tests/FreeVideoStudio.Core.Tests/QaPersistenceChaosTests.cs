@@ -35,6 +35,36 @@ public sealed class QaPersistenceChaosTests
     private const int BriefLockMs = 500;
 
     private const int LongLockMs = 3000;
+    [Fact]
+    public void WrongFormatLiveFile_RecoverySaveKeepsTheLastReadableBackup()
+    {
+        string path = Path.Combine(Work("wrong-format"), "montage.fvsproj");
+        Assert.True(ProjectStore.Save(Doc("first"), path).Success);
+        Assert.True(ProjectStore.Save(Doc("second"), path).Success);
+        File.WriteAllText(path, """{"format":"other"}""");
+        var recovered = Assert.IsType<ProjectDocument>(ProjectStore.Load(path, out _, out bool fromBackup));
+        Assert.True(fromBackup);
+        Assert.Equal("first", recovered.Title);
+        Assert.True(ProjectStore.Save(recovered with { Title = "recovered edit" }, path).Success);
+        var backup = ProjectStore.Load(path + ProjectStore.BackupSuffix, out string? error, out _);
+        Assert.True(backup?.Title == "first", "The recovery save destroyed the last readable backup: " + error);
+    }
+    [Fact]
+    public async Task ReadLockedRecentList_OpeningAnotherProjectKeepsEarlierEntries()
+    {
+        string dir = Work("recent-lock");
+        string list = Path.Combine(dir, "recent_projects.json");
+        string previous = Path.Combine(dir, "previous.fvsproj");
+        var recent = new RecentProjects(list);
+        recent.Touch(previous, "Previous");
+        Assert.Equal(previous, Assert.Single(recent.Read()).Path);
+        await WhileLockedAsync(list, BriefLockMs, () =>
+        {
+            recent.Touch(Path.Combine(dir, "next.fvsproj"), "Next");
+            return Task.FromResult<JsonObject?>(null);
+        });
+        Assert.Contains(recent.Read(), entry => entry.Path == previous);
+    }
 
     private static async Task<JsonObject?> WhileLockedAsync(string file, int holdMs, Func<Task<JsonObject?>> action)
     {

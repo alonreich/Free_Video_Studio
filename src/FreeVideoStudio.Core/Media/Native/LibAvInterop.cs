@@ -9,6 +9,7 @@ internal static class LibAvConstants
     public const long AV_NOPTS_VALUE = long.MinValue;
     public const int AV_TIME_BASE = 1_000_000;
     public const int AVMEDIA_TYPE_VIDEO = 0;
+    public const int AVMEDIA_TYPE_AUDIO = 1;
     public const int AVCOL_RANGE_UNSPECIFIED = 0;
     public const int AVCOL_PRI_UNSPECIFIED = 2;
     public const int AVCOL_TRC_UNSPECIFIED = 2;
@@ -73,6 +74,7 @@ internal unsafe struct AVStreamView
     [FieldOffset(48)] public long duration;
     [FieldOffset(64)] public int disposition;
     [FieldOffset(68)] public int discard;
+    [FieldOffset(80)] public void* metadata;
     [FieldOffset(88)] public AVRational avg_frame_rate;
     [FieldOffset(200)] public int event_flags;
 }
@@ -100,6 +102,7 @@ internal unsafe struct AVCodecParametersView
     [FieldOffset(108)] public int color_trc;
     [FieldOffset(112)] public int color_space;
     [FieldOffset(120)] public int video_delay;
+    [FieldOffset(132)] public int nb_channels;
 }
 
 [StructLayout(LayoutKind.Explicit, Size = 104)]

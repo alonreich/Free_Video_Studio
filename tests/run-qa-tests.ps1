@@ -1,15 +1,34 @@
-param([switch]$SkipKnownDefects)
+param([switch]$SkipKnownDefects, [switch]$NoRestore, [switch]$EditingWorkflows, [string]$TestFile)
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'TestHarness.ps1')
 $root = Split-Path -Parent $PSScriptRoot
-$testFiles = @(
-    [pscustomobject]@{ File = 'tests/FreeVideoStudio.Core.Tests/QaPersistenceChaosTests.cs'; Project = 'tests/FreeVideoStudio.Core.Tests/FreeVideoStudio.Core.Tests.csproj'; Class = 'FreeVideoStudio.Core.Tests.QaPersistenceChaosTests'; Suite = 'Core' },
-    [pscustomobject]@{ File = 'tests/FreeVideoStudio.App.Tests/QaEditorStateTests.cs'; Project = 'tests/FreeVideoStudio.App.Tests/FreeVideoStudio.App.Tests.csproj'; Class = 'FreeVideoStudio.App.Tests.QaEditorStateTests'; Suite = 'App' }
-)
+$classes = [ordered]@{ Core = @('QaPersistenceChaosTests'); App = @('QaEditorStateTests') }
+if ($EditingWorkflows) {
+    $classes.Core += @('GranularEditSessionTests', 'CropEditSessionTests', 'MergerPreviewPlanTests',
+        'MergerQualitySizeTests', 'MergerCanvasTextTests', 'MusicPlaylistTests', 'VoiceOverTimingTests', 'CaptionTimelineTests')
+    $classes.App += @('MusicWizardResultPlanTests', 'AiQaAudit8Tests', 'SettingsTransactionTests')
+}
+$testFiles = foreach ($suite in $classes.Keys) {
+    $project = "FreeVideoStudio.$suite.Tests"
+    foreach ($class in $classes[$suite]) {
+        [pscustomobject]@{ File = "tests/$project/$class.cs"; Project = "tests/$project/$project.csproj"; Class = "$project.$class"; Suite = $suite }
+    }
+}
+if ($EditingWorkflows) {
+    $av = 'FreeVideoStudio.AvRegression.Tests'
+    $testFiles += @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot "$av/Scenarios") -Filter '*Tests.cs' -File | Sort-Object Name | ForEach-Object {
+        [pscustomobject]@{ File = "tests/$av/Scenarios/$($_.Name)"; Project = "tests/$av/$av.csproj"; Class = "$av.$($_.BaseName)"; Suite = 'AV' }
+    })
+}
+if ($TestFile) {
+    $testFiles = @($testFiles | Where-Object { [IO.Path]::GetFileNameWithoutExtension($_.File) -eq $TestFile })
+    if ($testFiles.Count -ne 1) { throw "Unknown QA test file in the selected workflows: $TestFile" }
+}
 $suiteDir = Get-TestSuiteRoot $root 'Qa'
 $saved = @{}
-foreach ($name in @('FVS_QA_RUN_KNOWN_DEFECTS', 'FVS_QA_ARTIFACTS', 'FVS_TEST_SUITE_READY_Core', 'FVS_TEST_SUITE_READY_App')) {
+foreach ($name in @('FVS_QA_RUN_KNOWN_DEFECTS', 'FVS_QA_ARTIFACTS', 'FVS_PROGRAMDATA_ROOT', 'FVS_DEV_LOG_DIR',
+        'DOTNET_CLI_TELEMETRY_OPTOUT', 'DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE')) {
     $saved[$name] = [Environment]::GetEnvironmentVariable($name)
 }
 $lease = $null
@@ -19,20 +38,24 @@ try {
     $lease = Enter-TestRun $root
     $null = New-Item -ItemType Directory -Force -Path $suiteDir
     $env:FVS_QA_RUN_KNOWN_DEFECTS = $(if ($SkipKnownDefects) { '0' } else { '1' })
-    $env:FVS_TEST_SUITE_READY_Core = '1'
-    $env:FVS_TEST_SUITE_READY_App = '1'
+    if ($NoRestore) {
+        $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+        $env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = 'true'
+    }
     foreach ($entry in $testFiles) {
         $stem = [IO.Path]::GetFileNameWithoutExtension($entry.File)
         $artifacts = Join-Path $suiteDir $stem
         $log = Join-Path $suiteDir "$stem.log"
         Remove-TestOutput $root $artifacts
         $null = New-Item -ItemType Directory -Force -Path (Join-Path $artifacts 'work')
-        $null = New-Item -ItemType Directory -Force -Path (Join-Path $root "logs\$($entry.Suite)_Results\work")
         $env:FVS_QA_ARTIFACTS = Join-Path $artifacts 'work'
+        $env:FVS_PROGRAMDATA_ROOT = Join-Path $env:FVS_QA_ARTIFACTS 'state'
+        $env:FVS_DEV_LOG_DIR = Join-Path $env:FVS_QA_ARTIFACTS 'diagnostics'
         $trx = Join-Path $artifacts "$stem.trx"
         $dargs = @('test', (Join-Path $root $entry.Project), '-c', 'Release', '--nologo', '-v', 'q',
             '--filter', "FullyQualifiedName~$($entry.Class)", '--logger', "trx;LogFileName=$stem.trx",
             '--logger', 'console;verbosity=normal', '--results-directory', $artifacts)
+        if ($NoRestore) { $dargs += @('--no-restore', '-p:UsedAvaloniaProducts=', '-p:EnableSourceControlManagerQueries=false') }
         $ErrorActionPreference = 'Continue'
         $output = @(& dotnet @dargs 2>&1 | ForEach-Object { $_.ToString() })
         $code = $LASTEXITCODE
@@ -59,7 +82,7 @@ try {
         Set-Content -Encoding UTF8 -LiteralPath $log -Value ($summary + @('', '--- dotnet test output ---') + $output)
         $summary | Select-Object -First 2 | Write-Output
         "  log: logs\Qa_Results\$stem.log" | Write-Output
-        if ($fail -gt 0 -or $rows.Count -eq 0) { $exit = 1 }
+        if ($code -ne 0 -or $fail -gt 0 -or $rows.Count -eq 0) { $exit = 1 }
     }
 } catch {
     "QA TESTS: FAIL - $($_.Exception.Message)" | Write-Output

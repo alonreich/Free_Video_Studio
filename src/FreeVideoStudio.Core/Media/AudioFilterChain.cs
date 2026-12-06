@@ -10,7 +10,7 @@ public class AudioFilterChain
 {
     private const double CrossfadeOutSec = MusicCrossfade.OutgoingFadeSec;
 
-    private const double EdgeFadeSec = 1.5;
+    public const double EdgeFadeSec = 1.5;
 
     public static (List<string> chains, string finalLabel) Build(
         JsonObject? musicConfig,
@@ -99,7 +99,7 @@ public class AudioFilterChain
                 double take = Math.Min(track.Duration, remaining);
                 if (take > 0.001)
                 {
-                    clippedTracks.Add(new MusicTrack(track.Path, track.Offset, take));
+                    clippedTracks.Add(new MusicTrack(track.Path, track.Offset, take, Channels: track.Channels));
                     remaining -= take;
                 }
                 if (remaining <= 0.001) break;
@@ -155,11 +155,13 @@ public class AudioFilterChain
             double playDur = Math.Max(0.01, track.Duration + overlap);
             double half = playDur / 2.0;
 
-            var musicFilters = new List<string>
+            var musicFilters = new List<string>();
+            if (AudioLayout.ToStereo(track.Channels) is string layout) musicFilters.Add(layout);
+            musicFilters.AddRange(new[]
             {
                 $"atrim=start={fileStart.ToString("F3", System.Globalization.CultureInfo.InvariantCulture)}:duration={playDur.ToString("F3", System.Globalization.CultureInfo.InvariantCulture)}",
                 "asetpts=PTS-STARTPTS"
-            };
+            });
 
             if (!disableFades && playDur > 0.1)
             {
@@ -373,4 +375,4 @@ public class AudioFilterChain
     }
 }
 
-public record MusicTrack(string Path, double Offset, double Duration, double TimelineStartDelay = 0.0, bool ApplyFadeOut = true);
+public record MusicTrack(string Path, double Offset, double Duration, double TimelineStartDelay = 0.0, bool ApplyFadeOut = true, int Channels = 2);

@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using System.Text.Json.Nodes;
 using Avalonia.Headless.XUnit;
 using FreeVideoStudio.App.Abstractions;
 using FreeVideoStudio.App.Controls;
@@ -21,7 +22,7 @@ public sealed class QaEditorStateTests : IDisposable
     private readonly IDisposable _programData;
     private readonly ApplicationPaths _paths;
     private readonly Picker _picker = new();
-    private readonly DiscardingNotifier _notifier = new();
+    private readonly ScriptedNotifier _notifier = new();
     private readonly Faults _faults = new();
     private readonly Clock _clock = new();
 
@@ -153,7 +154,172 @@ public sealed class QaEditorStateTests : IDisposable
         Assert.Equal(8_000, session.Capture().TrimmedDurationMs, 3);
     }
 
-    private (ProjectSession Session, MainViewModel Vm) NewSession(string? video)
+    [AvaloniaFact]
+    public async Task ClosingAfterRemovingLastSavedEdit_HonorsSaveChoice()
+    {
+        var recovery = new ProjectRecoveryService(_paths);
+        var (session, vm) = NewSession(NewFile("only-title.mp4"), editor => recovery.HasUnsavedWork(editor, editor.Timeline, editor.Export));
+        vm.ApplyDefaults();
+        Assert.False(recovery.HasUnsavedWork(vm, vm.Timeline, vm.Export));
+        vm.OverlayText = "Remove me";
+        session.PushEdit("add title");
+        string project = Path.Combine(_root, "title.fvsproj");
+        _picker.NextSave = project;
+        Assert.True(await session.SaveAsAsync());
+        vm.OverlayText = string.Empty;
+        session.PushEdit("remove title");
+        _notifier.Choice = ConfirmDialogWindow.SaveChangesChoice.Save;
+        Assert.True(await session.ConfirmDiscardAsync("Close"));
+        Assert.Equal(string.Empty, ProjectStore.Load(project, out _, out _)?.OverlayText);
+    }
+    [AvaloniaFact]
+    public async Task SaveAndReopen_RestoresTheChosenThumbnail()
+    {
+        var (session, vm) = NewSession(NewFile("source.mp4"));
+        vm.Timeline.ThumbnailPosMs = 6500;
+        vm.Timeline.IsThumbnailSet = true;
+        session.PushEdit("set thumbnail");
+        string project = Path.Combine(_root, "thumbnail.fvsproj");
+        _picker.NextSave = project;
+        Assert.True(await session.SaveAsAsync());
+        var (reopened, editor) = NewSession(null);
+        Assert.True(await reopened.OpenAsync(project));
+        Assert.Equal((true, 6500d), (editor.Timeline.IsThumbnailSet, editor.Timeline.ThumbnailPosMs));
+    }
+    [AvaloniaFact]
+    public async Task SaveAndReopen_RestoresTheFadeChoice()
+    {
+        var (session, vm) = NewSession(NewFile("source.mp4"));
+        vm.IsEnableFade = false;
+        session.PushEdit("turn fades off");
+        string project = Path.Combine(_root, "fade.fvsproj");
+        _picker.NextSave = project;
+        Assert.True(await session.SaveAsAsync());
+        var (reopened, editor) = NewSession(null);
+        editor.IsEnableFade = true;
+        Assert.True(await reopened.OpenAsync(project));
+        Assert.False(editor.IsEnableFade, "The saved project had fades turned off.");
+    }
+    private async Task<string> SaveOverlayEdit()
+    {
+        var (session, vm) = NewSession(NewFile("clip.mp4"));
+        vm.OverlayText = "First cut";
+        session.PushEdit("add title");
+        string project = Path.Combine(_root, "montage.fvsproj");
+        _picker.NextSave = project;
+        Assert.True(await session.SaveAsAsync());
+        return project;
+    }
+    [AvaloniaFact]
+    public async Task EditDuringRelink_OpeningStopsAndKeepsTheNewEdit()
+    {
+        var (session, vm) = NewSession(NewFile("current.mp4"));
+        string project = Path.Combine(_root, "incoming.fvsproj");
+        string moved = NewFile("relocated.mp4");
+        var incoming = new ProjectDocument
+        {
+            Source = new SourceClip { FilePath = Path.Combine(_root, "missing.mp4"), DurationMs = 20000 },
+            OverlayText = "incoming title",
+        };
+        Assert.True(ProjectStore.Save(incoming, project).Success);
+        var pickerShown = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var selection = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _picker.DeferredOpen = () => { pickerShown.SetResult(true); return selection.Task; };
+        Task<bool> opening = session.OpenAsync(project);
+        await pickerShown.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        vm.OverlayText = "edit completed during relink";
+        session.PushEdit("change title");
+        selection.SetResult(moved);
+        bool opened = await opening;
+        Assert.Equal("edit completed during relink", vm.OverlayText);
+        Assert.False(opened);
+        Assert.True(session.IsDirty);
+    }
+    [AvaloniaFact]
+    public async Task ReplacedProject_RejectsTheOtherVersionsUndo()
+    {
+        string project = await SaveOverlayEdit();
+        ProjectDocument saved = Assert.IsType<ProjectDocument>(ProjectStore.Load(project, out _, out _));
+        Assert.True(ProjectStore.Save(saved with { OverlayText = "Replacement" }, project).Success);
+        var (reopened, vm) = NewSession(null);
+        Assert.True(await reopened.OpenAsync(project));
+        Assert.Equal("Replacement", vm.OverlayText);
+        reopened.Undo();
+        Assert.Equal("Replacement", vm.OverlayText);
+    }
+    [AvaloniaFact]
+    public async Task UnchangedProject_RestoresItsOwnUndoAndRedo()
+    {
+        string project = await SaveOverlayEdit();
+        var (reopened, vm) = NewSession(null);
+        Assert.True(await reopened.OpenAsync(project));
+        Assert.Equal("add title", reopened.NextUndoLabel);
+        reopened.Undo();
+        Assert.True(string.IsNullOrEmpty(vm.OverlayText));
+        reopened.Redo();
+        Assert.Equal("First cut", vm.OverlayText);
+    }
+    [AvaloniaFact]
+    public async Task OpenPlaylistWithoutLegacyPath_SavePreservesTheSongParts()
+    {
+        string video = NewFile("clip.mp4");
+        string song = NewFile("song.wav");
+        ProjectMusicSong[] songs = [new(song, 30, 2, 7, true), new(song, 30, 11, 17, true)];
+        var doc = new ProjectDocument
+        {
+            Source = SourceClip.Probe(video, 20000, 1920, 1080, 60),
+            Audio = new ProjectAudio { MusicSongs = songs, MusicTimelineEndSec = 11 },
+        };
+        string project = Path.Combine(_root, "playlist.fvsproj");
+        Assert.True(ProjectStore.Save(doc, project).Success);
+        var (session, _) = NewSession(null);
+        Assert.True(await session.OpenAsync(project));
+        Assert.True(await session.SaveAsync());
+        ProjectDocument saved = Assert.IsType<ProjectDocument>(ProjectStore.Load(project, out _, out _));
+        Assert.Equal(songs, saved.Audio.MusicSongs.ToArray());
+    }
+    [AvaloniaFact]
+    public async Task OpenEditSave_PreservesUnknownRootFields()
+    {
+        var extra = new JsonObject { ["extension"] = new JsonObject { ["markers"] = new JsonArray(2, 7, 9) } };
+        string project = Path.Combine(_root, "extension.fvsproj");
+        var doc = new ProjectDocument { Source = SourceClip.Probe(NewFile("clip.mp4"), 20000, 1920, 1080, 60), UnknownFields = extra };
+        Assert.True(ProjectStore.Save(doc, project).Success);
+        Assert.True(JsonNode.DeepEquals(extra, ProjectStore.Load(project, out _, out _)?.UnknownFields));
+        var (session, vm) = NewSession(null);
+        Assert.True(await session.OpenAsync(project));
+        vm.OverlayText = "edited";
+        session.PushEdit("edit title");
+        Assert.True(await session.SaveAsync());
+        ProjectDocument saved = Assert.IsType<ProjectDocument>(ProjectStore.Load(project, out _, out _));
+        Assert.Equal("edited", saved.OverlayText);
+        Assert.True(JsonNode.DeepEquals(extra, saved.UnknownFields), "The editor's save removed the extension and its markers.");
+    }
+    [AvaloniaFact]
+    public async Task CloseWhenWorkCheckFails_KeepsTheEditedSessionOpen()
+    {
+        bool unavailable = false;
+        var (session, vm) = NewSession(NewFile("clip.mp4"), _ => unavailable ? throw new IOException("Injected work check failure") : true);
+        vm.OverlayText = "Unsaved";
+        session.PushEdit("edit title");
+        Assert.True(session.IsDirty);
+        _notifier.Choice = ConfirmDialogWindow.SaveChangesChoice.BackToEditing;
+        unavailable = true;
+        Assert.False(await session.ConfirmDiscardAsync("Close"), "Close proceeded after the work check failed.");
+    }
+    [AvaloniaFact]
+    public void UndoFirstStartMark_ClearsTheMarkedState()
+    {
+        var (session, vm) = NewSession(NewFile("clip.mp4"));
+        Assert.False(vm.Timeline.IsTrimStartSet);
+        vm.Timeline.TrimStartMs = 4000;
+        vm.Timeline.IsTrimStartSet = true;
+        session.PushEdit("mark start");
+        session.Undo();
+        Assert.Equal(0, vm.Timeline.TrimStartMs);
+        Assert.False(vm.Timeline.IsTrimStartSet, "Undo left the clip marked even though the original clip had no mark.");
+    }
+    private (ProjectSession Session, MainViewModel Vm) NewSession(string? video, Func<MainViewModel, bool>? hasUnsavedWork = null)
     {
         var vm = new MainViewModel(_paths) { LoadedVideoPath = video };
         vm.Timeline.LoadedVideoDurationMs = 20_000;
@@ -165,7 +331,7 @@ public sealed class QaEditorStateTests : IDisposable
             _clock,
             vm,
             probeVideoMetrics: static () => (1920, 1080, 60.0),
-            hasUnsavedWork: static () => true,
+            hasUnsavedWork: () => hasUnsavedWork?.Invoke(vm) ?? true,
             sidecar: new UndoSidecarStore(Path.Combine(_root, "History")),
             recentProjects: new RecentProjects(Path.Combine(_root, "recent_projects.json")));
         session.BeginHistory();
@@ -190,19 +356,21 @@ public sealed class QaEditorStateTests : IDisposable
     private sealed class Picker : IFilePickerService
     {
         public string? NextSave;
+        public Func<Task<string?>>? DeferredOpen;
         public readonly Queue<string> Opens = new();
         public Task<string?> SaveFileAsync(FilePickerRequest request) => Task.FromResult(NextSave);
-        public Task<string?> OpenFileAsync(FilePickerRequest request) => Task.FromResult<string?>(Opens.Count > 0 ? Opens.Dequeue() : null);
+        public Task<string?> OpenFileAsync(FilePickerRequest request) => DeferredOpen?.Invoke() ?? Task.FromResult<string?>(Opens.Count > 0 ? Opens.Dequeue() : null);
     }
 
-    private sealed class DiscardingNotifier : IUserNotifier
+    private sealed class ScriptedNotifier : IUserNotifier
     {
+        public ConfirmDialogWindow.SaveChangesChoice Choice = ConfirmDialogWindow.SaveChangesChoice.Discard;
         public readonly List<string> Notices = new();
         public void Notify(string text, NoticeKind kind = NoticeKind.Info) { lock (Notices) Notices.Add(text); }
         public void Alert(string title, string message) { lock (Notices) Notices.Add(title + ": " + message); }
         public Task<bool> ConfirmAsync(string title, string message, string confirmText, string cancelText) => Task.FromResult(false);
         public Task<ConfirmDialogWindow.SaveChangesChoice> AskSaveChangesAsync(string title, string message)
-            => Task.FromResult(ConfirmDialogWindow.SaveChangesChoice.Discard);
+            => Task.FromResult(Choice);
     }
 
     private sealed class Faults : IFaultSink

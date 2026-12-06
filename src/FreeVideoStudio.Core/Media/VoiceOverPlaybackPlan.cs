@@ -47,15 +47,18 @@ public sealed class VoiceOverPlaybackPlan
 
     public double? FreezeVideoLufs { get; init; }
 
-    public (string Graph, string Video, string Audio, double Duration) BuildGraph(bool hasAudio)
+    public (string Graph, string Video, string Audio, double Duration) BuildGraph(bool hasAudio, int audioTrack = 0, int trackCount = 1, int channels = 2)
     {
         if (Timeline.TotalOutputSeconds <= 0)
             throw new InvalidOperationException("There is no picture left to record over.");
+        string? audioInput = null, layoutFilter = null;
+        if (hasAudio)
+            audioInput = AudioLayout.Input(AudioTrackChoice.FilterInput(0, audioTrack, trackCount), channels, "[a_vo_layout]", out layoutFilter);
         var graph = GranularSpeedBuilder.Build((SourceEndSec - SourceStartSec) * 1000,
             Segments.ToList(), BaseSpeed, SourceStartSec * 1000,
-            inputAudioLabel: hasAudio ? "[0:a]" : null, targetFps: "60", needHudBranch: false, cuts: Cuts,
+            inputAudioLabel: audioInput, targetFps: "60", needHudBranch: false, cuts: Cuts,
             freezeVideoLufs: FreezeVideoLufs);
-        string filters = graph.filterGraph + ";" + graph.videoLabel +
+        string filters = (layoutFilter != null ? layoutFilter + ";" : "") + graph.filterGraph + ";" + graph.videoLabel +
             "scale=w='trunc(min(1280,iw)/2)*2':h=-2:flags=fast_bilinear,fps=60,setsar=1[v_recording]";
         return (filters, "[v_recording]", graph.audioLabel, graph.finalDuration);
     }

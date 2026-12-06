@@ -31,10 +31,14 @@ public sealed record EdlMeme(string Id, string FilePath, EdlMemePlacement Placem
     double PosX = -1,
     double PosY = -1,
     MemeOverlayAnimation Animation = MemeOverlayAnimation.None,
-    MemeTransition Transition = MemeTransition.Cut)
+    MemeTransition Transition = MemeTransition.Cut,
+    bool? MusicContinues = null)
 {
     [System.Text.Json.Serialization.JsonIgnore]
     public bool IsCornerOverlay => Mode == MemePresentationMode.CornerOverlay;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool MusicKeepsPlaying => MusicContinues ?? MemePlacement.DefaultMusicContinues(FilePath);
 }
 
 public readonly record struct EdlCut(long StartUs, long EndUs);

@@ -35,7 +35,7 @@ public partial class VideoMergerWindow
         _mergedEndReached = false;
         _pendingMiddleSeekPath = null;
         _autoAdvanceArmed = false;
-        if (_mergerMusicPlaying) _ = StopMergerMusicPreview();
+        StopMergerMusicPreview();
         if (ipc != null)
         {
             ipc.SetPropertyAsync("pause", "yes").Forget();
@@ -175,6 +175,7 @@ public partial class VideoMergerWindow
         _planMismatchTicks = 0;
         _plan = MergerPreviewPlan.Build(composite);
         _appliedSpeed = double.NaN;
+        MeasureMergerFreezeLoudness(edl);
     }
 
     private void RearmPreviewEffects(double mergedSec)
@@ -241,7 +242,7 @@ public partial class VideoMergerWindow
             _ = SeekInternal(step.MergedStartSec);
             merged = step.MergedStartSec;
             if (step.Kind == PreviewStepKind.Freeze)
-                _freezeSound.PlayHold(step.HoldSec, MergerFreezeLoudnessPath, MergerGameBalance(),
+                _freezeSound.PlayHold(step.HoldSec, MergerFreezeLoudnessPath(step.ClipIndex), MergerGameBalance(),
                     plan.ClipBodyOutputEndSec(step.ClipIndex) - (step.OutputStartSec + step.HoldSec));
             RuntimeLog.Debug("MERGER", $"Preview hold: {step.Kind} at {step.MergedStartSec:F3}s for {step.HoldSec:F2}s.");
             return true;
@@ -268,7 +269,6 @@ public partial class VideoMergerWindow
                 () => 0.0,
                 (visible, message) => Infrastructure.MemeSwapOverlay.Set(this, visible, message),
                 "MERGER");
-            _memePreview.MemeStarted += () => _ = StopMergerMusicPreview();
             _memePreview.MemeEnded += () => _appliedSpeed = double.NaN;
         }
         if (_memePreview == null) { UpdateMergerCornerMemes(cutawayActive: false); return false; }
@@ -277,6 +277,7 @@ public partial class VideoMergerWindow
         _memePreview.SetMemes(memes);
         _memePreview.Tick();
         UpdateMergerCornerMemes(_memePreview.IsActive);
+        if (_memePreview.IsActive) UpdateMergerMusicDuringMeme();
         return _memePreview.IsActive;
     }
 
@@ -290,9 +291,17 @@ public partial class VideoMergerWindow
 
     private readonly Services.FreezeSoundPreview _freezeSound = new();
 
-    internal const string? MergerFreezeLoudnessPath = null;
+    private string? MergerFreezeLoudnessPath(int clipIndex) =>
+        clipIndex >= 0 && clipIndex < _timeline.Clips.Count ? _timeline.Clips[clipIndex].Path : null;
 
-    private double MergerGameBalance() => _musicResult?.VideoVolume ?? 1.0;
+    private void MeasureMergerFreezeLoudness(MergeEdl edl)
+    {
+        string ffmpeg = FreeVideoStudio.Core.Infrastructure.BinaryPathResolver.Resolve("ffmpeg.exe", "backend", "binaries");
+        foreach (var clip in edl.Clips)
+            if (clip.Effects.Freezes.Count > 0) VideoLoudnessCache.EnsureAsync(ffmpeg, clip.Path).Forget();
+    }
+
+    private double MergerGameBalance() => _previewMuted ? 0.0 : _musicResult?.VideoVolume ?? 1.0;
 
     private double PreviewOutputSec(double merged)
     {

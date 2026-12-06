@@ -339,7 +339,7 @@ public partial class MainWindow
             }
         }
 
-        PlayUiSound();
+        UiSoundEffect.PlayMark();
         ShowTacticalFeedback($"🏁 {TimeSpan.FromSeconds(time):mm\\:ss\\.ff}");
         ShowTimelineGlow(_trimStartMs, Avalonia.Media.Brushes.SeaGreen);
         UpdateTimelineMarkers();
@@ -384,7 +384,7 @@ public partial class MainWindow
             }
         }
 
-        PlayUiSound();
+        UiSoundEffect.PlayMark();
         ShowTacticalFeedback($"🏁 {TimeSpan.FromSeconds(time):mm\\:ss\\.ff}");
         ShowTimelineGlow(_trimEndMs, Avalonia.Media.Brushes.SeaGreen);
         UpdateTimelineMarkers();

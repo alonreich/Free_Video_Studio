@@ -34,11 +34,18 @@ public static class ProjectSerializer
 
     private const string KeyHudToggles = "hud_toggles";
 
+    private const string KeyThumbnail = "thumbnail";
+
+    private const string KeyFades = "fades";
+
+    private const string KeyAudioTrack = "audio_track";
+
     private static readonly HashSet<string> KnownKeys = new(StringComparer.Ordinal)
     {
         KeyFormat, KeySchema, KeyTitle, KeyCreated, KeyModified, KeySource, KeyBaseSpeed,
         KeyCutStart, KeyTrimmed, KeySegments, KeyCuts, KeyMemes, KeyAudio, KeyExport,
         KeyMask, KeyMerge, KeyCaptions, KeyFreeze, KeyOverlayText, KeyHudToggles,
+        KeyThumbnail, KeyFades, KeyAudioTrack,
     };
 
     public static JsonObject Write(ProjectDocument doc)
@@ -78,6 +85,9 @@ public static class ProjectSerializer
         root[KeyTrimmed] = doc.TrimmedDurationMs;
         root[KeyFreeze] = new JsonObject { ["time_ms"] = doc.FreezeTimeMs, ["duration_s"] = doc.FreezeDurationS };
         root[KeyOverlayText] = doc.OverlayText ?? string.Empty;
+        if (doc.ThumbnailMs >= 0) root[KeyThumbnail] = new JsonObject { ["time_ms"] = doc.ThumbnailMs };
+        if (doc.EnableFade is bool fades) root[KeyFades] = fades;
+        if (doc.Source.AudioTrack is int track && track >= 0) root[KeyAudioTrack] = track;
         if (doc.HudToggles is { Count: > 0 } toggles)
         {
             var togglesObj = new JsonObject();
@@ -242,6 +252,7 @@ public static class ProjectSerializer
             Fps = ReadDouble(sourceObj, "fps", 0),
             SizeBytes = ReadLong(sourceObj, "size_bytes", 0),
             ModifiedUtcSeconds = ReadLong(sourceObj, "modified_utc_seconds", 0),
+            AudioTrack = ReadInt(root, KeyAudioTrack, -1) is int track && track >= 0 ? track : null,
         };
 
         List<SpeedSegment> segments = new();
@@ -380,6 +391,8 @@ public static class ProjectSerializer
         JsonObject? freezeObj = root[KeyFreeze] as JsonObject;
         double freezeMs = ReadDouble(freezeObj, "time_ms", -1);
         double freezeSec = ReadDouble(freezeObj, "duration_s", 1.0);
+        double thumbnailMs = ReadDouble(root[KeyThumbnail] as JsonObject, "time_ms", -1);
+        bool? fades = root[KeyFades] is JsonValue fadeValue && fadeValue.TryGetValue(out bool fadeOn) ? fadeOn : null;
 
         return ProjectDocumentRepair.Normalize(new ProjectDocument
         {
@@ -397,6 +410,8 @@ public static class ProjectSerializer
             FreezeDurationS = double.IsFinite(freezeSec) && freezeSec > 0 ? freezeSec : 1.0,
             OverlayText = ReadString(root, KeyOverlayText, string.Empty) ?? string.Empty,
             HudToggles = ReadHudToggles(root[KeyHudToggles] as JsonObject),
+            ThumbnailMs = double.IsFinite(thumbnailMs) && thumbnailMs >= 0 ? thumbnailMs : -1,
+            EnableFade = fades,
             Segments = segments,
             Cuts = cuts,
             Memes = memes,

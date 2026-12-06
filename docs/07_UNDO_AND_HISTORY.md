@@ -102,13 +102,13 @@ them forty snapshots of how it was made. It belongs in a sidecar keyed to the pr
 **UNDO_24 — the sidecar (`UndoSidecarStore`).** Keyed by a hash of the project's full path, fingerprinted against the
 document it describes, capped at `MaxEntries` on write and on restore, wired to project open and save. A history that
 belongs to a different version of the project is discarded, never replayed: replaying it would walk the user into a
-document that never existed on this timeline.
+document that never existed on this timeline. **QAFIX_04 (2026-12-06, QA #4):** the fingerprint is `ProjectSession.HistoryFingerprint` = `v2|` + SHA-256 of the WHOLE saved document (`ProjectSerializer.Write(Read(Write(doc)))` without `created_utc` / `modified_utc`, so the saved and the re-opened document hash the same). It used to cover only the source, the marks and the list COUNTS, so a project replaced by another version with the same counts (another title, other cut times) restored the other version's undo. Sidecars written before this have the old format and are simply not restored once. Computed on the I/O queue, never on the dispatcher.
 
 **AUTOSAVEBG_01 — sidecar writes from autosave are off the UI thread.** Autosave copies
 `UndoEntries` / `RedoEntries` to arrays on the UI thread (entries are immutable, so the copy is a
 snapshot) and serialises them via the `UndoSidecarStore.Save(path, fingerprint, undo, redo)`
-overload on the thread pool — never the live `UndoStack`. The fingerprint is still taken from
-`history.Current`, matching the explicit-save path and the check `OpenAsync` performs.
+overload on the thread pool — never the live `UndoStack`. The fingerprint is taken from the written
+snapshot on the thread pool (QAFIX_04), matching the explicit-save path and the check `OpenAsync` performs.
 
 ---
 

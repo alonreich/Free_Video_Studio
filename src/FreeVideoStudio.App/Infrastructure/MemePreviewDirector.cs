@@ -247,7 +247,7 @@ public sealed class MemePreviewDirector
             else if (GainDbFor(meme.FilePath) is double gainDb && Math.Abs(gainDb) > 0.05
                      && double.TryParse(_savedVolume, NumberStyles.Float, CultureInfo.InvariantCulture, out double vol))
             {
-                double target = Math.Clamp(vol * Math.Pow(10, gainDb / 20.0), 0, 400);
+                double target = MemeVolume(vol, gainDb);
                 await SafeSet(ipc, "volume-max", "400");
                 await SafeSet(ipc, "volume", target.ToString("0.##", CultureInfo.InvariantCulture));
             }
@@ -340,6 +340,9 @@ public sealed class MemePreviewDirector
         CurrentPhase = Phase.Returning;
         await ReturnToSourceAsync(ipc);
     }
+
+    internal static double MemeVolume(double playerVolume, double gainDb) =>
+        Math.Clamp(playerVolume * Math.Pow(10, gainDb / 60.0), 0, 400);
 
     private double? GainDbFor(string memePath)
     {

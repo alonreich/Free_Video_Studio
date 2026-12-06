@@ -192,7 +192,7 @@ public sealed class MergeEditorSource
                     _ => clip.ToMergedMs(m.AtUs),
                 };
                 memes.Add(new MemePlacement(m.FilePath, at / 1000.0, m.DurationSec, m.Id,
-                    m.Mode, m.Corner, m.Size, m.PlaySound, m.ClipInSec, m.PosX, m.PosY, m.Animation, m.Transition));
+                    m.Mode, m.Corner, m.Size, m.PlaySound, m.ClipInSec, m.PosX, m.PosY, m.Animation, m.Transition, m.MusicContinues));
             }
         }
         ExtraFreezes = Math.Max(0, freezes - 1);
@@ -251,7 +251,7 @@ public sealed class MergeEditorSource
                 _ => clip.ToSourceUs(at),
             };
             memes[i].Add(new EdlMeme(m.Id, m.FilePath, placement, atUs, m.DurationSec,
-                m.Mode, m.Corner, m.Size, m.PlaySound, m.ClipInSec, m.PosX, m.PosY, m.Animation, m.Transition));
+                m.Mode, m.Corner, m.Size, m.PlaySound, m.ClipInSec, m.PosX, m.PosY, m.Animation, m.Transition, m.MusicContinues));
         }
 
         var clips = new List<EdlClip>(edl.Clips);

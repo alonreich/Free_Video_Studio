@@ -91,7 +91,7 @@ public partial class MainWindow
         {
             RuntimeLog.Fail("UI", $"Video preview initialization failed. {ex}");
             ShowTacticalFeedback("Video preview unavailable on this hardware.");
-            PlayUiSound();
+            UiSoundEffect.PlayWarning();
             return;
         }
 
@@ -116,7 +116,7 @@ public partial class MainWindow
         {
             RuntimeLog.Fail("UI", "Video preview stays unavailable: the previous preview could not be proven shut down. Restart the app to restore it.");
             ShowTacticalFeedback("Video preview unavailable. Restart the app to restore it.");
-            PlayUiSound();
+            UiSoundEffect.PlayWarning();
             return;
         }
         var old = _videoHost;

@@ -321,6 +321,20 @@ public partial class MainWindow
         _mixGate.Reset();
     }
 
+    internal const string SignatureMemoTag = "MIXSIGMEMO_01";
+
+    private readonly Infrastructure.FileLengthMemo _takeLengths = new();
+    private (FreeVideoStudio.Core.Media.CaptionTrack? Track, string? Text) _narrationSignature;
+
+    private string? NarrationSignatureMemo(FreeVideoStudio.Core.Media.CaptionTrack? track)
+    {
+        var memo = _narrationSignature;
+        if (track != null && ReferenceEquals(memo.Track, track)) return memo.Text;
+        string? text = Services.NarrationService.Signature(track);
+        _narrationSignature = (track, text);
+        return text;
+    }
+
     private string? PreviewMixSignature()
     {
         if (string.IsNullOrEmpty(_loadedVideoPath) || _loadedVideoDurationMs <= 0) return null;
@@ -332,7 +346,7 @@ public partial class MainWindow
         var vo = _voiceOverResult;
         string? legacyMeme = SelectedLegacyMemeFile();
         bool hasVo = vo != null && (vo.VoiceOverTakes.Count > 0 || !string.IsNullOrEmpty(vo.VoiceOverWavPath));
-        string? narration = Services.NarrationService.Signature(_viewModel.CaptionTrack);
+        string? narration = NarrationSignatureMemo(_viewModel.CaptionTrack);
         var exportSegments = BuildExportSpeedSegments();
         if (!PreviewMixPolicy.NeedsRenderedMix(music != null, hasVo || narration != null, _memePlacements.Count > 0 || legacyMeme != null, tamer,
                 _baseSpeed, exportSegments?.Select(s => s.Speed))) return null;
@@ -370,8 +384,7 @@ public partial class MainWindow
               .Append(vo.VoiceOverStartTimestampSec.ToString("F3", ci));
             foreach (var t in vo.VoiceOverTakes)
             {
-                long len = 0;
-                try { len = new FileInfo(t.Path).Length; } catch (Exception ex) { RuntimeLog.Swallowed(ex); }
+                long len = _takeLengths.Get(t.Path, Environment.TickCount64);
                 sb.Append(';').Append(t.Path).Append('@').Append(t.StartSec.ToString("F3", ci))
                   .Append('+').Append(t.OutputOffsetSec.ToString("F6", ci)).Append('#').Append(len)
                   .Append("g").Append(VoiceOverLevel.Clamp(t.Gain).ToString("R", ci));
