@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text.Json.Nodes;
 using FreeVideoStudio.App.Abstractions;
 using FreeVideoStudio.App.Controls;
 using FreeVideoStudio.App.ViewModels;
@@ -94,7 +95,13 @@ public sealed class ProjectSession
 
     private bool _dirty;
 
-    public bool IsDirty => _dirty && HasUnsavedWorkSafely();
+    public bool IsDirty => _dirty && (HasUnsavedWorkSafely() || DiffersFromSavedFile());
+
+    private ProjectDocument? _savedDocument;
+
+    private JsonObject? _unknownFields;
+
+    private DateTimeOffset? _createdUtc;
 
     public bool CanUndo => _history?.CanUndo == true;
     public bool CanRedo => _history?.CanRedo == true;
@@ -118,6 +125,9 @@ public sealed class ProjectSession
         _sessionGeneration++;
         CurrentPath = null;
         _dirty = false;
+        _savedDocument = null;
+        _unknownFields = null;
+        _createdUtc = null;
         _history = new UndoStack<ProjectDocument>(Capture());
         _history.Changed += (_, _) => Raise();
         Raise();
@@ -146,6 +156,8 @@ public sealed class ProjectSession
         Raise();
     }
 
+    public event Action<bool>? HistoryStepped;
+
     public void Undo()
     {
         if (_history is null) return;
@@ -158,6 +170,7 @@ public sealed class ProjectSession
         }
 
         Apply(previous);
+        HistoryStepped?.Invoke(true);
         _notifier.Notify($"Undid: {_history.NextRedoLabel ?? "last change"} — Ctrl+Y to redo", NoticeKind.Info);
     }
 
@@ -173,6 +186,7 @@ public sealed class ProjectSession
         }
 
         Apply(next);
+        HistoryStepped?.Invoke(false);
         _notifier.Notify($"Redid: {_history.NextUndoLabel ?? "last change"}", NoticeKind.Info);
     }
 
@@ -263,6 +277,12 @@ public sealed class ProjectSession
         if (check == SourceIntegrity.Missing)
         {
             string? located = await LocateMovedVideoAsync(document.Source.FilePath);
+            if (navigation != _navigationGeneration || session != _sessionGeneration || generation != _editGeneration)
+            {
+                _notifier.Notify("The editor changed while you were choosing the video, so the project was not opened and your edit is kept. Open it again when you are ready.", NoticeKind.Warning);
+                RuntimeLog.Info("PROJECT", "QAFIX_03: an edit landed while the relink picker was open; opening stopped.");
+                return false;
+            }
             if (located is not null)
             {
                 SourceClip old = document.Source;
@@ -292,9 +312,13 @@ public sealed class ProjectSession
         string? previousVideo = _viewModel.LoadedVideoPath;
         _viewModel.LoadedVideoPath = document.Source.FilePath;
         if (document.Source.DurationMs > 0) _viewModel.Timeline.LoadedVideoDurationMs = document.Source.DurationMs;
+        _unknownFields = document.UnknownFields;
+        _createdUtc = document.CreatedUtc;
+        FreeVideoStudio.Core.Media.AudioTrackChoice.Set(document.Source.FilePath, document.Source.AudioTrack);
         Apply(document);
         ReportLoadRepairs(document);
         CurrentPath = chosen;
+        _savedDocument = document;
         _dirty = relinked;
         _history = new UndoStack<ProjectDocument>(document);
         _history.Changed += (_, _) => Raise();
@@ -356,12 +380,12 @@ public sealed class ProjectSession
         long generation = _editGeneration, session = _sessionGeneration;
         ProjectDocument snapshot = Capture(forExplicitSave: false);
 
-        string? fingerprint = null;
+        bool withHistory = false;
         UndoEntry<ProjectDocument>[]? undo = null;
         UndoEntry<ProjectDocument>[]? redo = null;
         if (_history is { } history)
         {
-            fingerprint = HistoryFingerprint(snapshot);
+            withHistory = true;
             undo = history.UndoEntries.ToArray();
             redo = history.RedoEntries.ToArray();
         }
@@ -372,7 +396,7 @@ public sealed class ProjectSession
         Task<ProjectIoResult> io = EnqueueIo(() =>
         {
             ProjectIoResult result = SaveSnapshot(snapshot, savePath);
-            if (result.Success && fingerprint is not null) _sidecar.Save(savePath, fingerprint, undo!, redo!);
+            if (result.Success && withHistory) _sidecar.Save(savePath, HistoryFingerprint(snapshot), undo!, redo!);
             return result;
         });
         _autosaveIo = io;
@@ -385,7 +409,7 @@ public sealed class ProjectSession
 
             void Finish()
             {
-                try { CompleteAutosave(result, savePath, generation, session); }
+                try { CompleteAutosave(result, savePath, generation, session, snapshot); }
                 catch (Exception ex) { RuntimeLog.Swallowed(ex); }
                 finally { completion.TrySetResult(); }
             }
@@ -404,7 +428,7 @@ public sealed class ProjectSession
           + "Your other edits opened unchanged.");
     }
 
-    private void CompleteAutosave(ProjectIoResult result, string savePath, long generation, long session)
+    private void CompleteAutosave(ProjectIoResult result, string savePath, long generation, long session, ProjectDocument snapshot)
     {
         if (!result.Success)
         {
@@ -417,6 +441,7 @@ public sealed class ProjectSession
         if (session != _sessionGeneration || generation != _editGeneration) return;
         if (!string.Equals(CurrentPath, savePath, StringComparison.OrdinalIgnoreCase)) return;
 
+        _savedDocument = snapshot;
         _dirty = false;
         Raise();
     }
@@ -451,9 +476,12 @@ public sealed class ProjectSession
 
         _sessionGeneration++;
         _probedSource = (document.Source.FilePath, document.Source.SizeBytes, document.Source.ModifiedUtcSeconds);
+        _unknownFields = document.UnknownFields;
+        _createdUtc = document.CreatedUtc;
         Apply(document);
         ReportLoadRepairs(document);
         CurrentPath = null;
+        _savedDocument = null;
         _dirty = false;
         _history = new UndoStack<ProjectDocument>(document);
         _history.Changed += (_, _) => Raise();
@@ -506,10 +534,22 @@ public sealed class ProjectSession
         }
         catch (Exception ex)
         {
-            _faults.Recoverable("PROJECT", $"HasUnsavedWork check failed, assuming nothing to save: {ex.Message}", ex);
+            _faults.Recoverable("PROJECT", $"{WorkCheckTag}: the unsaved-work check failed, so the editor treats the edit as unsaved: {ex.Message}", ex);
             global::FreeVideoStudio.App.RuntimeLog.Swallowed(ex);
-            return false;
+            return true;
         }
+    }
+
+    public const string WorkCheckTag = "QAFIX_08";
+
+    public const string SavedFileTag = "QAFIX_01";
+
+    private bool DiffersFromSavedFile()
+    {
+        if (CurrentPath is null || _savedDocument is null || _history is null) return false;
+        if (_viewModel.ExportedCleanSinceLastEdit) return false;
+        ProjectDocument current = _history.Current;
+        return !current.Equals(_savedDocument with { Source = current.Source });
     }
 
     public ProjectDocument Capture() => Capture(forExplicitSave: false);
@@ -569,6 +609,10 @@ public sealed class ProjectSession
             FreezeDurationS = timeline.FreezeDurationS,
             OverlayText = _viewModel.OverlayText ?? string.Empty,
             HudToggles = _viewModel.HudToggles.Count > 0 ? _viewModel.HudToggleState : null,
+            ThumbnailMs = timeline.IsThumbnailSet && double.IsFinite(timeline.ThumbnailPosMs) && timeline.ThumbnailPosMs >= 0 ? timeline.ThumbnailPosMs : -1,
+            EnableFade = _viewModel.IsEnableFade,
+            UnknownFields = _unknownFields,
+            CreatedUtc = _createdUtc ?? _clock.UtcNow,
             Title = string.IsNullOrWhiteSpace(path) ? "Untitled" : Path.GetFileNameWithoutExtension(path),
             ModifiedUtc = _clock.UtcNow,
         };
@@ -603,12 +647,22 @@ public sealed class ProjectSession
             timeline.FreezeDurationS = document.FreezeDurationS;
             _viewModel.OverlayText = document.OverlayText ?? string.Empty;
             _viewModel.ApplyHudToggleState(document.HudToggles);
+            if (document.ThumbnailMs >= 0)
+            {
+                timeline.ThumbnailPosMs = document.ThumbnailMs;
+                timeline.IsThumbnailSet = true;
+            }
+            else
+            {
+                timeline.IsThumbnailSet = false;
+            }
+            if (document.EnableFade is bool fades) _viewModel.IsEnableFade = fades;
 
             _viewModel.IsPortraitMode = document.Export.PortraitMode;
             if (document.Export.QualityIndex >= 0)
                 _viewModel.QualitySliderValue = document.Export.QualityIndex;
 
-            _viewModel.IsMusicActive = !string.IsNullOrWhiteSpace(document.Audio.MusicFilePath);
+            _viewModel.IsMusicActive = !string.IsNullOrWhiteSpace(document.Audio.MusicFilePath) || document.Audio.MusicSongs.Count > 0;
             _viewModel.MusicWizardResult = document.Audio.MusicSongs.Count > 0
                 ? MusicResultFromProject(document.Audio)
                 : !string.IsNullOrWhiteSpace(document.Audio.MusicFilePath)
@@ -648,6 +702,7 @@ public sealed class ProjectSession
         else
         {
             timeline.TrimStartMs = 0;
+            timeline.IsTrimStartSet = false;
         }
 
         if (document.TrimmedDurationMs > 0.001)
@@ -754,6 +809,7 @@ public sealed class ProjectSession
             FilePath = path, DurationMs = durationMs, Width = width, Height = height, Fps = fps,
             SizeBytes = matches ? cached!.Value.Size : 0,
             ModifiedUtcSeconds = matches ? cached!.Value.Modified : 0,
+            AudioTrack = FreeVideoStudio.Core.Media.AudioTrackChoice.Get(path),
         };
     }
 
@@ -834,6 +890,7 @@ public sealed class ProjectSession
             _publishedSequence = sequence;
             CurrentPath = saved.Result.Path;
             _probedSource = (saved.Document.Source.FilePath, saved.Document.Source.SizeBytes, saved.Document.Source.ModifiedUtcSeconds);
+            _savedDocument = saved.Document;
             if (generation == _editGeneration) _dirty = false;
             _lastAutosaveUtc = _clock.UtcNow;
             Raise();
@@ -885,9 +942,16 @@ public sealed class ProjectSession
         return stem + ProjectDocument.FileExtension;
     }
 
-    private static string HistoryFingerprint(ProjectDocument document)
-        => string.Create(System.Globalization.CultureInfo.InvariantCulture,
-            $"{document.Source.FilePath}|{document.Source.SizeBytes}|{document.Source.ModifiedUtcSeconds}|{document.SourceCutStartMs:F3}|{document.TrimmedDurationMs:F3}|{document.Segments.Count}|{document.Cuts.Count}|{document.Memes.Count}");
+    public const string HistoryFingerprintTag = "QAFIX_04";
+
+    internal static string HistoryFingerprint(ProjectDocument document)
+    {
+        JsonObject written = ProjectSerializer.Write(ProjectSerializer.Read(ProjectSerializer.Write(document), out _) ?? document);
+        written.Remove("modified_utc");
+        written.Remove("created_utc");
+        byte[] hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(written.ToJsonString()));
+        return "v2|" + Convert.ToHexString(hash);
+    }
 
     private ProjectMask? ReadLiveMaskSafely()
         => _faults.GuardValue<ProjectMask?>(

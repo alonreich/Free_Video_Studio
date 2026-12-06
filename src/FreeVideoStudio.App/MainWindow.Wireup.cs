@@ -348,7 +348,7 @@ public partial class MainWindow
                 if (string.IsNullOrWhiteSpace(_loadedVideoPath))
                 {
                     ShowTacticalFeedback("Load a video first!");
-                    PlayUiSound();
+                    UiSoundEffect.PlayWarning();
                     return;
                 }
 

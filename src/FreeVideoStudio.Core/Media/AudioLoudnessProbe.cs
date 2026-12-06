@@ -30,21 +30,23 @@ public static class AudioLoudnessProbe
         string inputPath,
         CancellationToken cancellationToken = default,
         double segmentStartSec = 0.0,
-        double segmentDurationSec = 0.0)
+        double segmentDurationSec = 0.0,
+        int? audioTrack = null)
     {
         if (string.IsNullOrWhiteSpace(inputPath) || !File.Exists(inputPath)) return null;
+        string trackKey = audioTrack is int pinned ? pinned.ToString(CultureInfo.InvariantCulture) : "auto" + AudioTrackChoice.MpvAid(inputPath);
 
         string cacheKey;
         try
         {
             var fi = new FileInfo(inputPath);
             cacheKey = string.Create(CultureInfo.InvariantCulture,
-                $"{fi.FullName}|{fi.Length}|{fi.LastWriteTimeUtc.Ticks}|{segmentStartSec:F3}|{segmentDurationSec:F3}");
+                $"{fi.FullName}|{fi.Length}|{fi.LastWriteTimeUtc.Ticks}|{segmentStartSec:F3}|{segmentDurationSec:F3}|a{trackKey}");
             lock (Cache) { if (Cache.TryGetValue(cacheKey, out var hit)) return hit; }
         }
         catch (Exception ex) { CoreLogger.Swallowed(ex); cacheKey = ""; }
 
-        var measured = await MeasureUncachedAsync(ffmpegPath, inputPath, cancellationToken, segmentStartSec, segmentDurationSec).ConfigureAwait(false);
+        var measured = await MeasureUncachedAsync(ffmpegPath, inputPath, cancellationToken, segmentStartSec, segmentDurationSec, audioTrack).ConfigureAwait(false);
         if (measured != null && cacheKey.Length > 0)
         {
             lock (Cache)
@@ -56,6 +58,21 @@ public static class AudioLoudnessProbe
         return measured;
     }
 
+    private static async Task<(int Track, int Channels)> ProbeTrackAsync(string ffmpegPath, string inputPath, int? pinnedTrack, CancellationToken token)
+    {
+        try
+        {
+            string ffprobe = Path.Combine(Path.GetDirectoryName(ffmpegPath) ?? "", "ffprobe.exe");
+            var probe = await MediaMetadataProbe.ProbeAsync(ffprobe, inputPath, TimeSpan.FromSeconds(10), token).ConfigureAwait(false);
+            var streams = AudioStreamInfo.FromProbe(probe.Data);
+            if (streams.Count == 0) return (0, 0);
+            int track = pinnedTrack is int p ? Math.Clamp(p, 0, streams.Count - 1) : AudioTrackChoice.Resolve(inputPath, streams);
+            return (track, streams[track].Channels);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+        catch (Exception ex) { CoreLogger.Swallowed(ex); return (Math.Max(0, pinnedTrack ?? 0), 0); }
+    }
+
     private static readonly Dictionary<string, LoudnessReading> Cache = new(StringComparer.OrdinalIgnoreCase);
 
     private static async Task<LoudnessReading?> MeasureUncachedAsync(
@@ -63,8 +80,10 @@ public static class AudioLoudnessProbe
         string inputPath,
         CancellationToken cancellationToken,
         double segmentStartSec,
-        double segmentDurationSec)
+        double segmentDurationSec,
+        int? pinnedTrack)
     {
+        var (audioTrack, channels) = await ProbeTrackAsync(ffmpegPath, inputPath, pinnedTrack, cancellationToken).ConfigureAwait(false);
         bool useSegment = segmentDurationSec >= MinSegmentSec && segmentStartSec >= 0;
 
         Process? process = null;
@@ -86,7 +105,11 @@ public static class AudioLoudnessProbe
             args.AddRange(new[]
             {
                 "-i", inputPath,
-                "-af", "loudnorm=print_format=json",
+            });
+            args.AddRange(new[] { "-map", $"0:a:{audioTrack}?" });
+            args.AddRange(new[]
+            {
+                "-af", AudioLayout.Prefix(channels) + "loudnorm=print_format=json",
                 "-vn", "-sn", "-dn",
                 "-f", "null", "-"
             });
@@ -127,6 +150,11 @@ public static class AudioLoudnessProbe
             {
                 CoreLogger.Debug("LoudnessProbe", "No parsable loudnorm JSON block in the output.");
                 return null;
+            }
+            if (channels <= 0 && AudioLayout.FirstAudioIsMono(stdErr))
+            {
+                reading = reading with { IntegratedLufs = reading.IntegratedLufs + AudioLayout.MonoLoudnessOffsetLu };
+                CoreLogger.Info("LoudnessProbe", $"{AudioLayout.Tag}: mono source measured as it plays (both speakers), +{AudioLayout.MonoLoudnessOffsetLu:F2} LU.");
             }
 
             CoreLogger.Info("LoudnessProbe",

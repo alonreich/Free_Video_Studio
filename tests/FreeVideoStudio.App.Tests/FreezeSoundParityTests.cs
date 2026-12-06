@@ -27,9 +27,9 @@ public sealed class FreezeSoundParityTests
     public void VideoMergerPreview_PlaysTheSoundOnEveryFreezeHold_AndCutsTheTailAtTheClipEnd()
     {
         string merger = Read("FreeVideoStudio.App", "VideoMergerWindow.EdlPreview.cs");
-        Assert.Matches(new Regex(@"if \(step\.Kind == PreviewStepKind\.Freeze\)\s*_freezeSound\.PlayHold\(step\.HoldSec, MergerFreezeLoudnessPath, MergerGameBalance\(\),\s*plan\.ClipBodyOutputEndSec\(step\.ClipIndex\) - \(step\.OutputStartSec \+ step\.HoldSec\)\);"), merger);
+        Assert.Matches(new Regex(@"if \(step\.Kind == PreviewStepKind\.Freeze\)\s*_freezeSound\.PlayHold\(step\.HoldSec, MergerFreezeLoudnessPath\(step\.ClipIndex\), MergerGameBalance\(\),\s*plan\.ClipBodyOutputEndSec\(step\.ClipIndex\) - \(step\.OutputStartSec \+ step\.HoldSec\)\);"), merger);
         Assert.Contains("if (!resume) _freezeSound.Stop();", merger);
-        Assert.Contains("internal const string? MergerFreezeLoudnessPath = null;", merger);
+        Assert.Contains("clipIndex >= 0 && clipIndex < _timeline.Clips.Count ? _timeline.Clips[clipIndex].Path : null;", merger);
         Assert.Contains("_freezeSound.SetGameBalance(MergerGameBalance());", Read("FreeVideoStudio.App", "VideoMergerWindow.VolumeSync.cs"));
         Assert.Contains("_freezeSound.Dispose();", Read("FreeVideoStudio.App", "VideoMergerWindow.axaml.cs"));
     }
@@ -95,10 +95,12 @@ public sealed class FreezeSoundParityTests
     }
 
     [Fact]
-    public void MergeMode_UsesTheDefaultLevel_LikeTheVideoMergerExport()
+    public void MergeMode_LevelsTheSoundToTheFrozenClip_LikeTheVideoMergerExport()
     {
-        Assert.Contains("private string? FreezeLoudnessPath => IsMergeMode ? null : _edit.VideoPath;", Read("FreeVideoStudio.App", "GranularSpeedEditorWindow.axaml.cs"));
-        Assert.DoesNotContain("freezeVideoLufs", Read("FreeVideoStudio.Core", "Media", "MergeClipGraph.cs"));
+        string editor = Read("FreeVideoStudio.App", "GranularSpeedEditorWindow.axaml.cs");
+        Assert.Contains("_mergeSource is { Clips.Count: > 0 } src && _edit.FreezeTimeMs >= 0 ? src.Clips[src.ClipAt(_edit.FreezeTimeMs)].Path : null;", editor);
+        Assert.Matches(new Regex(@"EnsureFreezeLoudness\(\);\s*_freezeSound\.PlayHold\(_edit\.FreezeDurationS, FreezeLoudnessPath,"), editor);
+        Assert.Contains("freezeVideoLufs: freezeVideoLufs", Read("FreeVideoStudio.Core", "Media", "MergeClipGraph.cs"));
     }
 
     [Fact]

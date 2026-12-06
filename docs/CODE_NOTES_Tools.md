@@ -693,7 +693,7 @@ Walks up from `start` looking for the repository root, identified by the
 sentinel file itself. Lets the tool be run from anywhere — a wrong working directory used to
 present as every sentinel reporting [no-file] at once.
 
-## tools/AiBakeOff/Program.cs
+## developer_tools/AiBakeOff/Program.cs
 
 ### Program — AIBAKEOFF_01 (line 14)
 

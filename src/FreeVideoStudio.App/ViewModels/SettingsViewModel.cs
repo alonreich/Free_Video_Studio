@@ -131,6 +131,28 @@ public sealed partial class SettingsViewModel : ViewModelBase
             OnPropertyChanged(); OnPropertyChanged(nameof(UiSoundVolumeLabel));
         }
     }
+    public IReadOnlyList<string> UiSoundStyleLabels { get; } = new[] { "Current", "Soft", "Crisp" };
+
+    public UiSoundStyle SelectedUiSoundStyle => UiSoundEffect.ParseStyle(_p.UiSoundStyle);
+
+    public int UiSoundStyleIndex
+    {
+        get => (int)SelectedUiSoundStyle;
+        set
+        {
+            if (value < 0 || value >= UiSoundStyleLabels.Count || value == UiSoundStyleIndex) return;
+            _p.UiSoundStyle = ((UiSoundStyle)value).ToString();
+            OnPropertyChanged();
+            UiSoundEffect.PlayCuePreview(UiCue.Click, SelectedUiSoundStyle, (int)UiSoundVolume);
+        }
+    }
+
+    private IReadOnlyList<UiSoundCueRow>? _uiSoundCues;
+
+    public IReadOnlyList<UiSoundCueRow> UiSoundCues => _uiSoundCues ??= UiSoundEffect.Catalog
+        .Select(c => new UiSoundCueRow(c.Cue, c.Label, c.When, () => UiSoundEffect.PlayCuePreview(c.Cue, SelectedUiSoundStyle, (int)UiSoundVolume)))
+        .ToList();
+
     public string UiSoundVolumeLabel => _p.UiSoundsEnabled && _p.UiSoundVolume > 0 ? $"{_p.UiSoundVolume}%" : "Off";
 
     public int EncoderIndex
@@ -763,6 +785,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
             case SettingsSection.Sound:
                 to.UiSoundsEnabled = from.UiSoundsEnabled;
                 to.UiSoundVolume = Math.Clamp(from.UiSoundVolume, 0, 100);
+                to.UiSoundStyle = UiSoundEffect.ParseStyle(from.UiSoundStyle).ToString();
                 to.FreezeSound = FreezeSoundEffect.NameOf(FreezeSoundEffect.Parse(from.FreezeSound));
                 to.PeakFlatteningPrompt = from.PeakFlatteningPrompt;
                 to.Defaults.AutoSpikeFlattening = from.Defaults.AutoSpikeFlattening;
@@ -1021,6 +1044,21 @@ public sealed class EncoderChoiceItem : ViewModelBase
     public bool IsFound { get => _isFound; set { if (SetProperty(ref _isFound, value)) OnPropertyChanged(nameof(Display)); } }
     public string Display => _isFound ? Label : Label + " (not available on this PC)";
     public override string ToString() => Display;
+}
+
+public sealed class UiSoundCueRow
+{
+    public UiSoundCueRow(UiCue cue, string label, string when, Action play)
+    {
+        Cue = cue; Label = label; When = when; Play = new RelayCommand(play);
+    }
+
+    public UiCue Cue { get; }
+    public string Label { get; }
+    public string When { get; }
+    public System.Windows.Input.ICommand Play { get; }
+    public string PlayName => $"Play the {Label} sound";
+    public string PlayTip => $"Hear the {Label} sound in the chosen style.";
 }
 
 public sealed class KeyBindRowViewModel : ViewModelBase

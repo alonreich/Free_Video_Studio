@@ -15,6 +15,10 @@ public sealed record PreviewFidelityInputs
     public bool CornerMemeBeyondPreviewFrames { get; init; }
     public bool CornerMemeSoundNotPreviewed { get; init; }
     public bool MemeTransitionNotPreviewed { get; init; }
+    public bool MusicDuckingNotPreviewed { get; init; }
+    public bool LimiterNotPreviewed { get; init; }
+    public bool ClipLevelsNotPreviewed { get; init; }
+    public bool MemeLevelsNotPreviewed { get; init; }
 }
 
 public static class PreviewFidelity
@@ -26,6 +30,11 @@ public static class PreviewFidelity
     public const string CornerFrames = "corner-frames";
     public const string CornerSound = "corner-sound";
     public const string MemeTransitionCode = "meme-transition";
+    public const string MusicDucking = "music-ducking";
+    public const string Limiter = "limiter";
+    public const string ClipLevels = "clip-levels";
+    public const string MemeLevels = "meme-levels";
+    public const string AudioTag = "PREVIEWFIDELITY_AUDIO_01";
 
     public static IReadOnlyList<PreviewFidelityIssue> Evaluate(PreviewFidelityInputs i)
     {
@@ -57,6 +66,22 @@ public static class PreviewFidelity
         if (i.MemeTransitionNotPreviewed)
             list.Add(new(MemeTransitionCode,
                 "A full-screen meme fades or zooms in the export; this preview simply cuts to it."));
+
+        if (i.MusicDuckingNotPreviewed)
+            list.Add(new(MusicDucking,
+                "Music is not lowered under loud game moments or voices in this preview; the export does it."));
+
+        if (i.LimiterNotPreviewed)
+            list.Add(new(Limiter,
+                "Sudden loud spikes are not tamed in this preview; the export's peak limiter evens them out."));
+
+        if (i.ClipLevelsNotPreviewed)
+            list.Add(new(ClipLevels,
+                "Clips play at their own loudness here; the export evens out their levels."));
+
+        if (i.MemeLevelsNotPreviewed)
+            list.Add(new(MemeLevels,
+                "Meme sound plays at its own level here; the export matches it to the gameplay loudness."));
 
         return list;
     }

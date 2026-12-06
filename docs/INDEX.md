@@ -47,7 +47,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   AiZoomReviewPanel.cs                       04 UI-AIZOOM (AIREVIEWPANEL_01)
   AiZoomPreviewModalWindow.cs                04 UI-AIZOOM (AIPREVIEW_01)
 ⚠ AiTrajectorySmoother.cs                    01 03
-  AGENTS.md                                  GOV | README.md §0 (pointer only, ONBOARD_01)
+  AGENTS.md                                  GOV | README.md §0 (owner-maintained agent rules; README.md is the full rulebook, ONBOARD_01)
   project_structure.txt                      GOV | README.md §0 (pointer only, ONBOARD_01)
   README.md                                  GOV | GOV-START (single entry point: rules, invariants, domain table)
   REPO_MAP.md                                GOV | GOV-REPOMAP-FILE (repository map)
@@ -170,6 +170,17 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   RenderedMixGate.cs                         02
 ⚠ FreezeSoundEffect.cs                       02 AUD-FREEZESFX (FREEZESFX_05) | 03
   FreezeSoundPreview.cs                      02
+⚠ AudioLayout.cs                            02 AUD-LAYOUT (AUDIOLAYOUT_01) | 03 FFM-AUDIOLAYOUT
+  AudioStreamInfo.cs                         02 AUD-LAYOUT (AUDIOTRACK_01)
+⚠ AudioTrackChoice.cs                       02 AUD-LAYOUT (AUDIOTRACK_01) | 03 FFM-AUDIOLAYOUT
+⚠ AudioTrackDialogWindow.axaml(.cs)         02 AUD-LAYOUT (AUDIOTRACK_01) | 04
+  SessionVolumeMirror.cs                     02 AUD-MASTERVOL (VOLSYNC_01)
+  MusicPreviewEnvelope.cs                    02 AUD-MUSICFADE (MUSICPREVIEWFADE_01)
+  FileLengthMemo.cs                          02 AUD-PREVIEWMIX (MIXSIGMEMO_01)
+  WindowFidelityBadge.cs                     04 UI-PREVIEWFIDELITY (PREVIEWFIDELITY_AUDIO_01)
+  SnapCue.cs                                 02 mini-map | 04 (UISOUNDCUES_01)
+  Assets/Sounds/{,soft/,crisp/}*.wav         02 mini-map (UISOUNDCUES_01, UISOUNDLEVEL_01)
+  developer_tools/ui_sounds/make_ui_sounds.py02 mini-map (UISOUNDCUES_01; regenerates the UI cue WAVs)
   MpvLogCap.cs                               05 SYS-LOGGING | 05 SYS-STORAGE-TABLE
   ReviewTimelineRuler.cs                     04 UI-MUSICWIZARD
   UiStallWatchdog.cs                         05 (UIWATCHDOG_01)
@@ -293,6 +304,27 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   MergerCanvasTextTests.cs                   04 UI-MERGERQUEUE (MERGECANVASTEXT_01)
   MergerQualitySizeTests.cs                  03 (MERGERQUALITYSIZE_01)
   S47_MergerQualitySizeTests.cs              03 (MERGERQUALITYSIZE_01 real merge: 95% ≈ 95% of 100%, 50% ≈ half)
+  S48_MusicFadePreviewTests.cs               02 AUD-MUSICFADE (MUSICPREVIEWFADE_01 real audio: live preview fades = export within 0.9 dB)
+  S49_SoundLikeVlcTests.cs                   02 AUD-LAYOUT (AUDIOLAYOUT_01 / AUDIOTRACK_01 real player: mono, 5.1 and a chosen 2nd track = VLC / export)
+  AudioLayoutAndTrackTests.cs                02 AUD-LAYOUT | 03 FFM-LIBAVPROBE (AUDIOLAYOUT_01, AUDIOTRACK_01)
+  AudioTrackAndDuckingTests.cs               02 AUD-LAYOUT | 02 AUD-MASTERVOL (AUDIOTRACK_01, AUDIODUCK_01)
+  MemeCutawayLevelTests.cs                   03 FFM-MEMEPREVIEW (MEMELEVEL_03)
+  MergerMemeMusicTests.cs                    02 AUD-MUSICFADE (MERGEMEMEMUSIC_01)
+  MergerMusicPreviewTests.cs                 02 AUD-PREVIEWSYNC (MERGERMUSICSYNC_01)
+  MusicPreviewEnvelopeTests.cs               02 AUD-MUSICFADE (MUSICPREVIEWFADE_01)
+  EditorGameBalanceTests.cs                  02 AUD-FREEZESFX (EDITORBALANCE_01)
+  MergerMutedPreviewSoundTests.cs            02 AUD-FREEZESFX (MERGERMUTEBELL_01)
+  AudioDeviceOffUiThreadTests.cs             02 AUD-FREEZESFX (AUDIOOPEN_01)
+  FreezeSoundRenderCacheTests.cs             02 AUD-FREEZESFX (FREEZECACHE_01)
+  WindowsVolumeMixerSyncTests.cs             02 AUD-MASTERVOL (VOLSYNC_01)
+  PreviewMixSignatureMemoTests.cs            02 AUD-PREVIEWMIX (MIXSIGMEMO_01)
+  PreviewFidelityAudioTests.cs               04 UI-PREVIEWFIDELITY (PREVIEWFIDELITY_AUDIO_01)
+  EditorAudioFidelityBadgeTests.cs           04 UI-PREVIEWFIDELITY (PREVIEWFIDELITY_AUDIO_01)
+  UiSoundDeviceRetryTests.cs                 02 mini-map (UISNDRETRY_01)
+  UiSoundLevelTests.cs                       02 mini-map (UISOUNDLEVEL_01)
+  ProjectQaFieldsRoundTripTests.cs           06 PROJ-SCHEMA (PROJTHUMBFADE_01)
+  UiSoundCueTests.cs                         02 mini-map | 04 settings (UISOUNDCUES_01)
+  SilentUiSoundsBootstrap.cs                 02 mini-map (test run plays no UI cues)
   S46_MergerCanvasTextTests.cs               04 UI-MERGERQUEUE (MERGECANVASTEXT_01 real merge: kept / clean / new text / wide output)
   MergerMusicSmokeApp.cs                     04 UI-MERGERQUEUE (MERGERREADYSHOW_01, MERGECANVASTEXT_01 preview) | 04 UI-MUSICWIZARD (PARTHANDOVER_01) — desktop tier
   VoiceLineShortener.cs                      10 SYS-LOCALVOICE | 04 UI-AICOMMENTARY (VOICESHORTEN_01)
@@ -1372,7 +1404,7 @@ UNSIGNEDDEV_01                               09 SYS-SIGNING   (unsigned-update o
 BUILDKILL_01                                 05 SYS-DEVBUILD   (build scripts stop only repository processes)
 UPDATESPACE_01                               09 SYS-AUTOUPDATE   (per-drive free-space check for what is written)
 RECHECK_01                                   09 SYS-AUTOUPDATE   (re-check every 6 h while open)
-ONBOARD_01                                   GOV README.md §0   (single entry point; project_structure.txt / AGENTS.md are pointers)
+ONBOARD_01                                   GOV README.md §0   (single entry point; project_structure.txt is a pointer; AGENTS.md is owner-maintained)
 GOV-START                                    README.md §0
 GOV-REPOMAP                                  REPO_MAP.md (GOV-REPOMAP-FILE)
 SYS-UPGRADE-TRUST                            09 SYS-UPGRADE-TRUST
@@ -1839,6 +1871,32 @@ VOLSHARED_01                                 02 AUD-MASTERVOL
 VOLMUTE_01                                   02 AUD-MASTERVOL
 VOLCURVE_01                                  02 AUD-MASTERVOL
 VOLSYNC_01                                   02 AUD-MASTERVOL
+PROJTHUMBFADE_01                             06 PROJ-SCHEMA
+QAFIX_01                                     06 PROJ-CLOSEGUARD
+QAFIX_03                                     06 PROJ-CLOSEGUARD
+QAFIX_04                                     07 UNDO_24
+QAFIX_05                                     06 PROJ-DISK
+QAFIX_06                                     06 PROJ-CLOSEGUARD
+QAFIX_07                                     06 PROJ-SCHEMA
+QAFIX_08                                     06 PROJ-CLOSEGUARD
+QAFIX_09                                     06 PROJ-RECENT
+QAFIX_10                                     06 PROJ-CLOSEGUARD
+AUDIOLAYOUT_01                               02 AUD-LAYOUT | 03 FFM-AUDIOLAYOUT
+AUDIOTRACK_01                                02 AUD-LAYOUT | 03 FFM-AUDIOLAYOUT
+AUDIODUCK_01                                 02 AUD-MASTERVOL
+AUDIOOPEN_01                                 02 AUD-FREEZESFX
+EDITORBALANCE_01                             02 AUD-FREEZESFX
+FREEZECACHE_01                               02 AUD-FREEZESFX
+MERGEFREEZE_01                               02 AUD-FREEZESFX
+MERGEMEMEMUSIC_01                            02 AUD-MUSICFADE
+MERGERMUSICSYNC_01                           02 AUD-PREVIEWSYNC
+MERGERMUTEBELL_01                            02 AUD-FREEZESFX
+MIXSIGMEMO_01                                02 AUD-PREVIEWMIX
+MUSICPREVIEWFADE_01                          02 AUD-MUSICFADE
+PREVIEWFIDELITY_AUDIO_01                     04 UI-PREVIEWFIDELITY
+UISNDRETRY_01                                02 mini-map (UiSoundEffect)
+UISOUNDCUES_01                               02 mini-map | 04 (Settings › Sound & Music › Sound effects)
+UISOUNDLEVEL_01                              02 mini-map | 04 (click sounds slider)
 VOLWHEEL_01                                  02 AUD-MASTERVOL
 PreviewMuted                                 02 AUD-MASTERVOL
 PlayerMpvVolume                              02 AUD-MASTERVOL

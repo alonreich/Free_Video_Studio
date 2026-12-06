@@ -226,6 +226,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
         Infrastructure.LiveMaskCache.RequestRefresh();
 
         _projectSession.StateChanged += (_, _) => RefreshProjectTitle();
+        _projectSession.HistoryStepped += undo => { if (undo) UiSoundEffect.PlayUndo(); else UiSoundEffect.PlayRedo(); };
         _projectSession.DocumentApplied += (_, document) => OnProjectDocumentApplied(document);
         _projectSession.ProjectVideoChanged += (_, path) => ShowProjectVideoAsync(path).Forget();
 
@@ -512,13 +513,14 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
         {
             if (IsSupportedVideoPath(path))
             {
+                UiSoundEffect.PlayDrop();
                 await LoadVideoIntoEditorAsync(path, "dropped");
                 return;
             }
         }
 
         ShowTacticalFeedback("Drop an MP4, MKV, AVI, or MOV file.");
-        PlayUiSound();
+        UiSoundEffect.PlayWarning();
     }
 
     private async void OnUploadVideoClicked(object? sender, RoutedEventArgs e)
@@ -646,7 +648,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
         if (!IsSupportedVideoPath(path) || !File.Exists(path))
         {
             ShowTacticalFeedback("Choose an MP4, MKV, AVI, or MOV file.");
-            PlayUiSound();
+            UiSoundEffect.PlayWarning();
             return;
         }
 
@@ -662,7 +664,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
         if (videoHost?.IpcClient == null)
         {
             ShowTacticalFeedback("Video player is still starting.");
-            PlayUiSound();
+            UiSoundEffect.PlayWarning();
             return;
         }
 
@@ -670,6 +672,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
         _isTimelineDrawn = false;
         SaveUploadDirectory(path);
         ResetEditingStateForNewVideo();
+        FreeVideoStudio.Core.Media.AudioTrackChoice.Set(path, null);
 
         double previousDuration = videoHost.IpcClient.Duration;
         videoHost.IsVisible = true;
@@ -679,7 +682,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
         if (!await WaitForVideoMetadataAsync(previousDuration))
         {
             ShowTacticalFeedback("Video preview failed to load.");
-            PlayUiSound();
+            UiSoundEffect.PlayWarning();
             return;
         }
 
@@ -696,6 +699,8 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
 
         EnableEditingControls();
 
+        await ChooseAudioTrackAsync(path);
+
         BeginProjectHistory();
 
         SaveRecoveryState();
@@ -706,6 +711,28 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
     }
 
     private bool? _applyPeakFlattening;
+
+    internal const string AudioTrackTag = FreeVideoStudio.Core.Media.AudioTrackChoice.Tag;
+
+    private async Task ChooseAudioTrackAsync(string path)
+    {
+        try
+        {
+            string ffprobe = FreeVideoStudio.Core.Infrastructure.BinaryPathResolver.Resolve("ffprobe.exe", "backend", "binaries");
+            var streams = await new FreeVideoStudio.Core.Media.MediaProber(ffprobe, path).GetAudioStreamsAsync();
+            if (streams.Count < 2 || !string.Equals(_loadedVideoPath, path, StringComparison.OrdinalIgnoreCase)) return;
+            int current = FreeVideoStudio.Core.Media.AudioTrackChoice.Resolve(path, streams);
+            int chosen = await Controls.AudioTrackDialogWindow.ChooseAsync(this, streams, current);
+            if (!string.Equals(_loadedVideoPath, path, StringComparison.OrdinalIgnoreCase)) return;
+            FreeVideoStudio.Core.Media.AudioTrackChoice.Set(path, chosen);
+            _videoHost?.IpcClient?.SetPropertyAsync("aid", FreeVideoStudio.Core.Media.AudioTrackChoice.MpvAid(path)).Forget();
+            RuntimeLog.Info("Audio", $"{AudioTrackTag}: {streams.Count} sound tracks; using track {chosen + 1} ({streams[chosen].Label}).");
+        }
+        catch (Exception ex)
+        {
+            RuntimeLog.Warn("Audio", $"{AudioTrackTag}: could not list the sound tracks, playing the default one: {ex.Message}");
+        }
+    }
 
     private double? _gameplayLoudnessLufs;
 
@@ -2010,8 +2037,11 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
                result?.DuckAudio == true;
     }
 
+    private int _voiceOverTakesGeneration;
+
     private void DisposeVoiceOverPreviewTakes()
     {
+        _voiceOverTakesGeneration++;
         foreach (var take in _voiceOverPreviewTakes)
             Infrastructure.PreviewAudioSync.DisposeOffUiThread(take.Player, take.Reader);
         _voiceOverPreviewTakes.Clear();
@@ -2042,29 +2072,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
             }
             if (text != null) text.Text = hasWav ? "EDIT VOICE OVER" : "VOICE OVER";
 
-            if (hasWav)
-            {
-                foreach (var take in takes)
-                {
-                    try
-                    {
-                        var reader = new FreeVideoStudio.Core.Media.WavAudioReader(take.Path);
-                        var player = Infrastructure.PreviewAudioSync.CreateVoicePlayer();
-                        player.Init(reader);
-                        _voiceOverPreviewTakes.Add(new VoiceOverPreviewTake
-                        {
-                            Take = take,
-                            Reader = reader,
-                            Player = player
-                        });
-                    }
-                    catch (Exception ex)
-                    {
-                        CoreLogger.Fail("MainWindow", $"Failed to load VoiceOver preview take '{Path.GetFileName(take.Path)}': {ex.Message}");
-                        CoreLogger.Debug("MainWindow", $"Failed to load VoiceOver preview take path '{take.Path}': {ex}");
-                    }
-                }
-            }
+            if (hasWav) LoadVoiceOverPreviewTakesAsync(takes).Forget();
         }
         else
         {
@@ -2082,6 +2090,39 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
         ResetVoiceTimingBaseline();
         RefreshVoiceTimingReviewBadge();
         if (!isRestore) SaveRecoveryState(label: "voice over");
+    }
+
+    private async Task LoadVoiceOverPreviewTakesAsync(List<VoiceOverTake> takes)
+    {
+        int generation = _voiceOverTakesGeneration;
+        var built = await Task.Run(() => BuildVoiceOverPreviewTakes(takes));
+        if (generation != _voiceOverTakesGeneration)
+        {
+            foreach (var take in built) Infrastructure.PreviewAudioSync.DisposeOffUiThread(take.Player, take.Reader);
+            return;
+        }
+        _voiceOverPreviewTakes.AddRange(built);
+    }
+
+    private static List<VoiceOverPreviewTake> BuildVoiceOverPreviewTakes(IReadOnlyList<VoiceOverTake> takes)
+    {
+        var built = new List<VoiceOverPreviewTake>(takes.Count);
+        foreach (var take in takes)
+        {
+            try
+            {
+                var reader = new FreeVideoStudio.Core.Media.WavAudioReader(take.Path);
+                var player = Infrastructure.PreviewAudioSync.CreateVoicePlayer();
+                player.Init(reader);
+                built.Add(new VoiceOverPreviewTake { Take = take, Reader = reader, Player = player });
+            }
+            catch (Exception ex)
+            {
+                CoreLogger.Fail("MainWindow", $"Failed to load VoiceOver preview take '{Path.GetFileName(take.Path)}': {ex.Message}");
+                CoreLogger.Debug("MainWindow", $"Failed to load VoiceOver preview take path '{take.Path}': {ex}");
+            }
+        }
+        return built;
     }
 
     private void InvalidateVoiceOverRecordingForTimingChange()

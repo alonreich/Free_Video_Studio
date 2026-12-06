@@ -14,7 +14,8 @@ public sealed record MergeMemeInput(int InputIndex, bool IsImage, bool HasAudio,
     double PosX = -1,
     double PosY = -1,
     MemeOverlayAnimation Animation = MemeOverlayAnimation.None,
-    MemeTransition Transition = MemeTransition.Cut)
+    MemeTransition Transition = MemeTransition.Cut,
+    int Channels = 2)
 {
     public bool IsCornerOverlay => Mode == MemePresentationMode.CornerOverlay;
 }
@@ -26,6 +27,8 @@ public static class MergeClipGraph
     private static readonly Regex LabelPattern = new(@"\[([A-Za-z_][A-Za-z0-9_]*)\]", RegexOptions.CultureInvariant);
 
     private const double MinPieceSec = 1.0 / CompositeTimeline.MergeFps;
+
+    internal static string MonoPrefix(int channels) => channels == 1 ? AudioLayout.MonoToStereo + "," : "";
 
     public static MergeClipGraphResult Build(
         int clip,
@@ -40,7 +43,9 @@ public static class MergeClipGraph
         IReadOnlyList<MergeMemeInput> memes,
         string bodyAudioFilter = "",
         int canvasW = 1920,
-        int canvasH = 1080)
+        int canvasH = 1080,
+        double? freezeVideoLufs = null,
+        int inputChannels = 2)
     {
         var ci = CultureInfo.InvariantCulture;
         string p = $"c{clip}_";
@@ -55,7 +60,7 @@ public static class MergeClipGraph
         string? srcAudio = null;
         if (inputAudio != null)
         {
-            filters.Add($"{inputAudio}atrim=start={ts}:end={te},asetpts=PTS-STARTPTS,aformat=sample_fmts=fltp:channel_layouts=stereo:sample_rates=48000[{p}src_a]");
+            filters.Add($"{inputAudio}atrim=start={ts}:end={te},asetpts=PTS-STARTPTS,{MonoPrefix(inputChannels)}aformat=sample_fmts=fltp:channel_layouts=stereo:sample_rates=48000[{p}src_a]");
             srcAudio = $"[{p}src_a]";
         }
 
@@ -79,7 +84,7 @@ public static class MergeClipGraph
 
         var (graph, gV, _, gA, bodyDur, mapper) = GranularSpeedBuilder.Build(
             keepSec * 1000.0, segments, speed, origin * 1000.0,
-            $"[{p}src_v]", srcAudio, "60", needHudBranch: false, cuts: cuts);
+            $"[{p}src_v]", srcAudio, "60", needHudBranch: false, cuts: cuts, freezeVideoLufs: freezeVideoLufs);
 
         string Prefix(string text) => LabelPattern.Replace(text, m =>
             m.Groups[1].Value.StartsWith(p, StringComparison.Ordinal) ? m.Value : $"[{p}{m.Groups[1].Value}]");
@@ -168,7 +173,7 @@ public static class MergeClipGraph
                         $"tpad=stop_mode=clone:stop_duration={d},trim=duration={d},setpts=PTS-STARTPTS" +
                         $"{MemeTransitions.VideoFilters(m.Transition, m.DurationSec, $"{canvasW}:{canvasH}")}{mv}");
             filters.Add(m.HasAudio && !m.IsImage && m.PlaySound
-                ? $"[{m.InputIndex}:a]atrim=duration={d},asetpts=PTS-STARTPTS,aformat=sample_fmts=fltp:channel_layouts=stereo:sample_rates=48000{MemeLoudness.Chain(m.GainDb)},apad,atrim=duration={d}{MemeLoudness.SpliceFade(m.DurationSec)}{MemeTransitions.AudioFilters(m.Transition, m.DurationSec)}{ma}"
+                ? $"[{m.InputIndex}:a]atrim=duration={d},asetpts=PTS-STARTPTS,{MonoPrefix(m.Channels)}aformat=sample_fmts=fltp:channel_layouts=stereo:sample_rates=48000{MemeLoudness.Chain(m.GainDb)},apad,atrim=duration={d}{MemeLoudness.SpliceFade(m.DurationSec)}{MemeTransitions.AudioFilters(m.Transition, m.DurationSec)}{ma}"
                 : $"anullsrc=r=48000:cl=stereo,atrim=duration={d},asetpts=PTS-STARTPTS{ma}");
             memeLabels.Add((NearestCut(placed[k].Cut), mv, ma, m.DurationSec));
         }

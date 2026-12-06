@@ -14,7 +14,8 @@ public partial class VoiceOverWindow
         var ipc = _videoHost?.IpcClient;
         if (ipc == null) return;
 
-        double gain = 1.0;
+        double baseGain = _previewLayers.GameBalance;
+        double gain = baseGain;
         bool playing = (!ipc.IsPaused || _isCurrentlyFrozen) && !_isRecording;
         if (playing && _duckAudioCb?.IsChecked == true && _sessions.Count > 0)
         {
@@ -28,10 +29,10 @@ public partial class VoiceOverWindow
                 double end = SessionOutputStart(session) + SessionOutputDuration(session) - SessionTrimRight(session);
                 if (end > start) takes.Add((start, end));
             }
-            gain = 1.0 - AudioFilterChain.VoiceDuckDepth * AudioFilterChain.VoiceProtectionPulseAt(outputSec, takes);
+            gain = baseGain * (1.0 - AudioFilterChain.VoiceDuckDepth * AudioFilterChain.VoiceProtectionPulseAt(outputSec, takes));
         }
 
-        if (Math.Abs(gain - _voPreviewGameGain) < 0.02 && !(gain == 1.0 && _voPreviewGameGain != 1.0)) return;
+        if (Math.Abs(gain - _voPreviewGameGain) < 0.02 && !(gain == baseGain && _voPreviewGameGain != baseGain)) return;
         _voPreviewGameGain = gain;
         ipc.ApplyPreviewGainAsync(gain).Forget();
         _freezeSound.SetGameBalance(gain);

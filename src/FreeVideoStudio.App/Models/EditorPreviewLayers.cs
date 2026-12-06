@@ -16,6 +16,8 @@ public sealed record EditorPreviewLayers(
 
     public bool HasMusic => Music != null && !string.IsNullOrEmpty(Music.MusicFilePath);
 
+    public double GameBalance => HasMusic && double.IsFinite(Music!.VideoVolume) ? System.Math.Clamp(Music.VideoVolume, 0.0, 1.0) : 1.0;
+
     public bool HasVoiceOver => VoiceOver != null &&
         ((VoiceOver.VoiceOverTakes?.Count ?? 0) > 0 || !string.IsNullOrWhiteSpace(VoiceOver.VoiceOverWavPath));
 }

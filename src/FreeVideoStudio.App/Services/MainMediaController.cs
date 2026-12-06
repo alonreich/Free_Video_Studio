@@ -134,6 +134,7 @@ public class MainMediaController
 
         var audioPrefs = Infrastructure.SettingsManager.Instance;
         worker.GameplayLoudnessLufs = payload.GameplayLoudnessLufs;
+        worker.AudioTrackIndex = payload.AudioTrackIndex;
         worker.FreezeVideoLufs = payload.FreezeVideoLufs;
         bool peakWanted = payload.ApplyPeakFlattening ?? audioPrefs.PeakFlatteningPrompt != Infrastructure.AudioFixPrompt.NeverApply;
         worker.AutoSpikeFlattening = audioPrefs.Defaults.AutoSpikeFlattening && peakWanted;

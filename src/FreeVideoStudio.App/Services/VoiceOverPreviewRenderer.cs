@@ -43,10 +43,12 @@ internal static class VoiceOverPreviewRenderer
         IProgress<double>? progress = null)
     {
         var prober = new MediaProber(ffprobe, source);
-        Task<bool> hasAudioTask = prober.HasAudioAsync().WaitAsync(token);
+        var streamsTask = prober.GetAudioStreamsAsync().WaitAsync(token);
         Task tempoProbe = AudioTempoFilterBuilder.EnsureProbedAsync(ffmpeg).WaitAsync(token);
-        await Task.WhenAll(hasAudioTask, tempoProbe).ConfigureAwait(false);
-        var graph = plan.BuildGraph(await hasAudioTask.ConfigureAwait(false));
+        await Task.WhenAll(streamsTask, tempoProbe).ConfigureAwait(false);
+        var streams = await streamsTask.ConfigureAwait(false);
+        int track = AudioTrackChoice.Resolve(source, streams);
+        var graph = plan.BuildGraph(streams.Count > 0, track, streams.Count, streams.Count > 0 ? streams[track].Channels : 2);
         await File.WriteAllTextAsync(graphPath, graph.Graph, token).ConfigureAwait(false);
         double total = plan.Timeline.TotalOutputSeconds;
         double reported = 0;

@@ -36,6 +36,8 @@ public sealed class MusicBedPreviewPlayer : IDisposable
     private bool _heldForMeme;
     private string _appliedAf = "";
     private string _wantedAf = "";
+    private bool _leadFadeIn = true;
+    private bool _tailFadeOut = true;
 
     public MusicBedPreviewPlayer(Func<MpvIpcClient>? factory = null)
     {
@@ -89,6 +91,20 @@ public sealed class MusicBedPreviewPlayer : IDisposable
         return $"@fvsfreeze:lavfi=graph=%{Encoding.UTF8.GetByteCount(graph)}%{graph}";
     }
 
+    public static string EnvelopeAf(IReadOnlyList<MusicBedSegment> plan, int segmentIndex, bool leadFadeIn = true, bool tailFadeOut = true)
+    {
+        if (plan == null || segmentIndex < 0 || segmentIndex >= plan.Count) return "";
+        string? graph = MusicPreviewEnvelope.Graph(MusicPreviewEnvelope.For(plan, segmentIndex, leadFadeIn, tailFadeOut));
+        return graph == null ? "" : $"@fvsfade:lavfi=graph=%{Encoding.UTF8.GetByteCount(graph)}%{graph}";
+    }
+
+    public static string JoinAf(string first, string second) =>
+        first.Length == 0 ? second : second.Length == 0 ? first : first + "," + second;
+
+    public bool LeadFadeIn => _leadFadeIn;
+
+    public bool TailFadeOut => _tailFadeOut;
+
     public double EstimatedPositionSec => _client == null ? double.NaN
         : _clock.PositionSec(_follower.IsPlaying && !_heldForMeme && !_client.IsPaused && !_client.IsSeeking);
 
@@ -101,6 +117,8 @@ public sealed class MusicBedPreviewPlayer : IDisposable
         if (result == null) return _bed = new(Array.Empty<MusicBedSegment>(), 0, 0);
         double musicStartMs = Math.Max(trimStartMs, result.TimelineStartSeconds * 1000.0);
         double musicEndMs = Math.Min(videoEndMs, result.TimelineEndSeconds * 1000.0);
+        _leadFadeIn = MusicPreviewEnvelope.LeadFadeIn(result.TimelineStartSeconds * 1000.0, trimStartMs);
+        _tailFadeOut = MusicPreviewEnvelope.TailFadeOut(result.TimelineEndSeconds * 1000.0, videoEndMs);
         string key = BedKey(result, sourceMsToOutputSec(musicStartMs), sourceMsToOutputSec(musicEndMs), inlineMemes);
         if (key == _bedKey) return _bed;
         _bed = result.PreviewBed(trimStartMs, videoEndMs, sourceMsToOutputSec, KeepMusicDuringMeme, inlineMemes);
@@ -133,6 +151,32 @@ public sealed class MusicBedPreviewPlayer : IDisposable
             if (_follower.IsPlaying) Stop();
             return;
         }
+        if (HandleMeme(frame)) return;
+
+        var bed = Bed(frame.TrimStartMs, frame.VideoEndMs, frame.SourceMsToOutputSec, frame.InlineMemes);
+        double clock = BedPreviewFollower.BedClock(frame.OutputSec, bed.StartDelaySec, KeepMusicDuringMeme, frame.InlineMemes);
+        var memes = frame.InlineMemes;
+        bool keep = KeepMusicDuringMeme;
+        double delay = bed.StartDelaySec;
+        Follow(bed.Plan, clock, frame, w => BedPreviewFollower.BedClock(w, delay, keep, memes));
+    }
+
+    public void UpdateOnOutputClock(IReadOnlyList<MusicBedSegment> plan, in MusicPreviewFrame frame)
+    {
+        if (_disposed) return;
+        if (!HasMusic || plan == null || plan.Count == 0)
+        {
+            if (_follower.IsPlaying) Stop();
+            return;
+        }
+        if (HandleMeme(frame)) return;
+        _leadFadeIn = true;
+        _tailFadeOut = true;
+        Follow(plan, frame.OutputSec, frame, null);
+    }
+
+    private bool HandleMeme(in MusicPreviewFrame frame)
+    {
         if (frame.MemeActive)
         {
             if (!BedPreviewFollower.PlaysDuringMeme(KeepMusicDuringMeme)) { if (_follower.IsPlaying) Stop(); }
@@ -141,7 +185,7 @@ public sealed class MusicBedPreviewPlayer : IDisposable
                 SetMemeMuted(frame.MemeStopsMusic);
                 if (_follower.IsPlaying) HoldForMeme(!frame.MemePlaying);
             }
-            return;
+            return true;
         }
         SetMemeMuted(false);
         if (_heldForMeme)
@@ -149,22 +193,21 @@ public sealed class MusicBedPreviewPlayer : IDisposable
             _heldForMeme = false;
             _follower.RequestResync();
         }
+        return false;
+    }
 
-        var bed = Bed(frame.TrimStartMs, frame.VideoEndMs, frame.SourceMsToOutputSec, frame.InlineMemes);
-        double clock = BedPreviewFollower.BedClock(frame.OutputSec, bed.StartDelaySec, KeepMusicDuringMeme, frame.InlineMemes);
+    private void Follow(IReadOnlyList<MusicBedSegment> plan, double clock, in MusicPreviewFrame frame, Func<double, double>? toBedClock)
+    {
         LastBedClockSec = clock;
-        var memes = frame.InlineMemes;
-        bool keep = KeepMusicDuringMeme;
-        double delay = bed.StartDelaySec;
-        _wantedAf = FreezeAf(bed.Plan, MusicBedPlan.Locate(bed.Plan, clock)?.SegmentIndex ?? -1, frame.FreezeWindows,
-            w => BedPreviewFollower.BedClock(w, delay, keep, memes));
+        int segment = MusicBedPlan.Locate(plan, clock)?.SegmentIndex ?? -1;
+        _wantedAf = JoinAf(EnvelopeAf(plan, segment, _leadFadeIn, _tailFadeOut), FreezeAf(plan, segment, frame.FreezeWindows, toBedClock));
         var client = _client;
         if (client != null && _follower.IsPlaying && _wantedAf != _appliedAf)
         {
             _appliedAf = _wantedAf;
             client.SetPropertyAsync("af", _wantedAf).Forget();
         }
-        var decision = _follower.Decide(bed.Plan, clock, frame.Playing, frame.VideoSeeking, frame.AllowStart,
+        var decision = _follower.Decide(plan, clock, frame.Playing, frame.VideoSeeking, frame.AllowStart,
             EstimatedPositionSec, client?.IsSeeking ?? false, Environment.TickCount64);
         switch (decision.Action)
         {

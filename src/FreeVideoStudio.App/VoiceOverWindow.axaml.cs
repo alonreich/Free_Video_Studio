@@ -67,6 +67,14 @@ public partial class VoiceOverWindow : Window
     private readonly FreeVideoStudio.App.Controls.MusicBedPreviewPlayer _musicBed = new();
     private FreeVideoStudio.App.Models.EditorPreviewLayers _previewLayers = FreeVideoStudio.App.Models.EditorPreviewLayers.None;
 
+    private Infrastructure.WindowFidelityBadge? _audioFidelity;
+
+    internal FreeVideoStudio.Core.Media.PreviewFidelityInputs VoiceStudioFidelityInputs() => new()
+    {
+        MusicDuckingNotPreviewed = Infrastructure.WindowFidelityBadge.MusicDucks(_previewLayers.Music),
+        LimiterNotPreviewed = Infrastructure.WindowFidelityBadge.LimiterWanted(),
+    };
+
     public FreeVideoStudio.App.Models.EditorPreviewLayers PreviewLayers
     {
         get => _previewLayers;
@@ -74,6 +82,7 @@ public partial class VoiceOverWindow : Window
         {
             _previewLayers = value ?? FreeVideoStudio.App.Models.EditorPreviewLayers.None;
             _musicBed.Result = _previewLayers.Music;
+            UpdatePreviewVoiceProtection();
         }
     }
 
@@ -730,6 +739,7 @@ public partial class VoiceOverWindow : Window
     private void CacheControls()
     {
         _videoHost = this.FindControl<MpvVideoView>("VideoHost");
+        _audioFidelity ??= Infrastructure.WindowFidelityBadge.Start(this, "Voice-over Studio", () => _videoHost, VoiceStudioFidelityInputs);
         WirePreviewDetach();
         _micRecordButton = this.FindControl<Button>("MicRecordButton");
         _pauseResumeButton = this.FindControl<Button>("RecordPauseButton");

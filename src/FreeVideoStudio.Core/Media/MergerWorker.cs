@@ -34,6 +34,8 @@ public class MergerWorker : IDisposable
     public Func<CaptionTrack, double, CancellationToken, Task<VoiceOverTake?>>? Narrate { get; set; }
 
     public const string NarrationTag = "MERGEVOICE_01";
+    public const string FreezeLevelTag = "MERGEFREEZE_01";
+    public const string MemeMusicTag = "MERGEMEMEMUSIC_01";
 
     public IReadOnlyList<(double X, double Y, double W, double H)>? CaptionHudRects { get; set; }
 
@@ -75,7 +77,7 @@ public class MergerWorker : IDisposable
     }
 
     private sealed record MemeInputFile(int Clip, string Path, bool IsImage, bool HasAudio, double DurationSec, double AtRelSec, double GainDb = 0,
-        EdlMeme? Source = null, double ClipInSec = 0);
+        EdlMeme? Source = null, double ClipInSec = 0, int Channels = 2);
 
     private async Task<double?[]> MeasureClipLoudnessAsync(
         (double start, double end, bool trimmed)[] windows, bool[] hasAudio, CancellationToken token)
@@ -259,6 +261,7 @@ public class MergerWorker : IDisposable
                 double totalDuration = 0;
                 var fileDurations = new double[InputFiles.Count];
                 var fileHasAudio = new bool[InputFiles.Count];
+                var fileChannels = new int[InputFiles.Count];
                 var fileResolutions = new (int width, int height)[InputFiles.Count];
                 var clipWindows = new (double start, double end, bool trimmed)[InputFiles.Count];
                 var clipDurations = new double[InputFiles.Count];
@@ -270,6 +273,7 @@ public class MergerWorker : IDisposable
                     var prober = new MediaProber(_ffprobePath, InputFiles[fi]);
                     double dur = await prober.GetDurationAsync();
                     bool hasAudio = await prober.HasAudioAsync();
+                    fileChannels[fi] = hasAudio ? await prober.GetAudioChannelsAsync() : 0;
                     fileResolutions[fi] = await prober.GetResolutionAsync();
                     fileColors[fi] = await prober.GetVideoColorInfoAsync();
                     fileDurations[fi] = dur;
@@ -338,6 +342,7 @@ public class MergerWorker : IDisposable
                 var memeFiles = new List<MemeInputFile>();
                 var memeLufsByPath = new Dictionary<string, double?>(StringComparer.OrdinalIgnoreCase);
                 CompositeTimeline? frameAuthority = null;
+                var freezeLufs = new double?[InputFiles.Count];
                 if (edlMatches)
                 {
                     var composite = CompositeTimeline.Build(Edl!);
@@ -360,12 +365,14 @@ public class MergerWorker : IDisposable
                             string ext = Path.GetExtension(m.FilePath).ToLowerInvariant();
                             bool isImage = ext is ".png" or ".jpg" or ".jpeg";
                             bool memeAudio = false;
+                            int memeChannels = 2;
                             double dur = m.DurationSec;
                             double clipIn = 0;
                             if (!isImage)
                             {
                                 var mp = new MediaProber(_ffprobePath, m.FilePath);
                                 memeAudio = await mp.HasAudioAsync();
+                                if (memeAudio) memeChannels = await mp.GetAudioChannelsAsync();
                                 double fileSec = await mp.GetDurationAsync();
                                 if (fileSec > 0)
                                 {
@@ -390,9 +397,14 @@ public class MergerWorker : IDisposable
                                 CoreLogger.Info("Audio", $"MERGER MEME LEVEL: '{Path.GetFileName(m.FilePath)}' -> clip [{i + 1}] = {gainDb:+0.00;-0.00} dB.");
                             }
                             memeFiles.Add(new MemeInputFile(i, m.FilePath, isImage, memeAudio, dur,
-                                CompositeTimeline.MemeAtRelSec(c, m, keepIn, keepOut, keepSec), gainDb, m, clipIn));
+                                CompositeTimeline.MemeAtRelSec(c, m, keepIn, keepOut, keepSec), gainDb, m, clipIn, memeChannels));
                         }
                         CoreLogger.Info("Merger", $"  [{i + 1}] granular effects: {c.Effects.Speed.Count} speed, {c.Effects.Freezes.Count} freeze, {c.Effects.Cuts.Count} cut, {c.Effects.Memes.Count} meme.");
+                        if (c.Effects.Freezes.Count > 0 && fileHasAudio[i])
+                        {
+                            freezeLufs[i] = await VideoLoudnessCache.EnsureAsync(_ffmpegPath, InputFiles[i]).WaitAsync(cancellationToken).ConfigureAwait(false);
+                            CoreLogger.Info("Audio", $"{FreezeLevelTag}: clip [{i + 1}] freeze sound leveled to {(freezeLufs[i] is double fl ? $"{fl:F2} LUFS" : "the default level")}.");
+                        }
                     }
                     if (fxClips.Any(c => c != null))
                     {
@@ -528,13 +540,13 @@ public class MergerWorker : IDisposable
                                     src?.Mode ?? MemePresentationMode.InlineFullScreen, src?.Corner ?? MemeOverlayCorner.BottomRight,
                                     src?.Size ?? MemeOverlaySize.Medium, src?.PlaySound ?? true,
                                     src?.PosX ?? -1, src?.PosY ?? -1, src?.Animation ?? MemeOverlayAnimation.None,
-                                    src?.Transition ?? MemeTransition.Cut));
+                                    src?.Transition ?? MemeTransition.Cut, memeFiles[k].Channels));
                             }
                         string memeCanvas = $"scale={canvasW}:{canvasH}:force_original_aspect_ratio=decrease:flags=lanczos,pad={canvasW}:{canvasH}:(ow-iw)/2:(oh-ih)/2,format=yuv420p";
                         var fxGraph = MergeClipGraph.Build(i, $"[{i}:v]", fileHasAudio[i] ? $"[{i}:a]" : null,
                             win.start, win.end, fxClip.Effects, speedFactor, clipCanvasChains[i], memeCanvas, clipMemes,
                             bodyAudioFilter: fileHasAudio[i] ? ClipAudioFilter(i) : "",
-                            canvasW: canvasW, canvasH: canvasH);
+                            canvasW: canvasW, canvasH: canvasH, freezeVideoLufs: freezeLufs[i], inputChannels: fileChannels[i]);
                         filters.AddRange(fxGraph.Filters);
                         filters.Add($"{fxGraph.VideoLabel}null{clipOut}");
                         if (canvasStrips[i] is { } fxStrip) filters.AddRange(MergerCanvasText.Filters(clipOut, $"[v{i}]", fxStrip, canvasTextPng, $"ct{i}"));
@@ -564,7 +576,7 @@ public class MergerWorker : IDisposable
                         string atempoSegment = AudioTempoFilterBuilder.Segment(speedFactor, leadingComma: true, clipDur);
                         double clipOutSec = boundSec > 0 ? boundSec : clipDur / speedFactor;
                         string spliceFade = InputFiles.Count > 1 ? MemeLoudness.SpliceFade(clipOutSec) : "";
-                        filters.Add($"[{i}:a]{aTrim}asetpts=PTS-STARTPTS,aformat=sample_fmts=fltp:channel_layouts=stereo:sample_rates=48000{atempoSegment}{ClipAudioFilter(i)}{audioBound}{spliceFade}[a{i}]");
+                        filters.Add($"[{i}:a]{aTrim}asetpts=PTS-STARTPTS,{MergeClipGraph.MonoPrefix(fileChannels[i])}aformat=sample_fmts=fltp:channel_layouts=stereo:sample_rates=48000{atempoSegment}{ClipAudioFilter(i)}{audioBound}{spliceFade}[a{i}]");
                     }
                     else
                     {
@@ -606,6 +618,13 @@ public class MergerWorker : IDisposable
                         MusicConfig["timeline_end_sec"] = outputDuration;
                     }
 
+                    var outputPlan = frameAuthority != null ? MergerPreviewPlan.Build(frameAuthority) : null;
+                    var memeStopWindows = outputPlan?.MemeMusicStopWindows() ?? Array.Empty<(double, double)>();
+                    string? memeStopPulse = MemeMusicStop.Pulse(memeStopWindows);
+                    string? freezeDipPulse = outputPlan != null ? FreezeSoundEffect.MusicDipPulse(outputPlan.FreezeOutputWindows()) : null;
+                    if (effectiveMusicTracks.Count > 0 && memeStopPulse != null)
+                        CoreLogger.Info("Audio", $"{MemeMusicTag}: music stops under {memeStopWindows.Count} meme(s) and continues under the others.");
+
                     var (duckChains, finalDuckingLabel) = AudioFilterChain.Build(
                         musicConfig: MusicConfig,
                         videoStartTime: 0,
@@ -619,7 +638,9 @@ public class MergerWorker : IDisposable
                         musicStartIndex: musicInputIndex,
                         totalProjectDuration: outputDuration,
                         mainAudioLabel: aOutputLabel,
-                        voiceOverLabel: narrationLabel
+                        voiceOverLabel: narrationLabel,
+                        freezeMusicDipPulse: freezeDipPulse,
+                        memeStopMusicPulse: memeStopPulse
                     );
 
                     filters.AddRange(duckChains);
@@ -1183,6 +1204,7 @@ public class MergerWorker : IDisposable
         foreach (var track in sourceTracks)
         {
             double duration = track.Duration;
+            int channels = track.Channels;
             bool durationFromSourceProbe = true;
             if (durationFromSourceProbe)
             {
@@ -1192,6 +1214,8 @@ public class MergerWorker : IDisposable
                     double probedDuration = await prober.GetDurationAsync();
                     if (probedDuration > 0)
                         duration = probedDuration;
+                    int probedChannels = await prober.GetAudioChannelsAsync();
+                    if (probedChannels > 0) channels = probedChannels;
                 }
                 catch (System.Exception ex) { CoreLogger.Swallowed(ex); }
             }
@@ -1202,7 +1226,7 @@ public class MergerWorker : IDisposable
             if (duration <= 0)
                 duration = musicWindowDuration;
 
-            normalized.Add(new MusicTrack(track.Path, track.Offset, duration, track.TimelineStartDelay, track.ApplyFadeOut));
+            normalized.Add(new MusicTrack(track.Path, track.Offset, duration, track.TimelineStartDelay, track.ApplyFadeOut, channels));
         }
 
         bool loopMusic = false;
@@ -1230,7 +1254,8 @@ public class MergerWorker : IDisposable
                     firstTrack ? track.Offset : 0.0,
                     take,
                     firstTrack ? track.TimelineStartDelay : 0.0,
-                    track.ApplyFadeOut));
+                    track.ApplyFadeOut,
+                    track.Channels));
                 remaining -= take;
             }
         }

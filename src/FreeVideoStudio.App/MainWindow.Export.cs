@@ -157,7 +157,7 @@ public partial class MainWindow
         if (string.IsNullOrEmpty(_loadedVideoPath) || !System.IO.File.Exists(_loadedVideoPath))
         {
             ShowTacticalFeedback("No valid video loaded to process!");
-            PlayUiSound();
+            UiSoundEffect.PlayWarning();
             return (ExportOutcome.Declined, new PostExportUi(MissingVideo: true));
         }
 
@@ -218,6 +218,7 @@ public partial class MainWindow
 
         var controller = new FreeVideoStudio.App.Services.MainMediaController();
 
+        UiSoundEffect.PlayExportStart();
         var result = await controller.ExecuteExportAsync(
             payload,
             processToken,
@@ -258,7 +259,7 @@ public partial class MainWindow
         }
 
         ShowTacticalFeedback("Processing failed");
-        PlayUiSound();
+        UiSoundEffect.PlayError();
         return (ExportOutcome.Failed, new PostExportUi(Result: result));
     }
 
@@ -386,6 +387,7 @@ public partial class MainWindow
             ThumbnailPosMs = _thumbnailPosMs,
             HardwareMode = ResolveHardwareMode(),
             GameplayLoudnessLufs = _gameplayLoudnessLufs,
+            AudioTrackIndex = FreeVideoStudio.Core.Media.AudioTrackChoice.Get(_loadedVideoPath),
             FreezeVideoLufs = FreeVideoStudio.Core.Media.VideoLoudnessCache.TryGet(_loadedVideoPath),
             ApplyPeakFlattening = _applyPeakFlattening,
             IsMobileFormat = this.FindControl<Avalonia.Controls.ToggleSwitch>("PortraitModeCheckbox")?.IsChecked ?? true,

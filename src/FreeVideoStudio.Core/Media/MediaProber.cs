@@ -159,6 +159,18 @@ public class MediaProber
         return false;
     }
 
+    public async Task<IReadOnlyList<AudioStreamInfo>> GetAudioStreamsAsync()
+    {
+        var data = await ProbeAsync();
+        return AudioStreamInfo.FromProbe(data);
+    }
+
+    public async Task<int> GetAudioChannelsAsync(int ordinal = 0)
+    {
+        var streams = await GetAudioStreamsAsync();
+        return ordinal >= 0 && ordinal < streams.Count ? streams[ordinal].Channels : streams.Count > 0 ? streams[0].Channels : 0;
+    }
+
     public async Task<int> GetAudioBitrateAsync()
     {
         var data = await ProbeAsync();

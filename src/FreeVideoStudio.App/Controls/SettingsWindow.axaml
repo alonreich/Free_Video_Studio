@@ -334,6 +334,30 @@
                                         <TextBlock Name="UiSoundVolumeLabel" Grid.Column="1" Text="{Binding Vm.UiSoundVolumeLabel}" Foreground="{DynamicResource AppTextMutedBrush}" FontWeight="Bold" MinWidth="48" TextAlignment="Right" VerticalAlignment="Center" Margin="12,0,0,0"/>
                                     </Grid>
 
+                                    <StackPanel Classes="LabelRow" Margin="0,12,0,0" ToolTip.Tip="Every small sound the app can make, and when you hear it. Press ▶ to hear one.&#x0a;Pick a style to change how all of them sound. You hear a sample when you pick one.&#x0a;They are NEVER in your exported video, and they are muted while you record a voice-over.">
+                                        <TextBlock Classes="H1" Text="Sound effects" Margin="0"/>
+                                        <TextBlock Classes="Info"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <TextBlock Text="Style" VerticalAlignment="Center"/>
+                                        <ComboBox Name="UiSoundStyleCombo" MinWidth="160" MinHeight="44" VerticalAlignment="Center"
+                                                  ItemsSource="{Binding Vm.UiSoundStyleLabels}" SelectedIndex="{Binding Vm.UiSoundStyleIndex, Mode=TwoWay}"
+                                                  AutomationProperties.Name="Sound effect style"
+                                                  ToolTip.Tip="Current: the app's usual sounds. Soft: rounder and quieter-feeling. Crisp: short and bright."/>
+                                    </StackPanel>
+                                    <ItemsControl Name="UiSoundCueList" ItemsSource="{Binding Vm.UiSoundCues}" MaxWidth="640" HorizontalAlignment="Left">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:UiSoundCueRow">
+                                                <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="10" Margin="0,3">
+                                                    <Button Classes="Secondary CuePreview" Content="▶" MinWidth="44" MinHeight="36" Cursor="Hand" Command="{Binding Play}"
+                                                            AutomationProperties.Name="{Binding PlayName}" ToolTip.Tip="{Binding PlayTip}"/>
+                                                    <TextBlock Grid.Column="1" Text="{Binding Label}" FontWeight="SemiBold" MinWidth="130" VerticalAlignment="Center"/>
+                                                    <TextBlock Grid.Column="2" Classes="Hint" Text="{Binding When}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
                                     <Separator Background="{DynamicResource AppBorderBrush}" Height="1" Margin="0,8,0,0"/>
                                     <StackPanel Classes="LabelRow" Margin="0,12,0,0" ToolTip.Tip="When your video has background music, the app stops the music from hiding your game sounds: the music gets quieter for a moment when the game gets loud, and makes a little room for voices and game sounds.&#x0a;&#x0a;Off: the music is never changed.&#x0a;Gentle: the music gives way only a little.&#x0a;Normal (recommended): the tuned out-of-the-box setting.&#x0a;Strong: game sounds always come through clearly.&#x0a;&#x0a;You hear it in the main preview and in every export.">
                                         <TextBlock Classes="H1" Text="Keep game sounds clear" Margin="0"/>

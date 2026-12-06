@@ -173,16 +173,8 @@ public static class ProjectStore
         }
     }
 
+    public const string BackupKeepTag = "QAFIX_05";
+
     private static bool LiveFileIsReadable(string path)
-    {
-        try
-        {
-            return AtomicJsonFile.ReadObjectOrThrowOnAccess(path) is not null;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            CoreLogger.Swallowed(ex);
-            return true;
-        }
-    }
+        => TryReadOne(path, out _, out bool accessDenied) is not null || accessDenied;
 }

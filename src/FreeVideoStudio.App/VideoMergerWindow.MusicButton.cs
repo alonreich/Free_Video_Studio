@@ -69,7 +69,7 @@ public partial class VideoMergerWindow
         _musicTimeline = null;
         _musicIsStale = false;
         _musicQueueSignature = "";
-        _ = StopMergerMusicPreview();
+        StopMergerMusicPreview();
         InvalidateMergedTimelineDrawing();
         NoteEdlChanged();
         UpdateQueueState();

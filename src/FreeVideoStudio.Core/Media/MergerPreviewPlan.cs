@@ -59,7 +59,7 @@ public sealed class MergerPreviewPlan
         foreach (var st in steps)
             if (st.Kind == PreviewStepKind.Meme && st.Meme is { } m && st.HoldSec > 0.001)
                 memes.Add(new MemePlacement(m.FilePath, st.MergedStartSec, st.HoldSec, m.Id,
-                    PlaySound: m.PlaySound, ClipInSec: m.ClipInSec, Transition: m.Transition));
+                    PlaySound: m.PlaySound, ClipInSec: m.ClipInSec, Transition: m.Transition, MusicContinues: m.MusicContinues));
         MemePlacements = memes;
     }
 
@@ -115,12 +115,29 @@ public sealed class MergerPreviewPlan
                 if (vis is not { } v) continue;
                 corners.Add(new CornerOverlaySpan(
                     new MemePlacement(m.FilePath, anchorMerged, m.DurationSec, m.Id, m.Mode, m.Corner, m.Size, m.PlaySound,
-                        m.ClipInSec, m.PosX, m.PosY, m.Animation, m.Transition),
+                        m.ClipInSec, m.PosX, m.PosY, m.Animation, m.Transition, m.MusicContinues),
                     gameClipStart + v.StartSec, gameClipStart + v.EndSec));
             }
         }
         plan.CornerOverlays = corners;
         return plan;
+    }
+
+    public IReadOnlyList<(double StartOutputSec, double EndOutputSec)> FreezeOutputWindows()
+    {
+        var windows = new List<(double, double)>();
+        foreach (var s in Steps)
+            if (s.Kind == PreviewStepKind.Freeze && s.HoldSec > 0.001) windows.Add((s.OutputStartSec, s.OutputStartSec + s.HoldSec));
+        return windows;
+    }
+
+    public IReadOnlyList<(double Start, double End)> MemeMusicStopWindows()
+    {
+        var windows = new List<(double, double)>();
+        foreach (var s in Steps)
+            if (s.Kind == PreviewStepKind.Meme && s.Meme is { } m && s.HoldSec > 0.001 && !m.IsCornerOverlay && !m.MusicKeepsPlaying)
+                windows.Add((s.OutputStartSec, s.OutputStartSec + s.HoldSec));
+        return windows;
     }
 
     public double GameplaySecAt(double mergedSec)

@@ -552,7 +552,7 @@ public partial class MainWindow
 
                 var markStartBtn = this.FindControl<Avalonia.Controls.Button>("MarkStartButton");
                 if (markStartBtn != null) markStartBtn.Content = "START: " + FormatTime(TimeSpan.FromMilliseconds(_trimStartMs));
-                PlayUiSound();
+                UiSoundEffect.PlayMark();
                 ShowTacticalFeedback("🏁 " + TimeSpan.FromMilliseconds(_trimStartMs).ToString("mm\\:ss\\.ff"));
                 ShowTimelineGlow(_trimStartMs, Avalonia.Media.Brushes.SeaGreen);
                 if (redraw) UpdateTimelineMarkers();
@@ -657,7 +657,7 @@ public partial class MainWindow
 
                 var markEndBtn = this.FindControl<Avalonia.Controls.Button>("MarkEndButton");
                 if (markEndBtn != null) markEndBtn.Content = "END: " + FormatTime(TimeSpan.FromMilliseconds(_trimEndMs));
-                PlayUiSound();
+                UiSoundEffect.PlayMark();
                 ShowTacticalFeedback("🏁 " + TimeSpan.FromMilliseconds(_trimEndMs).ToString("mm\\:ss\\.ff"));
                 ShowTimelineGlow(_trimEndMs, Avalonia.Media.Brushes.SeaGreen);
                 if (redraw) UpdateTimelineMarkers();

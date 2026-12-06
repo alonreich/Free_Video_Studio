@@ -31,6 +31,14 @@
     <EmbeddedResource Include="Assets\Sounds\close.wav"   LogicalName="UiSound.close.wav" />
     <EmbeddedResource Include="Assets\Sounds\process.wav" LogicalName="UiSound.process.wav" />
     <EmbeddedResource Include="Assets\Sounds\error.wav"   LogicalName="UiSound.error.wav" />
+    <EmbeddedResource Include="Assets\Sounds\undo.wav"    LogicalName="UiSound.undo.wav" />
+    <EmbeddedResource Include="Assets\Sounds\redo.wav"    LogicalName="UiSound.redo.wav" />
+    <EmbeddedResource Include="Assets\Sounds\snap.wav"    LogicalName="UiSound.snap.wav" />
+    <EmbeddedResource Include="Assets\Sounds\export.wav"  LogicalName="UiSound.export.wav" />
+    <EmbeddedResource Include="Assets\Sounds\drop.wav"    LogicalName="UiSound.drop.wav" />
+    <EmbeddedResource Include="Assets\Sounds\warning.wav" LogicalName="UiSound.warning.wav" />
+    <EmbeddedResource Include="Assets\Sounds\soft\*.wav"  LogicalName="UiSound.soft.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Assets\Sounds\crisp\*.wav" LogicalName="UiSound.crisp.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

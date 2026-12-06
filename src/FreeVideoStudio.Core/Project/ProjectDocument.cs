@@ -48,6 +48,10 @@ public sealed record ProjectDocument
 
     public IReadOnlyDictionary<string, bool>? HudToggles { get; init; }
 
+    public double ThumbnailMs { get; init; } = -1;
+
+    public bool? EnableFade { get; init; }
+
     public string Title { get; init; } = "Untitled";
 
     public DateTimeOffset CreatedUtc { get; init; } = DateTimeOffset.UtcNow;
@@ -125,7 +129,9 @@ public sealed record ProjectDocument
             && FreezeTimeMs.Equals(other.FreezeTimeMs)
             && FreezeDurationS.Equals(other.FreezeDurationS)
             && string.Equals(OverlayText ?? string.Empty, other.OverlayText ?? string.Empty, StringComparison.Ordinal)
-            && HudTogglesEqual(HudToggles, other.HudToggles);
+            && HudTogglesEqual(HudToggles, other.HudToggles)
+            && ThumbnailMs.Equals(other.ThumbnailMs)
+            && EnableFade == other.EnableFade;
     }
 
     public override int GetHashCode()
@@ -208,6 +214,8 @@ public sealed record SourceClip
     public long SizeBytes { get; init; }
 
     public long ModifiedUtcSeconds { get; init; }
+
+    public int? AudioTrack { get; init; }
 
     public static SourceClip Probe(string filePath, double durationMs, int width, int height, double fps)
     {

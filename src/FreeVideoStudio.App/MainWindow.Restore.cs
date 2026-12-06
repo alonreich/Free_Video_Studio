@@ -261,6 +261,7 @@ public partial class MainWindow
             string? videoPath = document.Source.FilePath;
             if (!string.IsNullOrWhiteSpace(videoPath) && File.Exists(videoPath))
             {
+                FreeVideoStudio.Core.Media.AudioTrackChoice.Set(videoPath, document.Source.AudioTrack);
                 _loadedVideoPath = videoPath;
                 _isTimelineDrawn = false;
 
