@@ -538,7 +538,7 @@ public partial class GranularSpeedEditorWindow : Window
 
         InitializeComponent();
 
-        Controls.WindowResizeGrip.Attach(this, "Drag to resize the Granular Speed Editor");
+        Controls.WindowResizeGrip.Attach(this, "Drag to resize the Speed Editor");
 
         var zoomContainer = this.FindControl<Avalonia.Controls.Grid>("ZoomContainerGrid");
         if (zoomContainer != null)
@@ -2959,7 +2959,7 @@ public partial class GranularSpeedEditorWindow : Window
         _previewDetach = new PreviewDetachController(
             this,
             PreviewDetachController.GranularKey,
-            "Preview Monitor — Granular Speed Editor",
+            "Preview Monitor — Speed Editor",
             () => this.FindControl<Avalonia.Controls.Viewbox>("GranularPreviewViewbox"));
 
         _previewDetach.StateChanged += detached =>
@@ -3190,6 +3190,7 @@ public partial class GranularSpeedEditorWindow : Window
         var instCb = InstantZoomCheckCtl;
         if (slowCb != null) slowCb.IsCheckedChanged += (_, __) => OnZoomModeChanged(fromSlow: true);
         if (instCb != null) instCb.IsCheckedChanged += (_, __) => OnZoomModeChanged(fromSlow: false);
+        WireZoomStyleHints();
 
         var helpBtn = this.FindControl<Button>("HelpButton");
         var helpClose = this.FindControl<Button>("HelpCloseButton");
@@ -3707,6 +3708,7 @@ public partial class GranularSpeedEditorWindow : Window
         }
 
         SyncZoomModeChecksFromSegment();
+        UpdateZoomGlideWarning();
         RenderZoomBox();
         MaybeShowZoomTutorial(canvas);
         SetStatus(_zoomBoxTouched

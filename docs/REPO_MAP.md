@@ -40,7 +40,7 @@ Test output:          .\logs\<Suite>_Results\ ONLY (console.log, <Suite>.trx, wo
 All-suite runner:     .\tests\run-all-tests.cmd adds MediaPipelineChecks exports/decoder soak and DesktopPreviewSmoke.
 QA audit runner:      .\tests\run-qa-tests.cmd (+ run-qa-tests.ps1, QAAUDIT_04) runs each QA test file with its known-defect tests
                       enabled (FVS_QA_RUN_KNOWN_DEFECTS=1; -SkipKnownDefects leaves them as "QA #n" skips). One result per test file:
-                      .\logs\Qa_Results\<TestFile>.log; its TRX and scratch in .\logs\Qa_Results\<TestFile>\ (replaced each run).
+                      .\logs\<TestFile>.log; its TRX and scratch in .\logs\<TestFile>\ (replaced each run).
                       Files: Core QaPersistenceChaosTests.cs, App QaEditorStateTests.cs, QaKnownDefect* attributes.
                       -NoRestore uses existing packages. -EditingWorkflows adds editor, settings, AI and A/V scenario files.
 Desktop preview:      .\tests\DesktopPreviewSmoke (real WGL/D3D pixels, seek/resize/detach/shutdown;
@@ -160,7 +160,9 @@ Editor helpers:       src\FreeVideoStudio.App\Infrastructure\ZoomBoxSnap.cs (zoo
                       tests\FreeVideoStudio.App.Tests\OwnerRequestBatchTests.cs covers the zoom snap, arrow step, final layout, AI picker closer view,
                       the Finished dialog VIDEO MERGER offer and the music wizard's merged preview.
 UI/UX audit tests:    tests\FreeVideoStudio.App.Tests\UxAuditTests.cs (04 EXPORTCLOSE_01, CROPSAVEERR_01, SEGROWTHEME_01/SEGROWA11Y_01),
-                      UxAudit3Tests.cs (04 HWSTATUS_01, RAILCONTRAST_01, SHEETFOCUS_01, EXPORTCANCEL_02, MAINWORDING_01).
+                      UxAudit3Tests.cs (04 HWSTATUS_01, RAILCONTRAST_01, SHEETFOCUS_01, EXPORTCANCEL_02, MAINWORDING_01),
+                      UxAudit4Tests.cs (04 UI audit 4: UIWORDS_03, ERRDETAILS_01, MERGERCLEARUNDO_01, TOOLSWITCHNOASK_01, OPENKEYS_01, SETAITOP_01),
+                      UxAudit5Tests.cs (04 NOTICESOLID_01, NOTICEKINDS_01, ZOOMSTYLEPREVIEW_01, ZOOMGLIDEWARN_01).
                       tests\FreeVideoStudio.App.Tests\UiAuditFixTests.cs (04 THEMETOKENS_01, FONTTOKENS_01, CAPTIONEDIT_01, ERRPLAIN_01; 02 VOFAST_01).
                       Plain-English errors: src\FreeVideoStudio.App\Infrastructure\UserFacingError.cs (04 UI-SAFEGUARDS).
 Legacy identity:      .\src\FreeVideoStudio.Core\Infrastructure\LegacyAppDataNames.txt (migration only)

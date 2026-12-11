@@ -63,7 +63,7 @@ public sealed class ToolNavigator
 
         try
         {
-            string toolName = tool == Tool.CropTool ? "Crop Tools" : "Video Merger";
+            string toolName = tool == Tool.CropTool ? "Crop Tool" : "Video Merger";
 
             var shutdown = await shutdownVideoPipeline(System.Threading.CancellationToken.None);
             if (!shutdown.Succeeded)

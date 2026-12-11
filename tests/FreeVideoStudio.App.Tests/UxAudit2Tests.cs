@@ -18,7 +18,8 @@ public sealed class UxAudit2Tests
     {
         Assert.True(FloatingNotice.HoldMsFor(NoticeKind.Error, "x") >= 6000);
         Assert.True(FloatingNotice.HoldMsFor(NoticeKind.Warning, "x") >= 4500);
-        Assert.True(FloatingNotice.HoldMsFor(NoticeKind.Info, "Saved") <= 2000);
+        Assert.True(FloatingNotice.HoldMsFor(NoticeKind.Info, "Saved") >= 3000);
+        Assert.True(FloatingNotice.HoldMsFor(NoticeKind.Info, "Saved") <= 4000);
         string longText = new string('a', 160);
         Assert.True(FloatingNotice.HoldMsFor(NoticeKind.Info, longText) > FloatingNotice.HoldMsFor(NoticeKind.Info, "a"));
         Assert.True(FloatingNotice.HoldMsFor(NoticeKind.Error, new string('a', 5000)) <= 15000);

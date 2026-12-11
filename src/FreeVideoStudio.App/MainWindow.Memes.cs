@@ -156,7 +156,7 @@ public partial class MainWindow
                 ToolTip.SetTip(strip,
                     $"Corner meme: {name} ({meme.DurationSec:0.0}s)\n" +
                     "Plays in a corner over the running gameplay — nothing pauses and the video length stays the same.\n" +
-                    "Click to open it in GRANULAR SPEED (move, change or remove it there).");
+                    "Click to open it in the Speed Editor (move, change or remove it there).");
                 Canvas.SetLeft(strip, Math.Min(memeX, Math.Max(0, canvasWidth - strip.Width)));
                 Canvas.SetTop(strip, laneTop + 2);
                 strip.PointerPressed += (_, e) =>
@@ -174,10 +174,10 @@ public partial class MainWindow
             ToolTip.SetTip(marker, isMain
                 ? $"Meme: {name}" + (meme.DurationSec > 0 ? $" ({meme.DurationSec:0.0}s)" : "") + "\n" +
                   $"Chosen in the panel on the left: it plays full screen at the {(meme.AtSourceSecRelative <= 0.0005 ? "START, before" : "END, after")} your gameplay.\n" +
-                  "Change or remove this older start/end meme in GRANULAR SPEED."
+                  "Change or remove this older start/end meme in the Speed Editor."
                 : $"Meme: {name} ({meme.DurationSec:0.0}s)\n" +
                   "Full screen: your gameplay pauses here, the meme plays, then the gameplay carries on from this exact frame.\n" +
-                  "Click to open it in GRANULAR SPEED (move, change or remove it there).");
+                  "Click to open it in the Speed Editor (move, change or remove it there).");
             Canvas.SetTop(marker, -79);
             Canvas.SetLeft(marker, ClampTimelineCameraLeft(memeX, canvasWidth));
             if (!isMain)

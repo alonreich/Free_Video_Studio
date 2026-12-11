@@ -175,7 +175,7 @@ fixed by muting it again — the rule is fix, or annotate one statement with a r
   fills itself from `Task.Run(session.RecentProjectList)` (`MainWindow.FillOpenRecentMenuAsync`; a fill
   counter drops a stale result), so `File.Exists` on an offline share never freezes the window. Tests:
   `QaEditorStateTests.OpenRecentMenu_*`.
-* **Session commands (PROJSESSION_04 / PROJSESSION_05):** Ctrl+S / Ctrl+Shift+S / Ctrl+O / Ctrl+Z / Ctrl+Y work with the dirty flag and the unsaved-changes prompt; `MainWindow.RefreshProjectTitle` appends " •" while `ProjectSession.IsDirty`.
+* **Session commands (PROJSESSION_04 / PROJSESSION_05):** Ctrl+S / Ctrl+Shift+S / Ctrl+Shift+O (Open Project; Ctrl+O opens a video since OPENKEYS_01) / Ctrl+Z / Ctrl+Y work with the dirty flag and the unsaved-changes prompt; `MainWindow.RefreshProjectTitle` appends " •" while `ProjectSession.IsDirty`.
 * **Recovery holds one document (RECOVERYDOC_01..12, `05` SYS-RECOVERY):** the crash-recovery file holds exactly ONE `ProjectDocument`; legacy `schemaVersion:1` payloads never carried the mask or the merger queue.
 ---
 

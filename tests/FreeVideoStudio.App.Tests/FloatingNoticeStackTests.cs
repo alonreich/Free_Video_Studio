@@ -14,10 +14,9 @@ public sealed class FloatingNoticeStackTests
     public void StackTops_NewestSitsLowest_OlderOnesAboveWithoutOverlap()
     {
         var tops = FloatingNotice.StackTops(new[] { 40.0, 30.0, 50.0 }, 1000);
-        double bottom = 1000 * FloatingNotice.BottomShare;
-        Assert.Equal(bottom - 50, tops[2], 6);
-        Assert.Equal(tops[2] - FloatingNotice.StackGap - 30, tops[1], 6);
-        Assert.Equal(tops[1] - FloatingNotice.StackGap - 40, tops[0], 6);
+        Assert.Equal(FloatingNotice.TopOffset, tops[0], 6);
+        Assert.Equal(tops[0] + 40 + FloatingNotice.StackGap, tops[1], 6);
+        Assert.Equal(tops[1] + 30 + FloatingNotice.StackGap, tops[2], 6);
         Assert.True(tops[0] + 40 <= tops[1] && tops[1] + 30 <= tops[2]);
     }
 

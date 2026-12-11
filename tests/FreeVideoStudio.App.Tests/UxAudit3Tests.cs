@@ -196,7 +196,8 @@ public class UxAudit3Tests
         Assert.DoesNotContain("Enable Fade", xaml);
         Assert.Contains("Text=\"Fade in and out\"", xaml);
         Assert.Contains("Content=\"ADD MEME\"", xaml);
-        Assert.Contains("Header=\"Open _Project...\" InputGesture=\"Ctrl+O\"", xaml);
+        Assert.Contains("Header=\"Open _Project...\" InputGesture=\"Ctrl+Shift+O\"", xaml);
+        Assert.Contains("Header=\"_Open Video...\" InputGesture=\"Ctrl+O\"", xaml);
         Assert.DoesNotContain("    Ctrl+", xaml);
         Assert.DoesNotContain("Text=\" SET THUMBNAIL \"", xaml);
         Assert.DoesNotContain("Text=\" ADD MUSIC \"", xaml);
@@ -224,7 +225,7 @@ public class UxAudit3Tests
         string export = AppSource("MainWindow.Export.cs");
         Assert.DoesNotContain("\"PROCESS", export);
         Assert.DoesNotContain("\"Processing", export);
-        Assert.Contains("\"Export cancelled\"", export);
+        Assert.Contains("\"Export cancelled.\"", export);
     }
 
     [Fact]

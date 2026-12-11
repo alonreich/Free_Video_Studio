@@ -259,7 +259,7 @@ public sealed class AiProgressAndAiButtonsTests
         Assert.Contains("Name=\"AiSmartZoomBtn\" Classes=\"Primary AiFeature\"", editor);
         Assert.Contains("Classes=\"Secondary AiFeature\"", Src("MusicWizardWindow.axaml"));
         Assert.Contains("Name=\"MagicWandButton\" Classes=\"Secondary AiFeature\"", Src("CropToolWindow.axaml"));
-        Assert.Contains("Name=\"KillTrackerQuickToggle\" Classes=\"Primary AiFeature\"", Src("MainWindow.axaml"));
+        Assert.Contains("Name=\"KillTrackerQuickToggle\" Classes=\"Secondary AiFeature\"", Src("MainWindow.axaml"));
     }
 
     [Fact]

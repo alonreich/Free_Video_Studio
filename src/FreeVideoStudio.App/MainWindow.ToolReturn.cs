@@ -90,7 +90,7 @@ public partial class MainWindow
         catch (Exception ex)
         {
             RuntimeLog.Fail("UI", $"Video preview initialization failed. {ex}");
-            ShowTacticalFeedback("Video preview unavailable on this hardware.");
+            ShowTacticalFeedback("The video preview does not work on this graphics card.", Controls.NoticeKind.Error);
             UiSoundEffect.PlayWarning();
             return;
         }
@@ -115,7 +115,7 @@ public partial class MainWindow
         if (MpvVideoView.HasUnverifiedTeardown)
         {
             RuntimeLog.Fail("UI", "Video preview stays unavailable: the previous preview could not be proven shut down. Restart the app to restore it.");
-            ShowTacticalFeedback("Video preview unavailable. Restart the app to restore it.");
+            ShowTacticalFeedback("The video preview stopped. Restart the app to get it back.", Controls.NoticeKind.Error);
             UiSoundEffect.PlayWarning();
             return;
         }
@@ -123,7 +123,7 @@ public partial class MainWindow
         if (old?.Parent is not Panel parent)
         {
             RuntimeLog.Fail("UI", "Could not bring the video preview back after the tool closed (its slot was not found). Restart the app to get the preview back.");
-            ShowTacticalFeedback("Video preview could not restart. Restart the app.");
+            ShowTacticalFeedback("The video preview could not restart. Restart the app.", Controls.NoticeKind.Error);
             return;
         }
 

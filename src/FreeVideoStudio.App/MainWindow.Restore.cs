@@ -319,7 +319,7 @@ public partial class MainWindow
                 $"Segments={_speedSegments.Count}, Cuts={_cuts.Count}, Memes={_memePlacements.Count}, " +
                 $"MusicActive={_viewModel.IsMusicActive}, Mask={(document.Mask is null ? "none" : document.Mask.ProfileName)}");
             RuntimeLog.Debug("RECOVERY", $"Session restored video path: {videoPath}");
-            ShowTacticalFeedback("Previous session restored after crash");
+            ShowTacticalFeedback("Your last session was restored after the crash.", Controls.NoticeKind.Success);
         }
         catch (Exception ex)
         {

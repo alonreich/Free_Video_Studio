@@ -266,8 +266,8 @@
                                        Margin="0,0,8,0" />
                             <Grid Grid.Column="1" VerticalAlignment="Center" ClipToBounds="False">
                                 <Canvas Name="CropTimelineScaleCanvas" IsHitTestVisible="False" ClipToBounds="False" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="11" />
-                                <Slider Name="TimelineSlider" Classes="CompactSlider" Minimum="0" Maximum="100" VerticalAlignment="Center" ClipToBounds="False" KeyboardNavigation.IsTabStop="True" AutomationProperties.Name="Crop tool video timeline scrub slider" ToolTip.Tip="Drag to scrub through the video" />
-                                <Canvas Name="CropTimelineMarkersCanvas" Classes="TimelineSeekSurface" Focusable="True" KeyboardNavigation.IsTabStop="True" KeyboardNavigation.TabNavigation="Continue" Cursor="Hand" AutomationProperties.Name="Crop timeline seek area" IsHitTestVisible="True" ClipToBounds="False" VerticalAlignment="Center" HorizontalAlignment="Stretch" MinHeight="40">
+                                <Slider Name="TimelineSlider" Classes="CompactSlider" Minimum="0" Maximum="100" VerticalAlignment="Center" ClipToBounds="False" KeyboardNavigation.IsTabStop="False" AutomationProperties.Name="Timeline position" ToolTip.Tip="Drag to move through the video." />
+                                <Canvas Name="CropTimelineMarkersCanvas" Classes="TimelineSeekSurface" Focusable="True" KeyboardNavigation.IsTabStop="True" KeyboardNavigation.TabNavigation="Continue" Cursor="Hand" AutomationProperties.Name="Timeline" IsHitTestVisible="True" ClipToBounds="False" VerticalAlignment="Center" HorizontalAlignment="Stretch" MinHeight="40">
                                     <Border Name="PlayheadBadge" Background="{DynamicResource AppOverlayBrush}" CornerRadius="4" Padding="4,2" BorderBrush="{DynamicResource AppAccentBrush}" BorderThickness="1" Opacity="0" IsHitTestVisible="False" Canvas.Bottom="32">
                                         <Border.Transitions>
                                             <Transitions>
@@ -297,7 +297,7 @@
                             Padding="16,5">
                         <Grid ColumnDefinitions="Auto, *, Auto">
                             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12">
-                                <Button Name="OpenVideoButton" Classes="Secondary" Content="OPEN VIDEO" MinWidth="120" ToolTip.Tip="Click here to pick a video from your computer." Cursor="Hand" />
+                                <Button Name="OpenVideoButton" Classes="Secondary" Content="OPEN VIDEO" MinWidth="120" ToolTip.Tip="Pick a video on this PC. Nothing is uploaded." Cursor="Hand" />
                                 <Button Name="SnapshotButton" Classes="Primary" Content="START CROPPING" MinWidth="130" ToolTip.Tip="Take a picture of this frame so you can start drawing boxes." IsEnabled="False" Cursor="Hand" />
                                 <Button Name="MagicWandButton" Classes="Secondary AiFeature" Content="MAGIC WAND" MinWidth="150" ToolTip.Tip="Let the computer look through the whole clip and find the HUD pieces for you. Click a box it finds to label it." IsVisible="False" Cursor="Hand" />
                                 <Button Name="WandAskAgainButton" Classes="Secondary AiFeature" Content="Ask AI again" Margin="8,0,0,0" IsVisible="False" Cursor="Hand" AutomationProperties.Name="Ask the AI again" ToolTip.Tip="The Magic Wand reused the AI's earlier answer for this video. Press to send the frozen frame again for a fresh answer." />
@@ -472,7 +472,7 @@
                                     Content="&#x2BAA; UNDO"
                                     MinWidth="90"
                                     Margin="4,3"
-                                    ToolTip.Tip="Undo your last mistake."
+                                    ToolTip.Tip="Undo the last change."
                                     IsEnabled="False" />
                             <Button Name="RedoButton"
                                     Classes="Secondary"
@@ -486,7 +486,7 @@
                                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                     <Button Name="DeleteMenuButton" Classes="Danger" Content="DELETE" MinWidth="90" Margin="4,3" ToolTip.Tip="Throw this piece into the trash." IsEnabled="False" />
                                     <StackPanel Name="DeleteConfirmPanel" Orientation="Vertical" Spacing="4" IsVisible="False" VerticalAlignment="Center" Margin="4,3">
-                                        <TextBlock Text="&#x26A0; Delete this layer? This cannot be undone."
+                                        <TextBlock Text="Delete this layer? UNDO brings it back."
                                                    Foreground="{DynamicResource AppWarningBrush}"
                                                    FontSize="{DynamicResource AppFontSize12}"
                                                    FontWeight="Bold"
@@ -494,7 +494,7 @@
                                                    Margin="4,2,4,4" />
                                         <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                             <Button Name="CancelDeleteButton" Classes="Primary" Content="CANCEL" MinWidth="80" Margin="4,3" ToolTip.Tip="Keep this layer and close this menu. Nothing is deleted." />
-                                            <Button Name="ConfirmDeleteButton" Classes="Danger" Content="CONFIRM DELETE" MinWidth="130" Margin="4,3" ToolTip.Tip="Permanently delete the selected layer." />
+                                            <Button Name="ConfirmDeleteButton" Classes="Danger" Content="CONFIRM DELETE" MinWidth="130" Margin="4,3" ToolTip.Tip="Delete the selected layer. UNDO brings it back." />
                                         </WrapPanel>
                                     </StackPanel>
                                 </StackPanel>
@@ -525,7 +525,7 @@
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="20">
                     <Path Data="M12 2v2a8 8 0 1 0 8 8h2a10 10 0 1 1-10-10z" Fill="{DynamicResource AppInfoBrush}" Width="60" Height="60" Stretch="Uniform" HorizontalAlignment="Center" />
                     <Border Background="{DynamicResource AppOverlayBrush}" CornerRadius="10" Padding="20">
-                        <TextBlock Text="Please wait while processing" FontSize="{DynamicResource AppFontSize20}" FontWeight="Bold" Foreground="{DynamicResource AppOnOverlayTextBrush}" />
+                        <TextBlock Text="Working…" FontSize="{DynamicResource AppFontSize20}" FontWeight="Bold" Foreground="{DynamicResource AppOnOverlayTextBrush}" />
                     </Border>
                 </StackPanel>
             </Grid>

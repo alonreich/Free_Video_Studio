@@ -268,9 +268,14 @@ public sealed class AiKeyFixFlowTests
         foreach (string inside in new[] { "Name=\"AiDefaultModelCombo\"", "Name=\"LocalAiExpander\"" })
             Assert.True(xaml.IndexOf(inside, StringComparison.Ordinal) > advanced, inside + " should be under Advanced");
         Assert.DoesNotContain("Name=\"AiDefaultVendorCombo\"", xaml);
-        foreach (string visible in new[] { "Name=\"AiSessionUsageText\"", "Name=\"AiInUseText\"", "Name=\"AiInUseChangeBtn\"", "Name=\"AiKeysCard\"", "Name=\"AiNewKeyTextBox\"" })
+        foreach (string visible in new[] { "Name=\"AiSessionUsageText\"", "Name=\"AiInUseText\"", "Name=\"AiKeysCard\"", "Name=\"AiNewKeyTextBox\"" })
             Assert.True(xaml.IndexOf(visible, StringComparison.Ordinal) is > 0 and var i && i < advanced, visible + " should be visible without opening Advanced");
         Assert.DoesNotContain("AiBaseZoomSlider", xaml);
+        Assert.DoesNotContain("Name=\"AiInUseChangeBtn\"", xaml);
+        int statusCard = xaml.IndexOf("Name=\"AiStatusCard\"", StringComparison.Ordinal);
+        int accounts = xaml.IndexOf("Name=\"AiAccountsCard\"", StringComparison.Ordinal);
+        int inUse = xaml.IndexOf("Name=\"AiInUseText\"", StringComparison.Ordinal);
+        Assert.True(statusCard < inUse && inUse < accounts, "the in-use line belongs to the status card");
     }
 
     [Theory]

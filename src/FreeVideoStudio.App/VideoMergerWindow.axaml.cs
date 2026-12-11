@@ -228,6 +228,8 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
 
         var mergerHelpBtn = this.FindControl<Button>("MergerHelpButton");
         if (mergerHelpBtn != null) mergerHelpBtn.Click += (s, e) => Controls.CoachOverlay.Replay(this);
+        var menuHelpTour = this.FindControl<MenuItem>("MenuHelpTour");
+        if (menuHelpTour != null) menuHelpTour.Click += (s, e) => Controls.CoachOverlay.Replay(this);
 
         var returnToMainBtn = this.FindControl<Button>("ReturnToMainAppButton");
         if (returnToMainBtn != null) returnToMainBtn.Click += async (s, e) => await ReturnToMainAppAsync();
@@ -327,23 +329,7 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
         var menuClearAll = this.FindControl<MenuItem>("MenuClearAll");
         if (menuClearAll != null)
         {
-            menuClearAll.Click += async (s, e) =>
-            {
-                if (!FreeVideoStudio.App.Infrastructure.SettingsManager.Instance.ConfirmVideoMergerClearAll)
-                {
-                    VideoQueue.Clear();
-                }
-                else
-                {
-                    var dlg = new FreeVideoStudio.App.Controls.ConfirmDialogWindow();
-                    dlg.SetTitle("Clear All");
-                    dlg.SetMessage("Remove ALL videos from the queue and start over?\nThis cannot be undone.");
-                    dlg.SetButtonText("YES, CLEAR ALL", "CANCEL");
-                    await dlg.ShowDialog(this);
-                    if (dlg.Result)
-                        VideoQueue.Clear();
-                }
-            };
+            menuClearAll.Click += (s, e) => ClearQueue();
         }
 
         var addMusicBtn = AddMusicButtonCtl;

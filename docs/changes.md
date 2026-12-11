@@ -11,6 +11,8 @@ What ENGINEERS and AI agents read: every change, in technical terms, as it happe
 
 ## Unreleased
 
+- 2026-12-12 · NOTICESOLID_01 / NOTICEKINDS_01 / ZOOMSTYLEPREVIEW_01 / ZOOMGLIDEWARN_01 · Notices are opaque AppSurfaceBrush cards (accent left stripe, kind icon, AppTextPrimaryBrush text), Info/Success hold ≥3 s, stack down from 56 px, fade in place, errors wait for input (60 s cap); ShowTacticalFeedback takes a NoticeKind; zoom style box Snap/Glide, hover preview, snap warning (UxAudit5Tests).
+- 2026-12-12 · UIWORDS_03 / ERRDETAILS_01 / MERGERCLEARUNDO_01 / NOMASKGUARD_01 / TOOLSWITCHNOASK_01 / KILLREADABLE_01 / OPENKEYS_01 / SETAITOP_01 / SETSAVEDNOW_01 / TIMELINETAB_01 / RDPBADGE_01 · UI audit 4: one tool name, folded error details, undoable Clear All, shared No Mask guard, no tool-switch prompt, Ctrl+O/E keys, one AI status card, one timeline Tab stop, RDP badge (04 UI-SAFEGUARDS; UxAudit4Tests).
 - 2026-12-11 · UIWORDS_01 / UIWORDS_02 · UI audit: PROCESS→EXPORT; tool windows APPLY / ← BACK TO EDITOR; Pop Out Preview naming; Granular discard question; dead Main CANCEL (closed the app) removed; overlay text label; ScaledFontSize for code-built labels; freeze pulse theme brushes; base-speed tooltip kept; plain RDP overlay; short tooltips. 04 UI-SAFEGUARDS. (MainWindow*, tool windows, SpeedPresetButtons; UxAudit3Tests)
 - 2026-12-11 · AISPEAKWINDOW_01 / AIOUTCOME_01 · Five suggested captions, none placed: the rules were right, but the AI was not told the free moments and the dialog blamed the allowance. Parts now list usable moments and word limits; a no-caption run gets an honest notice (CommentaryEditorial, CommentaryOutcome, CommentaryNoRoomTests, AiCaptionsSmokeApp; 10 §15, 04 UI-AICOMMENTARY).
 

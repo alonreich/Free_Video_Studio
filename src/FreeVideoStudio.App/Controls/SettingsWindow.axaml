@@ -195,7 +195,7 @@
                                               ToolTip.Tip="Only for tall (phone) videos.&#x0a;&#x0a;ON: the phone preview shows faded pictures of the parts your mask profile keeps (for example a health bar, a map, a logo or a speed readout) where they will be in the video.&#x0a;OFF: none of this is shown and the app does no extra work for it.&#x0a;&#x0a;Starts OFF on computers without a graphics card, to keep them fast."/>
 
                                     <StackPanel Name="HudElementDefaultsPanel" Spacing="4" Margin="0,8,0,0" IsVisible="{Binding Vm.HasHudElementRows}">
-                                        <StackPanel Classes="LabelRow" ToolTip.Tip="Every part your mask profile keeps (named in the Crop Tools) gets its own switch in the main window.&#x0a;&#x0a;Pick how each one starts in a new video:&#x0a;Always on, Always off, or Remember my last choice.&#x0a;&#x0a;A saved project always opens the way you left it.">
+                                        <StackPanel Classes="LabelRow" ToolTip.Tip="Every part your mask profile keeps (named in the Crop Tool) gets its own switch in the main window.&#x0a;&#x0a;Pick how each one starts in a new video:&#x0a;Always on, Always off, or Remember my last choice.&#x0a;&#x0a;A saved project always opens the way you left it.">
                                             <TextBlock Classes="Label" Text="Overlay parts in new videos"/>
                                             <TextBlock Classes="Info"/>
                                         </StackPanel>
@@ -266,7 +266,7 @@
                                     <Separator Background="{DynamicResource AppBorderBrush}" Height="1" Margin="0,8,0,0"/>
                                     <TextBlock Classes="H1" Text="Safety"/>
                                     <CheckBox Name="AskBeforeRiskyCheckBox" Content="Ask 'Are you sure?' before things you can't undo" IsChecked="{Binding Vm.AskBeforeRiskyActions, Mode=TwoWay}"
-                                              ToolTip.Tip="ON (recommended): the app asks first before closing with work in progress, leaving your edit for the Video Merger or Crop Tool, clearing the merger's whole list, resetting a whole crop layout, or deleting a voice recording.&#x0a;&#x0a;Things you can take back with Ctrl+Z (deleting a segment, cutting a part, removing a clip…) never ask.&#x0a;&#x0a;OFF: the app never asks."/>
+                                              ToolTip.Tip="ON (recommended): the app asks first before closing with work in progress, resetting a whole crop layout, or deleting a voice recording.&#x0a;&#x0a;Things you can take back with Ctrl+Z (deleting a segment, cutting a part, removing or clearing clips…) and opening the Video Merger or Crop Tool (your edits are saved and wait for you) never ask.&#x0a;&#x0a;OFF: the app never asks."/>
                                 </StackPanel>
                             </ScrollViewer>
                         </TabItem>
@@ -437,6 +437,7 @@
                                                 <StackPanel Spacing="2" VerticalAlignment="Center">
                                                     <TextBlock Name="AiStatusLineText" FontWeight="Bold" FontSize="{DynamicResource AppFontSize14}" Text="AI: not connected yet" AutomationProperties.Name="AI status"/>
                                                     <TextBlock Name="AiStatusHintText" Classes="Hint" TextWrapping="Wrap" Text=""/>
+                                                    <TextBlock Name="AiInUseText" Classes="Hint" Text="" TextWrapping="Wrap" IsVisible="False" AutomationProperties.Name="AI in use"/>
                                                 </StackPanel>
                                                 <Button Name="AiStatusTestBtn" Grid.Column="1" Classes="Secondary" Content="Test" Cursor="Hand" VerticalAlignment="Center" Margin="10,0,0,0"
                                                         ToolTip.Tip="Checks every saved AI key with its company right now and says which ones work. It is free: nothing is sent except the key."/>
@@ -453,7 +454,7 @@
                                                 <TextBlock Name="AiAccountsStatusText" FontWeight="SemiBold" Text="AI accounts and backup order" AutomationProperties.Name="AI accounts status"/>
                                                 <TextBlock Classes="Hint" TextWrapping="Wrap" Text="Which AIs are ready or out of their 5-hour or weekly limit, when they reset, the order to fall back in, and extra Claude accounts."/>
                                             </StackPanel>
-                                            <Button Name="AiAccountsBtn" Grid.Column="1" Classes="Primary" Content="AI accounts…" Cursor="Hand" VerticalAlignment="Center"
+                                            <Button Name="AiAccountsBtn" Grid.Column="1" Classes="Secondary" Content="AI accounts…" Cursor="Hand" VerticalAlignment="Center"
                                                     ToolTip.Tip="See every connected AI and account, change the backup order, and add more Claude accounts."/>
                                         </Grid>
                                     </Border>
@@ -463,7 +464,7 @@
                                                 <TextBlock Name="AiModeStatusText" FontWeight="SemiBold" Text="How AI works: Not set up yet"/>
                                                 <TextBlock Classes="Hint" TextWrapping="Wrap" Text="On this PC, online, or both. Nothing is sent until you use an AI feature."/>
                                             </StackPanel>
-                                            <Button Name="AiModeChangeBtn" Grid.Column="1" Classes="Primary" Content="Change…" Cursor="Hand" VerticalAlignment="Center"
+                                            <Button Name="AiModeChangeBtn" Grid.Column="1" Classes="Secondary" Content="Change mode…" Cursor="Hand" VerticalAlignment="Center"
                                                     ToolTip.Tip="Opens the short walk-through: pick On this PC, Online, or Both."/>
                                         </Grid>
                                     </Border>
@@ -471,7 +472,7 @@
                                         <TextBlock Classes="Hint" Foreground="{DynamicResource AppWarningBrush}" Text="Add an AI key in 'AI keys' first. Greyed-out features switch on as soon as their company has a key."/>
                                     </Border>
                                     <Border Classes="Card" BorderBrush="{DynamicResource AppWarningBrush}" IsVisible="{Binding Vm.OnlineAiOff}">
-                                        <TextBlock Classes="Hint" TextWrapping="Wrap" Foreground="{DynamicResource AppWarningBrush}" Text="You chose 'On this PC only', so the online features below are switched off and your keys are not used. Press Change… above to use them."/>
+                                        <TextBlock Classes="Hint" TextWrapping="Wrap" Foreground="{DynamicResource AppWarningBrush}" Text="You chose 'On this PC only', so the online features below are switched off and your keys are not used. Press Change mode… above to use them."/>
                                     </Border>
                                     <StackPanel Name="AiKeysTopHost"/>
 
@@ -515,18 +516,6 @@
                                     </Border>
                                     <TextBlock Classes="Hint" Text="Always available where you work: AI ZOOM and AI COMMENTARY in the Speed Editor, MAGIC WAND in the Crop Tool, and AI Auto-Fit in the Add Music wizard. Saving a key lets them send pictures and short clips to that company."/>
 
-                                    <TextBlock Classes="H1" Text="Your AI" Margin="0"/>
-                                    <Border Classes="Card" Name="AiCompanyCard">
-                                        <Grid ColumnDefinitions="*, Auto">
-                                            <StackPanel Spacing="2" VerticalAlignment="Center">
-                                                <TextBlock Name="AiInUseText" FontWeight="SemiBold" Text="Using: not connected yet" TextWrapping="Wrap" AutomationProperties.Name="AI in use"/>
-                                                <TextBlock Classes="Hint" TextWrapping="Wrap" Text="Every AI feature uses this one AI. Change… saves at once."/>
-                                            </StackPanel>
-                                            <Button Name="AiInUseChangeBtn" Grid.Column="1" Classes="Secondary AiFeature" Content="Change…" Cursor="Hand" VerticalAlignment="Center" Margin="10,0,0,0"
-                                                    ToolTip.Tip="Pick which AI the app uses: a Claude or ChatGPT plan you already pay for, or a key. Saved at once."/>
-                                        </Grid>
-                                    </Border>
-
                                     <Border Classes="Card" Name="AiKeysCard">
                                         <StackPanel Spacing="10">
                                             <StackPanel Classes="LabelRow" ToolTip.Tip="A key is like a password from the AI company that lets the app use its AI on your account. Keys are stored encrypted, for your Windows account only, and are never put in a settings backup.&#x0a;&#x0a;Connecting or removing a key happens straight away: CANCEL does not undo it.">
@@ -547,14 +536,14 @@
                                             <TextBlock Name="AiAddKeyStatusText" Classes="Hint" Text="" TextWrapping="Wrap"/>
                                             <StackPanel Name="AiSavedKeysPanel" Spacing="8"/>
                                             <StackPanel Name="AiChatGptSignInRow" Orientation="Horizontal" Spacing="10">
-                                                <Button Name="AiChatGptSignInBtn" Classes="Primary" Content="Continue with ChatGPT" Cursor="Hand"
+                                                <Button Name="AiChatGptSignInBtn" Classes="Secondary" Content="Continue with ChatGPT" Cursor="Hand"
                                                         ToolTip.Tip="ChatGPT Plus or Pro: use your plan in this app, with no key and no extra charge. Your browser opens to sign in."/>
                                                 <TextBlock Name="AiChatGptSignInHint" Classes="Hint" Text="No key needed with ChatGPT Plus or Pro." VerticalAlignment="Center" TextWrapping="Wrap"/>
                                             </StackPanel>
                                             <WrapPanel Orientation="Horizontal">
                                                 <TextBlock Classes="Hint" Text="No key yet? Get one:" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                                 <Button Name="AiGetFreeKeyBtn" Classes="Secondary" Content="Google (free)" Cursor="Hand" Margin="0,0,10,0" ToolTip.Tip="Opens Google AI Studio in your browser, where you can make a free key.&#x0a;&#x0a;On the free plan Google may use what you send to improve its products, and people at Google may look at it. With billing turned on it does not. Don't use the free plan for private videos."/>
-                                                <Button Name="AiGetClaudeKeyBtn" Classes="Secondary" Content="Anthropic" Cursor="Hand" Margin="0,0,10,0" ToolTip.Tip="Opens the Anthropic Console in your browser, where you can make a pay-as-you-go key. Have a Claude Pro or Max plan? Use Change… above and pick &quot;I already pay for Claude&quot; instead."/>
+                                                <Button Name="AiGetClaudeKeyBtn" Classes="Secondary" Content="Anthropic" Cursor="Hand" Margin="0,0,10,0" ToolTip.Tip="Opens the Anthropic Console in your browser, where you can make a pay-as-you-go key. Have a Claude Pro or Max plan? Use the button at the top and pick &quot;I already pay for Claude&quot; instead."/>
                                                 <Button Name="AiGetOpenAiKeyBtn" Classes="Secondary" Content="OpenAI" Cursor="Hand" ToolTip.Tip="Opens the OpenAI platform in your browser, where you can make a key."/>
                                             </WrapPanel>
                                         </StackPanel>

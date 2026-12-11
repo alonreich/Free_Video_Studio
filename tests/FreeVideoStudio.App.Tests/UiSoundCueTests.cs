@@ -71,7 +71,7 @@ public sealed class UiSoundCueTests
     public void KeyboardMarksUndoRedoDropAndExport_EachHaveTheirCue()
     {
         string keys = Read("FreeVideoStudio.App", "MainWindow.Shortcuts.cs");
-        Assert.Equal(2, Regex.Matches(keys, @"UiSoundEffect\.PlayMark\(\);\s*ShowTacticalFeedback\(\$""🏁").Count);
+        Assert.Equal(2, Regex.Matches(keys, @"UiSoundEffect\.PlayMark\(\);\s*ShowTacticalFeedback\(\$""(Start|End) set at").Count);
         Assert.Contains("_projectSession.HistoryStepped += undo => { if (undo) UiSoundEffect.PlayUndo(); else UiSoundEffect.PlayRedo(); };", Read("FreeVideoStudio.App", "MainWindow.axaml.cs"));
         string session = Read("FreeVideoStudio.App", "Services", "ProjectSession.cs");
         Assert.Contains("Apply(previous);\n        HistoryStepped?.Invoke(true);", session);

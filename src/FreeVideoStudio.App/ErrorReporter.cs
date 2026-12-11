@@ -68,9 +68,9 @@ public static class ErrorReporter
         ("Resource has been exhausted",
             "Gemini API quota or rate limit has been exhausted. Check your Google AI Studio plan or wait before retrying."),
         ("Invalid Gemini API Key",
-            "The Gemini API key is invalid or unauthorized. Please verify your API key in Settings > AI Tracking."),
+            "The Gemini API key is invalid or unauthorized. Check your key in Settings › AI."),
         ("API_KEY_INVALID",
-            "The Gemini API key is invalid or unauthorized. Please verify your API key in Settings > AI Tracking."),
+            "The Gemini API key is invalid or unauthorized. Check your key in Settings › AI."),
     };
 
     public static async Task ShowNoticeAsync(Window? owner, string title, string message, string? usageDetail = null)
