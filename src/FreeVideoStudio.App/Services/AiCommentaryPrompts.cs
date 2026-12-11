@@ -170,7 +170,7 @@ NEVER invent thoughts, hopes, plans or feelings you cannot see evidence for, and
 
     private static string VoiceRules(System.Globalization.CultureInfo ci, CommentaryProfile profile) => $"""
 Spoken voice: every line will ALSO be read aloud by a voice, exactly as written. So:
-- Each line must be easy to say out loud in its time: at most {SpokenWordsPerSecond.ToString("0.0", ci)} words per second of the line's length (end minus start).
+- Each line must be easy to say out loud in its time: at most {SpokenWordsPerSecond.ToString("0.0", ci)} words per second, plus {FreeVideoStudio.Core.LocalAi.Voice.SpokenWords.LeadInSec.ToString("0.0", ci)} seconds to start speaking, measured at the speed the finished video plays. A line of 5 words needs {(5 / SpokenWordsPerSecond + FreeVideoStudio.Core.LocalAi.Voice.SpokenWords.LeadInSec).ToString("0.0", ci)} seconds. If the moment is shorter, use fewer words.
 - Count words as they are SAID: numbers, abbreviations spelled letter by letter (each letter counts) and repeated words all count.
 - Use punctuation to show how to say it: commas for short breaths, "!" for excitement, "?" for questions, and "…" or "—" ONLY where the speaker should clearly stop for a moment (each one adds a short pause). No emojis, hashtags or symbols that cannot be spoken.
 - If the meaning depends on stressing a small word (for example "I didn't say HE took it"), write it in normal case and put that word in "emphasis"; the voice stresses small words listed there.

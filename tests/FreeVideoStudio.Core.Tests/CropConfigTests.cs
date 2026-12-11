@@ -155,4 +155,60 @@ public sealed class CropConfigTests : IAsyncLifetime
             catch (IOException) when (attempt < 5) { await Task.Delay(100); }
         }
     }
+
+    [Theory]
+    [InlineData("1.25", "1.25", "100", "200", "7")]
+    [InlineData("\"1.25\"", "1.25", "\"100\"", "\"200.0\"", "\"7\"")]
+    [InlineData("\"5/4\"", "1.25", "100.0", "\"400/2\"", "7.0")]
+    [InlineData("\"521/520\"", "1.0019230769230769", "100", "200", "7")]
+    public void LayerNumbers_InEveryStoredForm_GiveTheSameGeometryWithoutExceptions(string scale, string expectedScale, string x, string y, string z)
+    {
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        int thrown = 0;
+        int thread = Environment.CurrentManagedThreadId;
+        void Count(object? _, System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs e) { if (Environment.CurrentManagedThreadId == thread) thrown++; }
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("de-DE");
+            AppDomain.CurrentDomain.FirstChanceException += Count;
+            var layer = Assert.Single(LayersFor(scale, x, y, z));
+            double factor = double.Parse(expectedScale, System.Globalization.CultureInfo.InvariantCulture);
+            Assert.Equal((100.0, 200.0, 7), (layer.X, layer.Y, layer.Z));
+            Assert.Equal(300 * factor, layer.W, 9);
+            Assert.Equal(120 * factor, layer.H, 9);
+            Assert.Equal(0, thrown);
+        }
+        finally
+        {
+            AppDomain.CurrentDomain.FirstChanceException -= Count;
+            System.Globalization.CultureInfo.CurrentCulture = culture;
+        }
+    }
+
+    [Theory]
+    [InlineData("\"not a number\"")]
+    [InlineData("\"5/0\"")]
+    [InlineData("\"1/2/3\"")]
+    [InlineData("-2")]
+    [InlineData("true")]
+    [InlineData("[1]")]
+    public void BrokenScale_UsesOneToOne(string scale)
+    {
+        var layer = Assert.Single(LayersFor(scale, "100", "200", "7"));
+        Assert.Equal((300.0, 120.0), (layer.W, layer.H));
+    }
+
+    [Fact]
+    public void BrokenCrop_LeavesOnlyThatLayerOut_AndBrokenPositionsUseTheDefault()
+    {
+        Assert.Empty(LayersFor("1", "100", "200", "7", rect: "[300,\"wide\",10,20]"));
+        Assert.Equal(300, Assert.Single(LayersFor("1", "100", "200", "7", rect: "[300.0,\"120\",10,20]")).W);
+        var layer = Assert.Single(LayersFor("1", "\"left\"", "null", "\"top\""));
+        Assert.Equal((0.0, (double)CoordinateConstants.UIPaddingTop, 50), (layer.X, layer.Y, layer.Z));
+    }
+
+    private static IReadOnlyList<MobileFilterBuilder.HudCanvasLayer> LayersFor(string scale, string x, string y, string z, string rect = "[300,120,10,20]")
+        => MobileFilterBuilder.HudCanvasLayers(System.Text.Json.Nodes.JsonNode.Parse(
+            "{\"crops_1080p\":{\"loot\":" + rect + "},\"scales\":{\"loot\":" + scale + "},\"overlays\":{\"loot\":{\"x\":" + x + ",\"y\":" + y + "}},\"z_orders\":{\"loot\":" + z + "}}")!.AsObject(),
+            HudVisibility.AllVisible);
 }

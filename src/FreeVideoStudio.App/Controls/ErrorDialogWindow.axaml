@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:CompileBindings="True"
         x:Class="FreeVideoStudio.App.Controls.ErrorDialogWindow"
+        xmlns:local="using:FreeVideoStudio.App.Controls"
         Title="Something went wrong"
         MinWidth="520" MinHeight="300" MaxWidth="820" SizeToContent="WidthAndHeight"
         Background="{DynamicResource AppSurfaceBrush}"
@@ -12,7 +13,7 @@
     <Grid>
         <Border Background="{DynamicResource AppSurfaceBrush}" CornerRadius="0" Padding="0"
                 BorderBrush="{DynamicResource WindowTitleBorder}" BorderThickness="3">
-            <Grid RowDefinitions="30, Auto, Auto, Auto">
+            <Grid RowDefinitions="30, Auto, Auto, Auto, Auto">
 
                 <Border Grid.Row="0" Background="{DynamicResource TitleBarBackground}">
                     <TextBlock Name="DialogTitle" Text="Something went wrong"
@@ -22,10 +23,16 @@
 
                 <Border Grid.Row="1" Padding="25,20,25,10">
                     <StackPanel Orientation="Horizontal" Spacing="14">
-                        <TextBlock Text="&#x26A0;"
-                                   FontSize="{DynamicResource AppFontSize28}"
-                                   Foreground="{DynamicResource AppDangerBrush}"
-                                   VerticalAlignment="Top" />
+                        <Panel VerticalAlignment="Top">
+                            <TextBlock Name="MessageIcon" Text="&#x26A0;"
+                                       IsVisible="{Binding !$parent[local:ErrorDialogWindow].IsNotice}"
+                                       FontSize="{DynamicResource AppFontSize28}"
+                                       Foreground="{DynamicResource AppDangerBrush}" />
+                            <TextBlock Name="NoticeIcon" Text="&#x2139;"
+                                       IsVisible="{Binding $parent[local:ErrorDialogWindow].IsNotice}"
+                                       FontSize="{DynamicResource AppFontSize28}"
+                                       Foreground="{DynamicResource AppAccentBrush}" />
+                        </Panel>
                         <TextBlock Name="MessageText" Text=""
                                    Foreground="{DynamicResource AppTextMutedBrush}"
                                    FontSize="{DynamicResource AppFontSize13}"
@@ -55,11 +62,33 @@
                     </StackPanel>
                 </Border>
 
-                <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Center"
+                <Border Grid.Row="3" Name="UsageContainer" Padding="25,0,25,18"
+                        IsVisible="{Binding $parent[local:ErrorDialogWindow].UsageDetail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="AI USAGE"
+                                   FontSize="{DynamicResource AppFontSize10}"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource AppTextMutedBrush}" />
+                        <Border Background="{DynamicResource AppPanelBrush}"
+                                BorderBrush="{DynamicResource AppBorderBrush}"
+                                BorderThickness="1" CornerRadius="3" Padding="10,8">
+                            <ScrollViewer MaxHeight="130" HorizontalScrollBarVisibility="Auto"
+                                          VerticalScrollBarVisibility="Auto">
+                                <SelectableTextBlock Name="UsageText" Text="{Binding $parent[local:ErrorDialogWindow].UsageDetail}"
+                                                     FontFamily="Consolas,Courier New,monospace"
+                                                     FontSize="{DynamicResource AppFontSize11}"
+                                                     Foreground="{DynamicResource AppTextMutedBrush}"
+                                                     TextWrapping="Wrap" MaxWidth="700" />
+                            </ScrollViewer>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Center"
                             Spacing="15" Margin="0,4,0,25">
                     <Button Name="OkayBtn" ToolTip.Tip="Close this message and return to the app." Classes="Primary" Content="OKAY"
                             MinWidth="140" Cursor="Hand" IsDefault="True" IsCancel="True"
-                            AutomationProperties.Name="Acknowledge the error" />
+                            AutomationProperties.Name="Close this message" />
                     <Button Name="ShowLogsBtn" ToolTip.Tip="Open the application log file so you can read or share the technical detail." Classes="Secondary" Content="SHOW LOGS"
                             MinWidth="140" Cursor="Hand"
                             AutomationProperties.Name="Open the application log file" />

@@ -69,6 +69,21 @@ public sealed class AvFriendlyBehaviourTests
         Assert.False(FreeVideoStudio.App.CrashLogDigest.Mentions("<Data>notepad.exe</Data>", "Other.exe"));
     }
 
+    [Theory]
+    [InlineData("<Data>Application: VoiceSamples.exe\nCoreCLR Version: 9.0\n   at FreeVideoStudio.Core.Voice.Run()</Data>", "VoiceSamples.exe", false)]
+    [InlineData("<Data>Review.exe</Data><Data>1.0.0.0</Data><Data>C:\\x\\FreeVideoStudio.Core.dll</Data>", "Review.exe", false)]
+    [InlineData("<Data>Application: FreeVideoStudio.exe\r\nCoreCLR Version: 9.0</Data>", "FreeVideoStudio.exe", true)]
+    [InlineData("<Data>12345</Data><Data>APPCRASH</Data><Data>C:\\tools\\ffmpeg.exe</Data>", "ffmpeg.exe", true)]
+    [InlineData("<Data>FreeVideoStudio stopped</Data>", null, true)]
+    public void CrashOwner01_OnlyTheProgramThatCrashedCounts_NotAnyMentionOfTheApp(string data, string? program, bool own)
+    {
+        string xml = "<Event><System><Provider Name='.NET Runtime'/></System><EventData>" + data + "</EventData></Event>";
+        Assert.True(CrashLogDigest.Mentions(xml, "FreeVideoStudio.exe"));
+        string? found = CrashLogDigest.CrashedProgram(xml);
+        Assert.Equal(program, found);
+        Assert.Equal(own, found == null || CrashLogDigest.IsOwnProgram(found, "FreeVideoStudio.exe"));
+    }
+
     [Fact]
     public void NoHiddenTools01_TheEventLogIsReadThroughTheWindowsApi()
     {

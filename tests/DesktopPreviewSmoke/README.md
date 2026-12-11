@@ -10,15 +10,17 @@ dotnet run --project tests/DesktopPreviewSmoke/DesktopPreviewSmoke.csproj -c Rel
 dotnet run --project tests/DesktopPreviewSmoke/DesktopPreviewSmoke.csproj -c Release -- --merger --silent-middle
 dotnet run --project tests/DesktopPreviewSmoke/DesktopPreviewSmoke.csproj -c Release -- --speed-editor
 dotnet run --project tests/DesktopPreviewSmoke/DesktopPreviewSmoke.csproj -c Release -- --merger-music
+dotnet run --project tests/DesktopPreviewSmoke/DesktopPreviewSmoke.csproj -c Release -- --ai-captions
 ```
 
-`tests/run-all-tests.cmd` includes all five checks. The ordinary full A/V gate does not run this
+`tests/run-all-tests.cmd` includes all six checks. The ordinary full A/V gate does not run this
 interactive tier; its null-video player tests cannot prove which pixels the desktop displays.
 
 - The Speed Editor check opens a real main video view and the production `GranularSpeedEditorWindow` on a 1080p hardware-decoded clip: Play must move the editor's playhead at the edit's 1.1x, closing must finish with a verified teardown and the main preview must play afterwards (PREVIEWSPEED_02: a speed command sent while the editor's GPU pipeline was loading froze its preview).
 - The Speed Editor test also samples its opening frame (blue center) and a later playing frame (green center) directly from the desktop so an advancing clock with a black picture fails.
 - The Speed Editor test then moves the live slow-zoom box and shrinks it by dragging a corner through the production pointer handlers. It checks eight play/pause cycles, requires playback to advance after every resume, checks dispatcher responsiveness, and samples the final paused frame.
 - The merger-music check (MERGERREADYSHOW_01 / MERGECANVASTEXT_01 / PARTHANDOVER_01) opens the production `VideoMergerWindow` the way the Main App does after two exports (`MergerLaunchContext.InitialClips`) and fails if the "no video" screen stays up or the picture is missing; switches NEW CANVAS TEXT on and samples a clean black strip over the tall clip's top; then opens Add Music from the merger, picks a song with a 3 s quiet start and presses Play at 0:00 on Select music starting point. The wizard's video must start moving once the song reaches its start and must show the second clip's colour after the join (the field bug: frozen picture while the music played).
+- The AI captions check (AIOUTCOME_01) opens the production Speed Editor with throw-away settings and a scripted AI (nothing is sent online), presses the real buttons and checks four endings: no suggestion fits, no suggestions, the AI fails, and one line fits and opens the review. Existing captions must stay until KEEP. It saves a picture of each window in its work folder.
 - The default check exercises the production WGL/D3D video control, paused seeks, playback,
   resize, detach/reattach and repeated shutdown.
 - The merger check opens the production `VideoMergerWindow`, adds three separate colored files

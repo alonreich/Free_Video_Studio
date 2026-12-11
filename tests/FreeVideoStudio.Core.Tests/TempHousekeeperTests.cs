@@ -161,4 +161,16 @@ public sealed class TempHousekeeperTests
         Assert.False(File.Exists(old));
         Assert.True(File.Exists(recent));
     }
+
+    [Fact]
+    public void OwnerCheck_AnExitedOwnerIsAPlainNo_AndARunningOneIsKept()
+    {
+        Assert.True(TempHousekeeper.IsProcessAlive(Environment.ProcessId));
+        Assert.False(TempHousekeeper.IsProcessAlive(0));
+        using var gone = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c exit") { CreateNoWindow = true, UseShellExecute = false })!;
+        int pid = gone.Id;
+        Assert.True(gone.WaitForExit(10000));
+        gone.Close();
+        Assert.False(TempHousekeeper.IsProcessAlive(pid));
+    }
 }

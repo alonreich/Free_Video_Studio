@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Diagnostics;
 using System.IO;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 
@@ -9,6 +10,11 @@ namespace FreeVideoStudio.App.Controls;
 public partial class ErrorDialogWindow : Window
 {
     private string _logPath = string.Empty;
+    public static readonly StyledProperty<bool> IsNoticeProperty = AvaloniaProperty.Register<ErrorDialogWindow, bool>(nameof(IsNotice));
+    public static readonly StyledProperty<string?> UsageDetailProperty = AvaloniaProperty.Register<ErrorDialogWindow, string?>(nameof(UsageDetail));
+
+    public bool IsNotice { get => GetValue(IsNoticeProperty); private set => SetValue(IsNoticeProperty, value); }
+    public string? UsageDetail { get => GetValue(UsageDetailProperty); private set => SetValue(UsageDetailProperty, value); }
 
     public ErrorDialogWindow()
     {
@@ -21,8 +27,12 @@ public partial class ErrorDialogWindow : Window
         if (okayBtn != null) okayBtn.Click += (_, _) => Close();
         if (showLogsBtn != null) showLogsBtn.Click += (_, _) => OpenLogFile();
 
-        Opened += (_, _) => UiSoundEffect.PlayError();
+        Opened += (_, _) => { if (!IsNotice) UiSoundEffect.PlayError(); };
     }
+
+    public void ShowAsNotice() => IsNotice = true;
+
+    public void SetUsage(string? usage) => UsageDetail = string.IsNullOrWhiteSpace(usage) ? null : usage.Trim();
 
     public void SetTitle(string title)
     {

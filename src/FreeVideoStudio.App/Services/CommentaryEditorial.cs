@@ -51,6 +51,8 @@ public sealed record SoundEvidence(IReadOnlyList<TimeSpanSec> Protected, SoundEv
     }
 }
 
+public readonly record struct SpeakingWindow(double StartSec, double EndSec, double EventFromSec, double RoomSec, int MaxWords);
+
 public sealed record MomentCandidate(CaptionLine Line, double EventSec, MomentKind Kind);
 
 public sealed record EditorialContext(
@@ -97,6 +99,8 @@ public static class CommentaryEditorial
     public const double ScanStepSec = 0.1;
     public const double UnsupportedMistakeConfidence = 0.75;
     public const double StyleWeight = 1.2;
+    public const string WindowTag = "AISPEAKWINDOW_01";
+    public const string NoRoomReason = "no clear moment";
 
     public static readonly string[] KindNames = { "danger", "escape", "decision", "payoff", "mistake", "surprise", "breather", "detail", "setup", "observation" };
 
@@ -183,6 +187,62 @@ public static class CommentaryEditorial
         return need;
     }
 
+    private static IEnumerable<TimeSpanSec> ProtectedOut(EditorialContext c)
+        => (c.Sound ?? SoundEvidence.Unknown).Protected.Select(p => new TimeSpanSec(ToOut(c, p.Start), ToOut(c, p.End))).Where(p => p.Length > 0)
+            .Select(p => new TimeSpanSec(p.Start - SoundPadSec, p.End + SoundPadSec));
+
+    public static IReadOnlyList<SpeakingWindow> SpeakingWindows(EditorialContext c, double fromAbs, double toAbs)
+    {
+        double from = ToOut(c, Math.Max(fromAbs, c.RangeStartSec)), to = ToOut(c, Math.Min(toAbs, c.RangeEndSec));
+        var sound = CommentarySound.MergeSpans(ProtectedOut(c), 0);
+        var hard = (c.SceneBreaks ?? Array.Empty<double>()).Select(b => ToOut(c, b)).ToList();
+        var story = (c.Beats ?? Array.Empty<StoryBeat>()).Select(b => ToOut(c, b.Start)).ToList();
+        var edges = hard.Concat(story).Where(t => t > from + 0.05 && t < to - 0.05).Prepend(from).Distinct().OrderBy(t => t).ToList();
+        var windows = new List<SpeakingWindow>();
+        for (int i = 0; i < edges.Count; i++)
+        {
+            double begin = edges[i], limit = to;
+            foreach (double t in hard) if (t > begin + 0.05) limit = Math.Min(limit, t);
+            foreach (double t in story) if (t > begin + 0.05) limit = Math.Min(limit, t + SceneToleranceSec);
+            double cursor = begin;
+            foreach (var span in sound.Append(new TimeSpanSec(limit, limit)))
+            {
+                double end = Math.Min(limit, span.Start);
+                double room = end - cursor - (cursor > begin ? ScanStepSec : 0);
+                int words = WordsThatFit(room, c);
+                if (words > 0 && (i + 1 >= edges.Count || cursor < edges[i + 1]))
+                    windows.Add(new SpeakingWindow(ToAbs(c, cursor), ToAbs(c, end), ToAbs(c, Math.Max(begin, cursor - MaxDelaySec)), room, words));
+                cursor = Math.Max(cursor, span.End);
+                if (cursor >= limit) break;
+            }
+        }
+        return windows;
+    }
+
+    private static int WordsThatFit(double roomSec, EditorialContext c)
+    {
+        if (roomSec < c.Mix.MinReadableSec - 1e-9) return 0;
+        if (!c.ForVoice) return c.Mix.MaxWordsPerLine;
+        double words = (roomSec - FreeVideoStudio.Core.LocalAi.Voice.SpokenWords.LeadInSec) * FreeVideoStudio.Core.LocalAi.Voice.SpokenWords.PerSecond;
+        return Math.Clamp((int)Math.Floor(words + 1e-6), 0, c.Mix.MaxWordsPerLine);
+    }
+
+    public static string? DescribeWindows(EditorialContext c, double partStartAbs, double partEndAbs)
+    {
+        if (c.Sound is not { Source: SoundEvidenceSource.Measured } sound
+            || !sound.Protected.Any(p => p.End > partStartAbs && p.Start < partEndAbs)) return null;
+        var windows = SpeakingWindows(c, partStartAbs, partEndAbs);
+        string tail = partEndAbs < c.RangeEndSec - 0.05
+            ? FormattableString.Invariant($" Something in the last {MaxDelaySec:0} seconds of this clip may still get a very short line, because it can be placed just after this clip ends.")
+            : string.Empty;
+        if (windows.Count == 0)
+            return "Worked out from that check and the story: this clip has NO free moment long enough for a line. This outranks the key moments: return no lines at all, and do not squeeze one in." + tail;
+        var said = windows.Select(w => FormattableString.Invariant(
+            $"{Math.Max(0, w.StartSec - partStartAbs):0.0}–{Math.Max(0, w.EndSec - partStartAbs):0.0} s ({(c.ForVoice ? "say" : "write")} at most {w.MaxWords} word{(w.MaxWords == 1 ? "" : "s")}, about something that happens at {Math.Max(0, w.EventFromSec - partStartAbs):0.0} s or later)"));
+        return "Worked out from that check, the story and the playback speed, these are the ONLY free moments in this clip: " + string.Join("; ", said)
+            + $". Put each line inside one of them, after the thing it is about, and keep to its word limit{(c.ForVoice ? " with no pauses inside the line" : "")}. This outranks the key moments: when a key moment has no free moment for it, stay silent about it. Returning no lines is fine." + tail;
+    }
+
     private static MomentKind ResolveKind(MomentCandidate m, EditorialContext c)
     {
         if (m.Kind != MomentKind.Unspecified && m.Kind != MomentKind.Observation) return m.Kind;
@@ -258,6 +318,13 @@ public static class CommentaryEditorial
         return dull >= QuietEligibleSec - 0.001 ? null : $"only {dull.ToString("0.0", CultureInfo.InvariantCulture)} s of quiet so far (a quiet remark needs about {QuietEligibleSec:0} s)";
     }
 
+    private static string BoundaryName(EditorialContext c, double eventOut, double limit)
+    {
+        if (Math.Abs(limit - NextBreakOut(c, eventOut, c.SceneBreaks ?? Array.Empty<double>(), 0)) < 1e-6) return "the next cut or joined clip";
+        if (Math.Abs(limit - ToOut(c, c.RangeEndSec)) < 1e-6) return "the end of the selection";
+        return "the next part of the story";
+    }
+
     private static double NextBreakOut(EditorialContext c, double eventOut, IEnumerable<double> breaksAbs, double tolerance)
     {
         double end = double.PositiveInfinity;
@@ -275,9 +342,7 @@ public static class CommentaryEditorial
         IReadOnlyList<TimeSpanSec> keptOut, IReadOnlyList<double> notable, out string reason)
     {
         var sound = c.Sound ?? SoundEvidence.Unknown;
-        var blocked = sound.Protected.Select(p => new TimeSpanSec(ToOut(c, p.Start), ToOut(c, p.End))).Where(p => p.Length > 0)
-            .Select(p => new TimeSpanSec(p.Start - SoundPadSec, p.End + SoundPadSec))
-            .Concat(keptOut.Select(k => new TimeSpanSec(k.Start - LineGuardSec, k.End + LineGuardSec)));
+        var blocked = ProtectedOut(c).Concat(keptOut.Select(k => new TimeSpanSec(k.Start - LineGuardSec, k.End + LineGuardSec)));
         var occupied = CommentarySound.MergeSpans(blocked, 0);
         double eventOut = ToOut(c, Math.Clamp(m.EventSec, c.RangeStartSec, c.RangeEndSec));
         double need = NeededOutSec(m.Line, c);
@@ -318,10 +383,15 @@ public static class CommentaryEditorial
             cursor = Math.Round(earliest + Math.Ceiling((span.End - earliest - 1e-9) / ScanStepSec) * ScanStepSec, 3);
         }
         string purpose = need > c.Mix.MinReadableSec ? "speaking" : "reading";
-        reason = FormattableString.Invariant($"no clear moment: {purpose} needs {need:0.00} s; largest eligible gap {best:0.00} s");
+        reason = FormattableString.Invariant($"{NoRoomReason}: {purpose} needs {need:0.00} s; largest eligible gap {best:0.00} s");
         if (late.HasValue) reason += FormattableString.Invariant($"; next fitting gap starts at {late.Value:0.00} s on the finished video, past the delay limit");
-        else if (limit - earliest < need) reason += "; selection or scene ends too soon";
-        else if (occupied.Count > 0) reason += "; protected sound or adjacent captions bound the gap";
+        else
+        {
+            double scene = Math.Max(0, limit - earliest);
+            if (scene < need) reason += FormattableString.Invariant($"; only {scene:0.00} s left before {BoundaryName(c, eventOut, limit)}");
+            if (best < Math.Min(scene, latest - earliest) - 1e-6)
+                reason += keptOut.Count > 0 ? "; protected sound or another caption covers the rest" : "; protected sound covers the rest";
+        }
         return null;
     }
 

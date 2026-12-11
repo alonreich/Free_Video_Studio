@@ -230,7 +230,7 @@ public static class TempHousekeeper
         }
     }
 
-    private static bool IsProcessAlive(int pid)
+    internal static bool IsProcessAlive(int pid)
     {
         if (pid <= 0) return false;
         try
@@ -238,9 +238,9 @@ public static class TempHousekeeper
             using var process = Process.GetProcessById(pid);
             return !process.HasExited;
         }
-        catch (ArgumentException ex)
+        catch (ArgumentException)
         {
-            CoreLogger.Swallowed(ex);
+            CoreLogger.Debug("TEMP CLEANUP", $"Process {pid} has ended.");
             return false;
         }
         catch (Exception ex)

@@ -107,7 +107,7 @@ logs\
   Gate_Results\LAST_RESULT.txt        verdict of the last tests\run-av-tests.cmd run (any mode)
   <Suite>_Results\                    one folder per suite, e.g. AV, Core, App, Verifier, Sentinels,
     console.log                       Python, DevSandbox, Harness, DesktopPreview, MergerDesktop,
-    <Suite>.trx                       MergerSilentDesktop, MergerMusicDesktop, Media, DecoderSoak, NativeSmoke
+    <Suite>.trx                       MergerSilentDesktop, MergerMusicDesktop, AiCaptionsDesktop, Media, DecoderSoak, NativeSmoke
     work\                             everything the suite generates (media, app state, exports, fixtures)
   Qa_Results\<TestFile>.log           tests\run-qa-tests.cmd: one latest result per QA test file; <TestFile>\ holds its TRX and work\
 ```

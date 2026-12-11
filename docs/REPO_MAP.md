@@ -231,6 +231,7 @@ Memes (MEMEAUDIT_01): Core\Media\MemeTransitions.cs (full-screen cut/fade/zoom, 
                       tests: Core MemeAuditTests.cs, App MemeAuditAppTests.cs. Specs: docs/01 TL-MEME, docs/04 UI-MEMEFLOW (click/action guide + validation), docs/03 FFM-MEMECONCAT /
                       FFM-MEMECORNER / FFM-MEMEPREVIEW, docs/04 UI-MEMESELECT, docs/06 PROJ-SCHEMA (schema 7).
 Speed Editor desktop: tests/DesktopPreviewSmoke/SpeedEditorSmokeApp.cs (--speed-editor; real GPU preview of the Speed Editor: startup pixels, live zoom move/resize, repeated play/pause, shutdown, main preview resumes; PREVIEWSPEED_02).
+AI captions desktop:  tests/DesktopPreviewSmoke/AiCaptionsSmokeApp.cs (--ai-captions; real Speed Editor, scripted AI, the four endings of a run; AIOUTCOME_01).
 UI cue sounds:        App/UiSoundEffect.cs + App/Assets/Sounds/*.wav (Current) + soft/*.wav + crisp/*.wav, embedded as UiSound[.style].<cue>.wav;
                       12 cues x 3 styles, leveled to -29 dBFS (UISOUNDLEVEL_01, UISOUNDCUES_01, UISNDRETRY_01); Settings › Sound & Music › Sound effects;
                       Infrastructure/SnapCue.cs; tests UiSoundLevelTests.cs, UiSoundCueTests.cs, UiSoundDeviceRetryTests.cs.
@@ -315,6 +316,7 @@ AI story captions:    Services\CommentaryStory.cs (whole-video story pass, joine
                       rule, style moments, rewrite pick, AIEDITORIAL_01), Services\CommentarySound.cs (PC sound check for picture-only
                       AI, AISOUNDGAP_01), GranularSpeedEditorWindow.VoiceVolume.cs
                       (AI VOICE slider, VOICEVOLUME_01); tests CommentaryStoryTests.cs, CommentaryPersonalityTests.cs, CommentaryServiceTests.cs.
+                      Services\CommentaryOutcome.cs (what a run without captions tells the user, AIOUTCOME_01) + CommentaryNoRoomTests.cs.
                       Spec: 10 SYS-AIINTEG, 10 SYS-AIEDITORIAL, 04 UI-AICOMMENTARY.
 AI captions review:   Controls\AiCaptionReviewWindow.cs (Check Your AI Captions list: play, edit, move, add, delete, keep/throw away),
                       GranularSpeedEditorWindow.CaptionReview.cs (editor as ICaptionReviewHost), Services\VoicePronunciationHints.cs

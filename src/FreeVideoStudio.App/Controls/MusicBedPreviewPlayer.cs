@@ -248,7 +248,7 @@ public sealed class MusicBedPreviewPlayer : IDisposable
             await client.SetPropertyAsync("af", _wantedAf);
             await client.SetPropertyAsync("pause", "yes");
             _clock.Reset();
-            bool loaded = client.Duration > 0 && string.Equals(await client.ReadPropertyAsync("path"), path, StringComparison.OrdinalIgnoreCase)
+            bool loaded = client.IsMediaReady && client.Duration > 0 && string.Equals(await client.ReadPropertyAsync("path"), path, StringComparison.OrdinalIgnoreCase)
                 && !client.IsEof;
             if (!loaded)
             {
@@ -257,7 +257,7 @@ public sealed class MusicBedPreviewPlayer : IDisposable
             }
             long deadline = Environment.TickCount64 + LoadWaitMs;
             while (Environment.TickCount64 < deadline && !_disposed &&
-                   !(client.Duration > 0 && string.Equals(await client.ReadPropertyAsync("path"), path, StringComparison.OrdinalIgnoreCase)))
+                   !(client.IsMediaReady && client.Duration > 0 && string.Equals(await client.ReadPropertyAsync("path"), path, StringComparison.OrdinalIgnoreCase)))
                 await Task.Delay(5);
             if (_disposed || !_follower.IsPlaying || !string.Equals(_follower.Path, path, StringComparison.OrdinalIgnoreCase)) return;
             double catchUp = Math.Max(0, (Environment.TickCount64 - decidedAt) / 1000.0);

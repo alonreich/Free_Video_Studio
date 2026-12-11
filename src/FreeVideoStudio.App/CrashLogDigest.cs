@@ -32,12 +32,21 @@ internal static partial class CrashLogDigest
                 $"and TimeCreated[@SystemTime>='{sinceIso}']]]";
 
             int ingested = 0;
+            var otherPrograms = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             foreach (string xml in ReadEvents(query, MaxEvents))
             {
                 if (!Mentions(xml, exe)) continue;
-                RuntimeLog.Fail("EVENTLOG CRASH", CondenseXml(xml));
+                if (CrashedProgram(xml) is { } program && !IsOwnProgram(program, exe))
+                {
+                    otherPrograms[program] = otherPrograms.GetValueOrDefault(program) + 1;
+                    RuntimeLog.Debug("EVENTLOG OTHER PROGRAM", CondenseXml(xml));
+                    continue;
+                }
+                RuntimeLog.Fail("EVENTLOG CRASH", "Recorded by Windows before this check, not a new failure: " + CondenseXml(xml));
                 ingested++;
             }
+            foreach (var (program, count) in otherPrograms)
+                RuntimeLog.Info("EVENTLOG OTHER PROGRAM", $"{OwnerTag}: Windows recorded {count} crash event(s) for {program}, a separate program that uses Free Video Studio code or files. Free Video Studio itself did not crash in them.");
 
             if (ingested > 0)
                 RuntimeLog.Info("EVENTLOG DIGEST",
@@ -122,6 +131,34 @@ internal static partial class CrashLogDigest
         || xml.Contains(exe, StringComparison.OrdinalIgnoreCase)
         || xml.Contains("ffmpeg.exe", StringComparison.OrdinalIgnoreCase)
         || xml.Contains("ffprobe.exe", StringComparison.OrdinalIgnoreCase);
+
+    internal const string OwnerTag = "CRASHOWNER_01";
+
+    internal static bool IsOwnProgram(string program, string exe) =>
+        program.Equals(exe, StringComparison.OrdinalIgnoreCase)
+        || program.StartsWith("FreeVideoStudio", StringComparison.OrdinalIgnoreCase)
+        || program.Equals("ffmpeg.exe", StringComparison.OrdinalIgnoreCase)
+        || program.Equals("ffprobe.exe", StringComparison.OrdinalIgnoreCase);
+
+    internal static string? CrashedProgram(string xml)
+    {
+        try
+        {
+            foreach (XElement data in XDocument.Parse(xml).Descendants().Where(e => e.Name.LocalName == "Data"))
+            {
+                string value = data.Value.Trim();
+                if (value.StartsWith("Application:", StringComparison.OrdinalIgnoreCase))
+                    value = value["Application:".Length..].Split('\n', 2)[0].Trim();
+                if (value.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && !value.Contains('\n'))
+                    return value[(value.LastIndexOfAny(['\\', '/']) + 1)..];
+            }
+        }
+        catch (System.Xml.XmlException ex)
+        {
+            RuntimeLog.Swallowed(ex);
+        }
+        return null;
+    }
 
     internal static string CondenseXml(string xml)
     {

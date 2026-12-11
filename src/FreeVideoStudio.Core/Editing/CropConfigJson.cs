@@ -81,6 +81,30 @@ internal static class CropConfigJson
         }
     }
 
+    internal const string NumberTag = "CROPNUMBER_01";
+
+    internal static bool TryReadNumber(JsonNode? node, out double value)
+    {
+        value = 0;
+        if (node is not JsonValue) return false;
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        switch (node.GetValueKind())
+        {
+            case System.Text.Json.JsonValueKind.Number:
+                return double.TryParse(node.ToJsonString(), System.Globalization.NumberStyles.Float, ci, out value) && double.IsFinite(value);
+            case System.Text.Json.JsonValueKind.String:
+                string text = node.GetValue<string>().Trim();
+                int slash = text.IndexOf('/');
+                if (slash < 0) return double.TryParse(text, System.Globalization.NumberStyles.Float, ci, out value) && double.IsFinite(value);
+                if (!double.TryParse(text[..slash], System.Globalization.NumberStyles.Float, ci, out double top)
+                    || !double.TryParse(text[(slash + 1)..], System.Globalization.NumberStyles.Float, ci, out double bottom) || bottom == 0) return false;
+                value = top / bottom;
+                return double.IsFinite(value);
+            default:
+                return false;
+        }
+    }
+
     internal static Frac ReadFrac(JsonNode? node, Frac fallback)
     {
         try

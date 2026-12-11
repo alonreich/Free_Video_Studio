@@ -25,13 +25,20 @@ internal static class Program
         Root = Directory.GetCurrentDirectory();
         if (!File.Exists(Path.Combine(Root, "FreeVideoStudio.sln"))) throw new InvalidOperationException("Run from repository root.");
         using var outputLease = TestArtifactDirectory.Begin(Root,
-            args.Contains("--speed-editor") ? "SpeedEditorDesktop" : args.Contains("--merger-music") ? "MergerMusicDesktop" : !args.Contains("--merger") ? "DesktopPreview" : args.Contains("--silent-middle") ? "MergerSilentDesktop" : "MergerDesktop",
+            args.Contains("--ai-captions") ? "AiCaptionsDesktop" : args.Contains("--speed-editor") ? "SpeedEditorDesktop" : args.Contains("--merger-music") ? "MergerMusicDesktop" : !args.Contains("--merger") ? "DesktopPreview" : args.Contains("--silent-middle") ? "MergerSilentDesktop" : "MergerDesktop",
             out Work);
         Environment.SetEnvironmentVariable(ApplicationPaths.ProgramDataRootOverrideEnvironmentVariable, Path.Combine(Work, "state"));
         Environment.SetEnvironmentVariable("FVS_DEV_LOG_DIR", Directory.CreateDirectory(Path.Combine(Work, "logs")).FullName);
         string temp = Directory.CreateDirectory(Path.Combine(Work, "temp")).FullName;
         Environment.SetEnvironmentVariable("TEMP", temp);
         Environment.SetEnvironmentVariable("TMP", temp);
+        if (args.Contains("--ai-captions"))
+        {
+            AiCaptionsSmokeApp.CreateMedia();
+            using var captionsWatchdog = new Timer(_ => { Console.Error.WriteLine("FAIL: AI captions desktop timeout."); Environment.Exit(1); }, null, 150000, Timeout.Infinite);
+            return AppBuilder.Configure<AiCaptionsSmokeApp>().UsePlatformDetect().WithInterFont()
+                .StartWithClassicDesktopLifetime(args);
+        }
         if (args.Contains("--speed-editor"))
         {
             SpeedEditorSmokeApp.CreateMedia();

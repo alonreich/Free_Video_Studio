@@ -119,6 +119,10 @@ public class ProcessWorker : IDisposable
 
     public string? AudioPreviewOutputPath { get; set; }
 
+    internal static string StoppedLogLine(string? audioPreviewOutputPath) => string.IsNullOrEmpty(audioPreviewOutputPath)
+        ? "Export cancelled."
+        : "Preview sound render stopped; no export was running in it.";
+
     public AudioPreviewMap? AudioPreviewMap { get; private set; }
 
     public bool VoiceOverDuckAudio { get; set; }
@@ -1956,7 +1960,7 @@ public class ProcessWorker : IDisposable
                     {
                         FailureDetail = null;
                         LastFailure = null;
-                        CoreLogger.Info("Process", "Export cancelled by the user.");
+                        CoreLogger.Info("Process", StoppedLogLine(AudioPreviewOutputPath));
                         EmitFinished(false, CancelledMessage);
                         return;
                     }
@@ -2166,7 +2170,7 @@ public class ProcessWorker : IDisposable
             _isCanceled = true;
             FailureDetail = null;
             LastFailure = null;
-            CoreLogger.Info("Process", "Export cancelled by the user.");
+            CoreLogger.Info("Process", StoppedLogLine(AudioPreviewOutputPath));
             EmitFinished(false, CancelledMessage);
         }
         catch (Exception ex)
@@ -2175,7 +2179,7 @@ public class ProcessWorker : IDisposable
             {
                 FailureDetail = null;
                 LastFailure = null;
-                CoreLogger.Info("Process", $"Export cancelled by the user (during: {ex.Message}).");
+                CoreLogger.Info("Process", $"{StoppedLogLine(AudioPreviewOutputPath)} (during: {ex.Message})");
                 EmitFinished(false, CancelledMessage);
                 return;
             }

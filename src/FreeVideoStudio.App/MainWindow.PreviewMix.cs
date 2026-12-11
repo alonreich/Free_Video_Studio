@@ -277,7 +277,7 @@ public partial class MainWindow
             await client.SendCommandAsync("loadfile", path);
             long deadline = Environment.TickCount64 + 1500;
             while (Environment.TickCount64 < deadline &&
-                   !(client.Duration > 0 && string.Equals(await client.ReadPropertyAsync("path"), path, StringComparison.OrdinalIgnoreCase)))
+                   !(client.IsMediaReady && client.Duration > 0 && string.Equals(await client.ReadPropertyAsync("path"), path, StringComparison.OrdinalIgnoreCase)))
                 await Task.Delay(5);
             if (!_mixPlaying) return;
             double catchUp = Math.Max(0, (Environment.TickCount64 - decidedAt) / 1000.0);

@@ -11,6 +11,14 @@ What ENGINEERS and AI agents read: every change, in technical terms, as it happe
 
 ## Unreleased
 
+- 2026-12-11 · AISPEAKWINDOW_01 / AIOUTCOME_01 · Five suggested captions, none placed: the rules were right, but the AI was not told the free moments and the dialog blamed the allowance. Parts now list usable moments and word limits; a no-caption run gets an honest notice (CommentaryEditorial, CommentaryOutcome, CommentaryNoRoomTests, AiCaptionsSmokeApp; 10 §15, 04 UI-AICOMMENTARY).
+
+- 2026-12-11 · SEEKHOLD_01 · Seeks sent while a file opens wait instead of failing with -12; width/height are observed, not polled (-10); refused commands log their context (MpvIpcClient, MainWindow.PreviewMix, MusicBedPreviewPlayer, MpvSeekCompletionTests; 02 AUD-IPCSTATE).
+
+- 2026-12-11 · CROPNUMBER_01 · Crop layer numbers stored as fractions are read without exceptions; geometry is unchanged and invalid data is still logged (CropConfigJson, MobileFilterBuilder, CropConfigTests; 04 FINALLAYOUT_01).
+
+- 2026-12-11 · CRASHOWNER_01 · Crashes of other programs are no longer logged as this app's. An ended temp-file owner, a finished AI wait timer and a stopped preview sound no longer look like errors (CrashLogDigest, TempHousekeeper, AiHttpHelper, ProcessWorker; 05 SYS-AVCLEAN).
+
 - 2026-12-11 · AICLIPICTURES_01 · Claude plan requests carry every picture inside the message, next to its time, instead of file paths Claude could skip or misplace. Live cold Fortnite run ~62 → 34 s, 155k → 87k tokens, event times now match the frames (AiCliBridge, AiSubscriptionBridgeTests; 10 SYS-AISUBPLAN).
 
 - 2026-12-11 · AICOMMREUSE_01 / AIEDITORIAL_01 · A 1.0× block that only marks a selection keeps the story. A merged overlapping candidate is logged. Live Claude examples, timing table and local-model verdict “no useful gain” recorded; Gemini pending (CommentaryEvidence, CommentaryService, CommentaryReuseTests, CommentaryServiceTests; 10 §§15–16).
