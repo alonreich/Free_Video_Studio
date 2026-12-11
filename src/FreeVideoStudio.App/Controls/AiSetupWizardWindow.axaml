@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:FreeVideoStudio.App.Controls"
         x:CompileBindings="True"
         x:Class="FreeVideoStudio.App.Controls.AiSetupWizardWindow"
         Title="Connect Your AI"
@@ -34,13 +35,13 @@
 
                         <Border Background="{DynamicResource AppSurfaceSubtleBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8">
                             <StackPanel Spacing="6">
-                                <TextBlock Text="Pick your AI company:"
+                                <TextBlock Name="VendorPickLabel" Text="Pick your AI company:"
                                            Foreground="{DynamicResource AppTextPrimaryBrush}" FontWeight="SemiBold" FontSize="{DynamicResource AppFontSize12}"/>
-                                <Grid ColumnDefinitions="*, *, *">
+                                <Grid Name="VendorButtonsRow" ColumnDefinitions="*, *, *">
                                     <Button Name="VendorGoogleBtn" Grid.Column="0" Classes="Secondary" Margin="2" HorizontalContentAlignment="Center" HorizontalAlignment="Stretch" Cursor="Hand"
                                             ToolTip.Tip="Google Gemini: watches the video and hears the sound. You can start for free with any Google account."/>
                                     <Button Name="VendorAnthropicBtn" Grid.Column="1" Classes="Secondary" Margin="2" HorizontalContentAlignment="Center" HorizontalAlignment="Stretch" Cursor="Hand"
-                                            ToolTip.Tip="Anthropic Claude: looks at still pictures of the video (no sound). You pay Anthropic for what you use. A Claude Pro or Max plan cannot be used in other apps (Anthropic's rule)."/>
+                                            ToolTip.Tip="Anthropic Claude: looks at still pictures of the video (no sound). You pay Anthropic for what you use. Have a Claude Pro or Max plan? Use &quot;I already pay for Claude&quot; in Choose Your AI instead."/>
                                     <Button Name="VendorOpenAiBtn" Grid.Column="2" Classes="Secondary" Margin="2" HorizontalContentAlignment="Center" HorizontalAlignment="Stretch" Cursor="Hand"
                                             ToolTip.Tip="OpenAI: looks at still pictures of the video (no sound). You pay OpenAI for what you use."/>
                                 </Grid>
@@ -109,7 +110,7 @@
                                             ToolTip.Tip="Checks the key with the AI company and saves it. This window closes by itself when it works."/>
                                 </Grid>
 
-                                <ProgressBar Name="WizardProgressBar" IsIndeterminate="True" Height="4" IsVisible="False" Margin="0,2,0,0"/>
+                                <local:AiProgressPanel Name="WizardProgressPanel" Margin="0,2,0,0" AutomationProperties.Name="Key check progress"/>
                                 <TextBlock Name="VerificationStatusLabel" Text="Paste your key. It is checked right away."
                                            Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize12}" TextWrapping="Wrap"/>
 
@@ -148,6 +149,8 @@
 
                 <Border Grid.Row="2" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="0,1,0,0" Padding="18,10">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="12">
+                        <Button Name="OtherWaysBtn" Classes="Secondary" Content="Other ways to connect…" Cursor="Hand" IsVisible="False"
+                                ToolTip.Tip="Use a Claude or ChatGPT plan you already pay for, or a key from another AI company."/>
                         <Button Name="CancelWizardBtn" Classes="Secondary" Content="CANCEL" MinWidth="100" Cursor="Hand" IsCancel="True"
                                 ToolTip.Tip="Closes this window. A key that already connected stays saved."/>
                         <Button Name="StartAiZoomBtn" Classes="Success" Content="DONE" MinWidth="160" Cursor="Hand" IsEnabled="False"

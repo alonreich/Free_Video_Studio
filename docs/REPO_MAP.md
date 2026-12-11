@@ -24,6 +24,7 @@ Core tests:           .\tests\FreeVideoStudio.Core.Tests\FreeVideoStudio.Core.Te
 FvsVerify tests:      .\tests\FvsVerify.Tests\FvsVerify.Tests.csproj (sentinel checker; CI)
 Media checks:         .\tests\MediaPipelineChecks (console: real FFmpeg/GPU export checks; README.md inside)
 Voice-over smoke:     .\tests\VoiceOverNativeSmoke (console: native voice capture smoke)
+                      VoiceCaptureSessionTests and VoiceOverApplyTests cover final take delivery during Apply (02 AUD-VOICEOVER).
 AI bake-off tool:     .\developer_tools\AiBakeOff\AiBakeOff.csproj (AIBAKEOFF_01: developer-only console comparing AI vendors on subject
                       discovery, dense tracking and HUD detection; keys from environment variables only;
                       not in the solution, not shipped)
@@ -76,7 +77,7 @@ Comment removal:      .\developer_tools\CommentRemover\CommentRemover.csproj (fo
                       .\tests\FreeVideoStudio.App.Tests\FvsCommentsToolTests.cs)
 Developer helpers:    .\developer_tools\ holds EVERY developer-only tool (DEVTOOLS_01; there is no tools\ folder):
                       BuildLog.ps1, Manual_UnInstall.bat, Redundant_Code_Finder.py, SetConsoleFont.ps1,
-                      Pull_Code_files.py, AiBakeOff\, Find_and_Remove_Comments.cmd -> CommentRemover\, local_ai_pack\,
+                      Pull_Code_files.py, AiBakeOff\, VoiceSamples\, Find_and_Remove_Comments.cmd -> CommentRemover\, local_ai_pack\,
                       ui_sounds\make_ui_sounds.py (regenerates the UI cue WAVs in App/Assets/Sounds, soft\ and crisp\;
                       UISOUNDCUES_01 docs/02 mini-map; pure Python, no ffmpeg),
                       Sanitize.cmd -> Sanitize\ (Sanitize.ps1 + allowlist.txt around a git-ignored copy of
@@ -153,6 +154,8 @@ Editor helpers:       src\FreeVideoStudio.App\Infrastructure\ZoomBoxSnap.cs (zoo
                       src\FreeVideoStudio.Core\Media\HudElements.cs + App MainViewModel.Hud.cs, HudToggleItem.cs, HudElementDefaultRow.cs, MainWindow.HudToggles.cs,
                       HudChoiceMemory.cs, CropToolWindow.ProfileKind.cs (per-element mask overlay switches, HUDELEMENTS_01 / HUDREMEMBER_01;
                       tests in Core HudElementsTests.cs and App HudSwitchboardTests.cs),
+                      src\FreeVideoStudio.Core\Media\TeammateHpDetector.cs + TeammateScanCache.cs + App MainWindow.TeammatesAuto.cs
+                      (automatic per-video teammates HP check, TEAMAUTO_01; tests in Core TeammateHpDetectorTests.cs and App HudSwitchboardTests.cs),
                       src\FreeVideoStudio.Core\Media\ShareCover.cs (92% chat-safe cover frame, SHARECOVER_01; tests in Core ShareCoverTests.cs);
                       tests\FreeVideoStudio.App.Tests\OwnerRequestBatchTests.cs covers the zoom snap, arrow step, final layout, AI picker closer view,
                       the Finished dialog VIDEO MERGER offer and the music wizard's merged preview.
@@ -247,6 +250,8 @@ Preview layers:       Controls/MusicBedPreviewPlayer.cs (music in Main/Speed Edi
                       Core/Media/BedPreviewFollower.cs, AudioPlayerClock.cs, PreviewSpeedGovernor.cs, PreviewTimeMap.cs
                       (PREVIEWLAYERS_01 / PREVIEWSPEED_01 / MUSICSYNC_03, docs/02 AUD-PREVIEWSYNC); gate AV S39-S43
                       (tests/FreeVideoStudio.AvRegression.Tests/Scenarios/S39_S43_*.cs, Infrastructure/Screens.cs).
+                      S15 measures the Speed Editor governor through each speed block. S42 checks the active audio backend on both players.
+                      MpvVideoView.CreateNativePlayer sets audio-buffer 0.05 s, which sizes every speed-change transient (PREVIEWSPEED_03).
                       0–150% across previews/export; schema 8 take gain (VOLEVEL_01, docs/02 AUD-VOICEOVER, docs/06 PROJ-SCHEMA).
 AI features:          Services\Ai*.cs (AiVisionProviders.cs, AiHttpHelper.cs, AiCostEstimator.cs, AiMusicAutoFitService.cs,
                       AiViralPostService.cs, AiEliminationTrackerService.cs, AiUsageMeter.cs, AiJsonSchema.cs, AiFfmpeg.cs,
@@ -263,8 +268,9 @@ AI features:          Services\Ai*.cs (AiVisionProviders.cs, AiHttpHelper.cs, Ai
 Local AI (optional):  Core\LocalAi\ (OrtRuntime.cs ONNX Runtime C API, LocalAiGpu.cs dedicated-GPU check, LocalAiPack*.cs pinned pack + check,
                       Sam2BoxTracker.cs, LocalSubjectTracker.cs, LocalTrackingMath.cs, LocalSubjectDiscovery.cs, YoloOnnxDetector.cs,
                       Voice\ = AI Voice groundwork: KokoroVocab/KokoroVoice model input, EnglishG2P + EnglishLetterToSound + IpaToMisaki +
-                      SpokenNumbers + PronunciationLexicon text-to-phonemes, LocalVoicePack(+Files) pinned voice pack, KokoroSynthesizer
-                      GPU speech + WAV, Narration + NarrationBuilder captions -> cached narration take, 10 SYS-LOCALVOICE),
+                      SpokenNumbers + PronunciationLexicon text-to-phonemes (with stress for emphasised words), SpokenWords (words as said, the
+                      one spoken-length count), LocalVoicePack(+Files) pinned voice pack, KokoroSynthesizer GPU speech + pauses + silence trim
+                      + WAV, Narration + NarrationBuilder captions -> cached narration take, 10 SYS-LOCALVOICE),
                       Core\Media\VoiceDuck.cs (voice/narration game dip), Core\Media\SceneCutDetector.cs,
                       RawVideoFrameReader.cs, HudOverlayEventDetector.cs (Kill Tracker on-screen check);
                       Services\LocalAiPackService.cs, LocalTrackingService.cs, LocalVoicePackService.cs (AI Voice pack + speech), NarrationService.cs, NarrationPreview.cs (AI voice in live previews), VoiceLineShortener.cs,
@@ -272,7 +278,9 @@ Local AI (optional):  Core\LocalAi\ (OrtRuntime.cs ONNX Runtime C API, LocalAiGp
                       pack builder developer_tools\local_ai_pack\ (Make_Local_AI_Pack.cmd -> make_pack.ps1,
                       export_sam2_onnx.py, build_pack.py; output in out\, git-ignored, used by the A/V gate);
                       AI Voice pack builder developer_tools\local_voice_pack\ (Make_Local_Voice_Pack.cmd -> make_voice_pack.ps1,
-                      patch_kokoro_dml.py DirectML fix; output in out\, git-ignored, used by the A/V gate). Installed pack: %LocalAppData%\FreeVideoStudio\LocalAi\v1.
+                      patch_kokoro_dml.py DirectML fix; output in out\, git-ignored, used by the A/V gate);
+                      AI Voice listening samples developer_tools\VoiceSamples\VoiceSamples.csproj (render/compare/probe on the real pack;
+                      output logs\VoiceBefore_Results, VoiceAfter_Results, VoiceCompare_Results, VoiceProbe_Results; not in the solution). Installed pack: %LocalAppData%\FreeVideoStudio\LocalAi\v1.
                       Controls\OwnerSizedDialog.cs (90%-of-owner first size, DIALOG90_01). Published pack: GitHub pre-release localai-v1.
                       Specs: 01 TL-LOCALTRACK, 10 SYS-LOCALAI, 10 SYS-LOCALAIGPU, 10 SYS-LOCALVOICE, 09 DIST-LOCALAIPACK.
 AI ease of use:       Controls\AiZoomStartWindow.cs (AI Zoom start choices: Cloud AI Model vs Local AI Model (100% Free); AiZoomModels = Settings filter),
@@ -286,6 +294,43 @@ AI setup:             Controls\AiModeWindow.cs ("How should AI work?": PC only /
                       (AiMode, AiCapabilityPolicy, AfterPackRemoved, setup-complete check), Controls\AiSetupWizardWindow.axaml(.cs)
                       (resizable FitWizardWindowBounds, tracks AiSetupWizardBounds, key step, no company pre-picked);
                       Settings › AI › How AI works — Change…. Spec: 04 UI-AIMODE (AIMODE_01), 10 SYS-AICAPABILITY (AICAPABILITY_01).
+AI plans & switch:    Services\AiCliBridge.cs (runs the user's own Claude Code / Codex / Gemini CLI instead of a key), Services\AiFallback.cs
+                      (JobState holds each job's switches; wraps AiVisionProviders.Get), Services\AiProviderSwitch.cs (one AI for the whole app),
+                      Services\AiToolUpdates.cs (out-of-date banner, official update commands), Controls\AiConnectWindows.cs (chooser, plan
+                      agreement, keep-going dialog, red update banner), MainWindow.AiProvider.cs (menu AI), Controls\AiChooserButton.cs
+                      ("AI: … · Change…" inside the AI ZOOM and AI CAPTIONS dialogs);
+                      tests AiSubscriptionBridgeTests.cs. Spec: 10 SYS-AISUBPLAN (AISUBPLAN_01, AICLIPICTURES_01), 04 UI-AIEASE.
+AI limits & accounts: Services\AiLimits.cs (5-hour / weekly / daily / credit limit and reset time, capped-until ledger ai-limits.txt),
+                      Services\AiConnections.cs (main connections + extra Claude accounts, best-first ranking, user order),
+                      Services\AiReadiness.cs (background check at job start, once an hour), Services\AiJobSteps.cs (saved
+                      [VERBOSE]/[RAW]/[STAGING]/[FINAL] job steps in ai-jobs, resume), Controls\AiAccountsWindow.cs (AI accounts…,
+                      unfinished-job notice); tests AiCapFalloverTests.cs. Spec: 10 SYS-AICAPFALLOVER (AICAPFALLOVER_01), 04 UI-AIEASE.
+AI progress:          Services\AiProgress.cs (stages, time left, ambient tracker, request timing), Controls\AiProgressPanel.cs (the big
+                      bar, compact chip form), AvaloniaApp.axaml AppAiComputerIconGeometry + Button.AiFeature (AI icon);
+                      tests AiProgressAndAiButtonsTests.cs. Spec: 10 SYS-AIPROGRESS (AIAUDIT_12), 04 UI-AIPROGRESS.
+AI story captions:    Services\CommentaryStory.cs (whole-video story pass, joined-clip parts, AISTORY_01), GranularSpeedEditorWindow.AiCommentary.cs
+                      (MergePieces: whole merge as one video, AIMERGEWHOLE_01), VideoMergerWindow.CaptionGuard.cs (wipe-or-undo on clip
+                      list change, MERGECAPWIPE_01), Services\CommentaryPacing.cs (gap and repeat rules, AIPACING_01),
+                      Services\CommentaryEditorial.cs (which lines to keep and where: event vs line time, protected sound, 10 s quiet
+                      rule, style moments, rewrite pick, AIEDITORIAL_01), Services\CommentarySound.cs (PC sound check for picture-only
+                      AI, AISOUNDGAP_01), GranularSpeedEditorWindow.VoiceVolume.cs
+                      (AI VOICE slider, VOICEVOLUME_01); tests CommentaryStoryTests.cs, CommentaryPersonalityTests.cs, CommentaryServiceTests.cs.
+                      Spec: 10 SYS-AIINTEG, 10 SYS-AIEDITORIAL, 04 UI-AICOMMENTARY.
+AI captions review:   Controls\AiCaptionReviewWindow.cs (Check Your AI Captions list: play, edit, move, add, delete, keep/throw away),
+                      GranularSpeedEditorWindow.CaptionReview.cs (editor as ICaptionReviewHost), Services\VoicePronunciationHints.cs
+                      (edited lines' text back to the AI for how to say them), Core Media\CaptionReviewEdits.cs (pure line edits);
+                      whole-video story + profile in CommentaryStory.cs (CommentaryExamine) and CaptionModel.cs (CommentaryProfile);
+                      tests AiCaptionReviewTests.cs, CommentaryWholeStoryTests.cs, AiAudit13Tests.cs. Spec: 10 SYS-AICOMMWHOLE, 10 SYS-AIAUDIT13,
+                      04 UI-AICOMMENTARY, 04 UI-AIAUDIT13.
+AI commentary checks: CommentaryTimingTests (in CommentaryServiceTests.cs) replays the selected water crossing and pedestrian junction through Generate.
+                      VoiceFitOrderTests and LocalVoiceModelTests measure the voice boundary. MergeVoiceTests decodes the FFmpeg narration channel.
+                      The developer-only local video trial, pinned assets, cold/warm measurements and listening pairs are recorded in 10 SYS-AICOMMREUSE and SYS-LOCALVOICE.
+AI captions reuse:    Services\CommentaryEvidence.cs (in-memory story pictures, part media and sound checks, single-flight, 160 MB /
+                      30 min, AICOMMREUSE_01); story reuse key and early part preparation in CommentaryService.cs; tests
+                      CommentaryReuseTests.cs, opt-in benchmark CommentaryBenchmarkTests.cs (AICOMMBENCH_01, results in
+                      logs\App_Results\work\CommentaryBench\). Spec: 10 SYS-AICOMMREUSE.
+                      Commentary review evidence in logs\CommentaryReview_Results\work\ includes the paired voice reels and cue sheet,
+                      Everyday speech sample and measured gaps, and the local-model trial. See 10 §§10.7, 15.1 and 16.6.
 ```
 Smart Zoom bounds/framing: GeminiTrackingService.CandidateFrameTimes and GranularSpeedEditorWindow.AiZoom enforce the selected interval; LocalTrackingService bounds motion bursts; AiTrajectorySmoother shares tighter zoom and bottom-HUD clearance across all engines (AISEGMENTONLY_01 / AIHUDCAMERA_01); AiZoomPreviewModalWindow provides dedicated preview dialog (AIPREVIEW_01).
 

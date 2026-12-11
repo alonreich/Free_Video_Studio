@@ -185,10 +185,63 @@ public partial class GranularSpeedEditorWindow
     private void EndAiTrackingRun(CancellationTokenSource run)
     {
         if (!ReferenceEquals(_aiTrackingCts, run)) { run.Dispose(); return; }
+        (this.FindNameScope()?.Find("AiTrackingProgressPanel") as AiProgressPanel)?.Track(null);
         _aiTrackingRunning = false;
         _aiTrackingCts = null;
         run.Dispose();
     }
+
+    private sealed class ZoomProgressBar
+    {
+        private readonly AiProgressTracker _tracker;
+        private readonly int _blocks;
+        private int _block;
+        private bool _determinate;
+        private bool _followed;
+
+        public ZoomProgressBar(AiProgressPanel? panel, int blocks, double findSec, double followSec)
+        {
+            _blocks = Math.Max(1, blocks);
+            _tracker = new AiProgressTracker("Getting ready…");
+            var stages = new List<AiProgressStage>();
+            for (int b = 0; b < _blocks; b++)
+            {
+                string tag = _blocks > 1 ? $"Block {b + 1} of {_blocks}: " : string.Empty;
+                stages.Add(new AiProgressStage($"find{b}", tag + "Finding the target", findSec));
+                stages.Add(new AiProgressStage($"follow{b}", tag + "Following the target", followSec));
+            }
+            _tracker.Plan(stages);
+            _tracker.Enter("find0");
+            panel?.Track(_tracker);
+        }
+
+        public bool IsIndeterminate
+        {
+            set
+            {
+                _determinate = !value;
+                if (!value) return;
+                if (_followed && _block < _blocks - 1) { _block++; _followed = false; }
+                _tracker.Enter($"find{_block}");
+            }
+        }
+
+        public double Value
+        {
+            set
+            {
+                if (!_determinate) return;
+                _followed = true;
+                _tracker.Enter($"follow{_block}");
+                _tracker.Fraction(value / 100.0);
+            }
+        }
+    }
+
+    private ZoomProgressBar NewZoomProgress(INameScope? scope, int blocks, bool findOnPc, double followSec)
+        => new(scope?.Find("AiTrackingProgressPanel") as AiProgressPanel, blocks,
+            findOnPc ? 6 : AiRequestTiming.TypicalSeconds(AiProviderSwitch.VendorInUse(AiProviderSwitch.Store.Current)) + 5,
+            Math.Max(8, followSec));
 
     private void OnAiTrackingPlaybackTick()
     {
@@ -485,8 +538,7 @@ public partial class GranularSpeedEditorWindow
 
                 var overlay = AiTrackingProgressOverlayCtl;
                 var scope = this.FindNameScope();
-                var progressBar = scope?.Find("AiTrackingProgressBar") as ProgressBar;
-                if (progressBar != null) { progressBar.IsIndeterminate = true; progressBar.Value = 0; }
+                var progressBar = NewZoomProgress(scope, 1, true, ctx.LocalTracking ? ctx.Source.DurationSec * 0.5 : GeminiTrackingService.PlanChunks(ctx.Source.DurationSec).Count * AiRequestTiming.TypicalSeconds(AiProviderSwitch.VendorInUse(AiProviderSwitch.Store.Current)));
                 if (AiTrackingStatusLabelCtl != null)
                     AiTrackingStatusLabelCtl.Text = "Re-tracking with your correction…";
                 if (overlay != null) overlay.IsVisible = true;
@@ -1136,6 +1188,12 @@ public partial class GranularSpeedEditorWindow
             PcAiReady: AiSetup.PcTrackingReady,
             ModelChoice: settings.AiZoomModelChoice));
         pickedChoice = start.Choice;
+        if (start.Choice == AiZoomStartChoice.AiChanged)
+        {
+            RuntimeLog.Info("AI", $"{AiChooserButton.MoveTag}: the AI changed inside the AI Zoom dialog; asking again with the new costs.");
+            await OnAiSmartZoomClickedAsync();
+            return;
+        }
         switch (start.Choice)
         {
             case AiZoomStartChoice.Reframe when existing != null:
@@ -1251,8 +1309,8 @@ public partial class GranularSpeedEditorWindow
         var scope = this.FindNameScope();
         var estText = scope?.Find("AiTrackingEstimateText") as TextBlock;
         var elapsedText = scope?.Find("AiTrackingElapsedText") as TextBlock;
-        var progressBar = scope?.Find("AiTrackingProgressBar") as ProgressBar;
-        if (progressBar != null) { progressBar.IsIndeterminate = true; progressBar.Value = 0; }
+        var progressBar = NewZoomProgress(scope, 1, skipDiscoveryWithUserBox || useLocalFreeDiscovery,
+            localTracking ? source.DurationSec * 0.5 : zoomParts * AiRequestTiming.TypicalSeconds(u2Config.Vendor));
         if (AiTrackingConsoleTextCtl != null) AiTrackingConsoleTextCtl.Text = "";
         if (AiTrackingStatusLabelCtl != null)
         {
@@ -1281,8 +1339,6 @@ public partial class GranularSpeedEditorWindow
             estText.Text = entirelyLocal
                 ? $"Free PC tracking ({localTrackFlavor}). Nothing is sent online."
                 : AiCostEstimator.PlainCost(estimatedUsage, bannerVendor, bannerModel);
-        var startedAtUtc = DateTime.UtcNow;
-        DateTime? followStartedUtc = null;
         double followFraction = 0;
         if (elapsedText != null)
             elapsedText.Text = $"0:00 · {engineLabel}";
@@ -1297,15 +1353,12 @@ public partial class GranularSpeedEditorWindow
         elapsedTimer.Tick += (_, _) =>
         {
             if (elapsedText == null) return;
-            var el = DateTime.UtcNow - startedAtUtc;
-            elapsedText.Text = $"{(int)el.TotalMinutes}:{el.Seconds:00} · {engineLabel}"
-                + AiTimeLeft(followStartedUtc, followFraction, DateTime.UtcNow);
+            elapsedText.Text = engineLabel;
         };
         elapsedTimer.Start();
 
         var fractionProgress = new Progress<double>(f =>
         {
-            followStartedUtc ??= DateTime.UtcNow;
             followFraction = Math.Clamp(f, 0.0, 1.0);
             _aiPickerSession?.ReportProgress(null, followFraction);
             if (progressBar == null) return;
@@ -1357,10 +1410,7 @@ public partial class GranularSpeedEditorWindow
             if (estText != null)
                 estText.Text = $"{reason} Switched to free PC tracking ({localTrackFlavor}).";
             if (elapsedText != null)
-            {
-                var el = DateTime.UtcNow - startedAtUtc;
-                elapsedText.Text = $"{(int)el.TotalMinutes}:{el.Seconds:00} · {engineLabel}";
-            }
+                elapsedText.Text = engineLabel;
             consoleLog(reason);
         }
 
@@ -2043,7 +2093,7 @@ public partial class GranularSpeedEditorWindow
         var scope = this.FindNameScope();
         var estText = scope?.Find("AiTrackingEstimateText") as TextBlock;
         var elapsedText = scope?.Find("AiTrackingElapsedText") as TextBlock;
-        var progressBar = scope?.Find("AiTrackingProgressBar") as ProgressBar;
+        var progressBar = NewZoomProgress(scope, selectedEntries.Count, useLocalFree, 20);
         if (AiTrackingConsoleTextCtl != null) AiTrackingConsoleTextCtl.Text = "";
 
         Action<string> consoleLog = msg =>
@@ -2066,7 +2116,6 @@ public partial class GranularSpeedEditorWindow
         usage.SetEstimate(batchEst.TotalEstimate);
         bool localTracking = AiSetup.TracksOnPc(mode) || useLocalFree;
         string localFlavor = PcAiFlavor;
-        var startedAt = DateTime.UtcNow;
 
         var aiRun = BeginAiTrackingRun();
         var token = aiRun.Token;
@@ -2075,9 +2124,7 @@ public partial class GranularSpeedEditorWindow
         var elapsedTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         elapsedTimer.Tick += (_, _) =>
         {
-            if (elapsedText == null) return;
-            var el = DateTime.UtcNow - startedAt;
-            elapsedText.Text = $"{(int)el.TotalMinutes}:{el.Seconds:00}";
+            if (elapsedText != null) elapsedText.Text = $"{selectedEntries.Count} blocks";
         };
         elapsedTimer.Start();
 

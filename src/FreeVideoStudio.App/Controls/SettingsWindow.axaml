@@ -440,11 +440,22 @@
                                                 </StackPanel>
                                                 <Button Name="AiStatusTestBtn" Grid.Column="1" Classes="Secondary" Content="Test" Cursor="Hand" VerticalAlignment="Center" Margin="10,0,0,0"
                                                         ToolTip.Tip="Checks every saved AI key with its company right now and says which ones work. It is free: nothing is sent except the key."/>
-                                                <Button Name="AiStatusFixBtn" Grid.Column="2" Classes="Primary" Content="Connect AI…" Cursor="Hand" VerticalAlignment="Center" Margin="8,0,0,0"
-                                                        ToolTip.Tip="Opens the Connect Your AI window: three short steps to get a key and connect it."/>
+                                                <Button Name="AiStatusFixBtn" Grid.Column="2" Classes="Primary AiFeature" Content="Connect AI…" Cursor="Hand" VerticalAlignment="Center" Margin="8,0,0,0"
+                                                        ToolTip.Tip="Pick which AI the app uses: your own plan or a key. Takes about a minute."/>
                                             </Grid>
                                             <TextBlock Name="AiStatusTestText" Classes="Hint" TextWrapping="Wrap" IsVisible="False" AutomationProperties.Name="AI key test result"/>
+                                            <TextBlock Name="AiSessionUsageText" Classes="Hint" TextWrapping="Wrap" AutomationProperties.Name="AI usage this session"/>
                                         </StackPanel>
+                                    </Border>
+                                    <Border Classes="Card" Name="AiAccountsCard">
+                                        <Grid ColumnDefinitions="*, Auto">
+                                            <StackPanel Spacing="2">
+                                                <TextBlock Name="AiAccountsStatusText" FontWeight="SemiBold" Text="AI accounts and backup order" AutomationProperties.Name="AI accounts status"/>
+                                                <TextBlock Classes="Hint" TextWrapping="Wrap" Text="Which AIs are ready or out of their 5-hour or weekly limit, when they reset, the order to fall back in, and extra Claude accounts."/>
+                                            </StackPanel>
+                                            <Button Name="AiAccountsBtn" Grid.Column="1" Classes="Primary" Content="AI accounts…" Cursor="Hand" VerticalAlignment="Center"
+                                                    ToolTip.Tip="See every connected AI and account, change the backup order, and add more Claude accounts."/>
+                                        </Grid>
                                     </Border>
                                     <Border Classes="Card" Name="AiModeCard">
                                         <Grid ColumnDefinitions="*, Auto">
@@ -506,26 +517,14 @@
 
                                     <TextBlock Classes="H1" Text="Your AI" Margin="0"/>
                                     <Border Classes="Card" Name="AiCompanyCard">
-                                        <StackPanel Spacing="8">
-                                            <Grid ColumnDefinitions="*, Auto">
-                                                <TextBlock Text="AI company, used by every AI feature" FontWeight="SemiBold" Foreground="{DynamicResource AppTextPrimaryBrush}" TextWrapping="Wrap"/>
-                                                <TextBlock Name="AiDefaultRecommendedBadge" Grid.Column="1" Text="★ Recommended: Google Gemini · gemini-3.8-flash"
-                                                           Foreground="{DynamicResource AppAccentBrush}" FontSize="{DynamicResource AppFontSize11}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0"/>
-                                            </Grid>
-                                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                                <ComboBox Name="AiDefaultVendorCombo" MinWidth="200" AutomationProperties.Name="AI company"
-                                                          ToolTip.Tip="Which AI company the app asks for help (AI Zoom, Commentary, Magic Wand, Write my post, Mark my kills…).&#x0a;You need a key from that company in 'AI keys' below. Takes effect when you press SAVE."/>
-                                                <Button Name="AiDefaultUseRecommendedBtn" Classes="Secondary" Content="Use recommended" Cursor="Hand"
-                                                        ToolTip.Tip="Picks Google Gemini with the recommended model: fast, cheap and with a free plan. Takes effect when you press SAVE."/>
+                                        <Grid ColumnDefinitions="*, Auto">
+                                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                                <TextBlock Name="AiInUseText" FontWeight="SemiBold" Text="Using: not connected yet" TextWrapping="Wrap" AutomationProperties.Name="AI in use"/>
+                                                <TextBlock Classes="Hint" TextWrapping="Wrap" Text="Every AI feature uses this one AI. Change… saves at once."/>
                                             </StackPanel>
-                                            <TextBlock Classes="Label" Text="AI model"/>
-                                            <Grid ColumnDefinitions="*, 10, Auto">
-                                                <ComboBox Name="AiDefaultModelCombo" HorizontalAlignment="Stretch" AutomationProperties.Name="AI model"
-                                                          ToolTip.Tip="Which of that company's AI models to use. The recommended one is fast and cheap. Most people never change this. Takes effect when you press SAVE."/>
-                                                <Button Name="AiDefaultRefreshBtn" Grid.Column="2" Classes="Secondary" Content="Refresh" Cursor="Hand" ToolTip.Tip="Asks the company which models your key can use and updates the list."/>
-                                            </Grid>
-                                            <TextBlock Name="AiDefaultRefreshStatusText" Classes="Hint" TextWrapping="Wrap" IsVisible="False" AutomationProperties.Name="Model list status"/>
-                                        </StackPanel>
+                                            <Button Name="AiInUseChangeBtn" Grid.Column="1" Classes="Secondary AiFeature" Content="Change…" Cursor="Hand" VerticalAlignment="Center" Margin="10,0,0,0"
+                                                    ToolTip.Tip="Pick which AI the app uses: a Claude or ChatGPT plan you already pay for, or a key. Saved at once."/>
+                                        </Grid>
                                     </Border>
 
                                     <Border Classes="Card" Name="AiKeysCard">
@@ -547,7 +546,7 @@
                                             </Grid>
                                             <TextBlock Name="AiAddKeyStatusText" Classes="Hint" Text="" TextWrapping="Wrap"/>
                                             <StackPanel Name="AiSavedKeysPanel" Spacing="8"/>
-                                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <StackPanel Name="AiChatGptSignInRow" Orientation="Horizontal" Spacing="10">
                                                 <Button Name="AiChatGptSignInBtn" Classes="Primary" Content="Continue with ChatGPT" Cursor="Hand"
                                                         ToolTip.Tip="ChatGPT Plus or Pro: use your plan in this app, with no key and no extra charge. Your browser opens to sign in."/>
                                                 <TextBlock Name="AiChatGptSignInHint" Classes="Hint" Text="No key needed with ChatGPT Plus or Pro." VerticalAlignment="Center" TextWrapping="Wrap"/>
@@ -555,7 +554,7 @@
                                             <WrapPanel Orientation="Horizontal">
                                                 <TextBlock Classes="Hint" Text="No key yet? Get one:" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                                 <Button Name="AiGetFreeKeyBtn" Classes="Secondary" Content="Google (free)" Cursor="Hand" Margin="0,0,10,0" ToolTip.Tip="Opens Google AI Studio in your browser, where you can make a free key.&#x0a;&#x0a;On the free plan Google may use what you send to improve its products, and people at Google may look at it. With billing turned on it does not. Don't use the free plan for private videos."/>
-                                                <Button Name="AiGetClaudeKeyBtn" Classes="Secondary" Content="Anthropic" Cursor="Hand" Margin="0,0,10,0" ToolTip.Tip="Opens the Anthropic Console in your browser, where you can make a pay-as-you-go key. A Claude Pro or Max plan cannot be used in other apps (Anthropic's rule)."/>
+                                                <Button Name="AiGetClaudeKeyBtn" Classes="Secondary" Content="Anthropic" Cursor="Hand" Margin="0,0,10,0" ToolTip.Tip="Opens the Anthropic Console in your browser, where you can make a pay-as-you-go key. Have a Claude Pro or Max plan? Use Change… above and pick &quot;I already pay for Claude&quot; instead."/>
                                                 <Button Name="AiGetOpenAiKeyBtn" Classes="Secondary" Content="OpenAI" Cursor="Hand" ToolTip.Tip="Opens the OpenAI platform in your browser, where you can make a key."/>
                                             </WrapPanel>
                                         </StackPanel>
@@ -564,8 +563,17 @@
                                     <Expander Name="AiAdvancedExpander" Header="Advanced" HorizontalAlignment="Stretch" IsExpanded="False"
                                               ToolTip.Tip="Usage this session and the PC AI. Most people never open this.">
                                         <StackPanel Spacing="14" Margin="0,8,0,0">
-                                        <TextBlock Name="AiSessionUsageText" Classes="Hint" TextWrapping="Wrap"
-                                                   AutomationProperties.Name="AI usage this session"/>
+                                        <Border Classes="Card" Name="AiModelCard">
+                                            <StackPanel Spacing="8">
+                                                <TextBlock Classes="Label" Text="AI model"/>
+                                                <Grid ColumnDefinitions="*, 10, Auto">
+                                                    <ComboBox Name="AiDefaultModelCombo" HorizontalAlignment="Stretch" AutomationProperties.Name="AI model"
+                                                              ToolTip.Tip="Which of that company's AI models to use. The recommended one is fast and cheap. Most people never change this. Takes effect when you press SAVE."/>
+                                                    <Button Name="AiDefaultRefreshBtn" Grid.Column="2" Classes="Secondary" Content="Refresh" Cursor="Hand" ToolTip.Tip="Asks the company which models your key can use and updates the list."/>
+                                                </Grid>
+                                                <TextBlock Name="AiDefaultRefreshStatusText" Classes="Hint" TextWrapping="Wrap" IsVisible="False" AutomationProperties.Name="Model list status"/>
+                                            </StackPanel>
+                                        </Border>
 
                                         <Expander Name="LocalAiExpander" Header="PC AI (follow targets on this computer)" HorizontalAlignment="Stretch"
                                                   ToolTip.Tip="An optional download that lets AI ZOOM follow the target on your own PC: free, and the video is not sent online. Switch it on with Change… at the top of this tab.">

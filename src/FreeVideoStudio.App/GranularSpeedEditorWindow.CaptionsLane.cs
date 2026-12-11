@@ -453,6 +453,13 @@ public partial class GranularSpeedEditorWindow
     private double[]? RewriteKillTimes(double shiftSec)
         => ShiftKillTimes(_aiEliminationTimestamps, _edit.IsMergeMode ? shiftSec : 0);
 
+    internal const string RewriteNoticeTag = "AIREWRITENOTICE_01";
+
+    internal static string RewriteNotice(int lineId, AiVendor vendor)
+        => $"Rewriting line #{lineId} with {AiConnectWindowName(vendor)}…";
+
+    private static string AiConnectWindowName(AiVendor vendor) => Controls.AiConnectWindow.CompanyName(vendor);
+
     private async Task RegenerateCaptionLineAsync(int lineId, double startSec, double endSec)
     {
         if (_edit.CaptionTrack == null || _aiCommentaryRunning || _isAiCommentaryPreviewing) return;
@@ -476,6 +483,7 @@ public partial class GranularSpeedEditorWindow
         string videoPath = _edit.VideoPath;
         double requestStartSec = startSec;
         double timelineOffsetSec = _edit.TrimStartMs / 1000.0;
+        double examineShiftSec = 0;
         if (_edit.IsMergeMode && _mergeSource != null)
         {
             var clip = _mergeSource.Clips.FirstOrDefault(c => (startSec * 1000.0) >= (c.StartMs - MergeEditorSource.FrameMs) && (endSec * 1000.0) <= (c.EndMs + MergeEditorSource.FrameMs));
@@ -485,6 +493,7 @@ public partial class GranularSpeedEditorWindow
                 double clampedStartMs = Math.Clamp(startSec * 1000.0, clip.StartMs, clip.EndMs);
                 requestStartSec = clip.ToSourceUs(clampedStartMs) / 1_000_000.0;
                 timelineOffsetSec = requestStartSec - startSec;
+                examineShiftSec = timelineOffsetSec;
             }
             else
             {
@@ -501,6 +510,7 @@ public partial class GranularSpeedEditorWindow
         }
 
         string effectiveModel = settings.GetEffectiveModel(AiUsage.Commentary);
+        var profile = CommentaryProfiles.InitialFor(track, settings.AiCommentaryLastProfile);
         var request = new CommentaryRequest(
             videoPath,
             requestStartSec,
@@ -508,25 +518,32 @@ public partial class GranularSpeedEditorWindow
             config.Vendor,
             effectiveModel,
             track.Tone,
-            settings.AiTrackingGameProfile,
+            profile,
             track.Language,
             track.Style,
             track.Position,
             Timeline: OutTimeline(),
             TimelineOffsetSec: timelineOffsetSec,
             Personality: Services.CommentaryPersonalitySettings.Remembered(settings, track.Tone),
-            KillTimesSec: RewriteKillTimes(requestStartSec - startSec),
+            KillTimesSec: CommentaryProfiles.IsGame(profile) ? RewriteKillTimes(requestStartSec - startSec) : null,
             RewriteOf: oldText,
             Look: track.Look,
-            Size: track.Size);
+            Size: track.Size,
+            ForVoice: track.Voice != CaptionVoice.Off,
+            Examine: WholeEditExamine(examineShiftSec),
+            OtherLines: track.Lines!.Where(l => l.Id != lineId).Select(l => l.Text).ToList());
 
-        var est = AiCostEstimator.EstimateCommentary(config.Vendor, effectiveModel, duration, isRewrite: true);
+        var est = AiCostEstimator.EstimateCommentary(config.Vendor, effectiveModel, duration, isRewrite: true,
+            storyStills: CommentaryService.StoryStillCount(request));
         using var usage = AiUsageMeter.BeginTask("AI Commentary Rewrite", config.Vendor);
         var ct = _aiCommentaryCts.Renew();
         _aiCommentaryRunning = true;
         _closeDuringCommentaryConfirmed = false;
         if (AiCommentaryBtnCtl is { } rewriteButton) rewriteButton.IsEnabled = false;
         if (AiCommentaryProgressOverlayCtl is { } rewriteOverlay) rewriteOverlay.IsVisible = true;
+        var rewriteProgress = new AiProgressTracker($"Rewriting line #{lineId}");
+        var rewritePanel = this.FindNameScope()?.Find("AiCommentaryProgressPanel") as Controls.AiProgressPanel;
+        rewritePanel?.Track(rewriteProgress);
         var statusProgress = new Progress<string>(msg =>
         {
             if (!ct.IsCancellationRequested && AiCommentaryStatusLabelCtl is { } label) label.Text = msg;
@@ -535,12 +552,17 @@ public partial class GranularSpeedEditorWindow
         {
             RuntimeLog.Info("AiCommentary", msg);
         };
-        Notify($"Rewriting line #{lineId} via {AiVisionProviders.DisplayName(config.Vendor)} ({effectiveModel}) · {AiCostEstimator.FormatPreRunBanner(est, config.Vendor, effectiveModel)}");
+        RuntimeLog.Info("AiCommentary", $"Rewriting line #{lineId} via {AiVisionProviders.DisplayName(config.Vendor)} ({effectiveModel}) · {AiCostEstimator.FormatPreRunBanner(est, config.Vendor, effectiveModel)}");
+        Notify(RewriteNotice(lineId, config.Vendor));
 
         bool retryAfterFix = false;
         try
         {
-            var genTrack = await CommentaryService.GenerateCommentaryAsync(request, apiKey, statusProgress, stepLog, ct);
+            CommentaryResult genResult;
+            using (AiProgress.Use(rewriteProgress))
+                genResult = await CommentaryService.GenerateCommentaryWithReportAsync(request, apiKey, statusProgress, stepLog, ct);
+            var genTrack = genResult.Track;
+            rewriteProgress.Finish();
             ct.ThrowIfCancellationRequested();
             if (!ReferenceEquals(track, _edit.CaptionTrack))
             {
@@ -566,9 +588,9 @@ public partial class GranularSpeedEditorWindow
                     };
                 }).ToList();
 
-                BeginAiCommentaryPreview(track with { Lines = updatedLines }, startSec);
+                BeginAiCommentaryPreview(track with { Lines = updatedLines, Profile = profile }, startSec);
                 if (AiCommentaryPreviewBarCtl is { } bar)
-                    SetAiUsageLines(bar, "AiCommentary", (summary, "Review the new line, then Keep or Discard."));
+                    SetAiUsageLines(bar, "AiCommentary", (summary, genResult.ContextNote ?? "Review the new line, then Keep or Discard."));
             }
             else
             {
@@ -590,6 +612,7 @@ public partial class GranularSpeedEditorWindow
         finally
         {
             _aiCommentaryRunning = false;
+            rewritePanel?.Track(null);
             if (AiCommentaryProgressOverlayCtl is { } overlay) overlay.IsVisible = false;
             if (AiCommentaryBtnCtl is { } button) button.IsEnabled = true;
         }

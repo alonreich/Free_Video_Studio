@@ -234,7 +234,12 @@ public sealed class VoiceCaptureSessionTests
 
         devices.StopGate.Reset();
         bool verdictRan = false;
-        Assert.NotNull(session.FinalizeRecordingAsync(_ => verdictRan = true));
+        bool waiterSawPendingVerdict = false;
+        Assert.NotNull(session.FinalizeRecordingAsync(_ =>
+        {
+            waiterSawPendingVerdict = session.HasPendingFinalizations && !session.WhenFinalizationsSettled().IsCompleted;
+            verdictRan = true;
+        }));
         Task settled = session.WhenFinalizationsSettled();
         Task closed = session.DisposeAsync().AsTask();
 
@@ -247,6 +252,7 @@ public sealed class VoiceCaptureSessionTests
         devices.StopGate.Set();
         await settled.WaitAsync(Timeout);
         Assert.True(verdictRan);
+        Assert.True(waiterSawPendingVerdict);
         await closed.WaitAsync(Timeout);
 
         Assert.False(session.HasPendingFinalizations);

@@ -46,7 +46,8 @@ internal static class AiHttpHelper
         try
         {
             T result = await sendAsync().ConfigureAwait(false);
-            userLog?.Invoke($"{vendorDisplay} ({model}) answered in {sw.Elapsed.TotalSeconds:0.1}s.");
+            AiRequestTiming.Observe(vendorDisplay, sw.Elapsed);
+            userLog?.Invoke(AnsweredLine($"{vendorDisplay} ({model})", sw.Elapsed));
             return result;
         }
         finally
@@ -56,6 +57,30 @@ internal static class AiHttpHelper
             {
                 try { await heartbeat.ConfigureAwait(false); }
                 catch (OperationCanceledException) { }
+            }
+        }
+    }
+
+    internal const string TimingTag = "AITIMEFMT_01";
+
+    internal static string AnsweredLine(string who, TimeSpan took)
+        => $"{who} answered in {took.TotalSeconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}s.";
+
+    internal static async Task<T> WithHeartbeatAsync<T>(string who, System.Diagnostics.Stopwatch sw, Action<string>? userLog, Func<Task<T>> work, CancellationToken ct)
+    {
+        using var stopHeartbeat = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        Task? heartbeat = userLog == null ? null : RunHeartbeatAsync(who, string.Empty, sw, userLog, stopHeartbeat.Token);
+        try
+        {
+            return await work().ConfigureAwait(false);
+        }
+        finally
+        {
+            try { stopHeartbeat.Cancel(); } catch (Exception ex) { CoreLogger.Swallowed(ex); }
+            if (heartbeat != null)
+            {
+                try { await heartbeat.ConfigureAwait(false); }
+                catch (OperationCanceledException ex) { CoreLogger.Swallowed(ex); }
             }
         }
     }

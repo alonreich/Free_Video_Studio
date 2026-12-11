@@ -63,9 +63,28 @@ public static class AiCostEstimator
             ["Google:gemini-4-carbon"] = (new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc), 4.00m, 20.00m),
         };
 
-    public static bool HasReferenceRate(AiVendor vendor, string? model) => ListPrices.ContainsKey(PriceKey(vendor, model)) || ChatGptAuth.PlanActive(vendor);
+    public static bool HasReferenceRate(AiVendor vendor, string? model) => ListPrices.ContainsKey(PriceKey(vendor, model)) || PlanActive(vendor);
 
     public const string PlanCostText = "Uses your ChatGPT plan (no extra charge).";
+
+    internal const string PlanCostTag = "AIPLANCOST_01";
+
+    public static bool CliPlanActive(AiVendor vendor)
+    {
+        var s = AiProviderSwitch.Store.Current;
+        return s.UsesSubscription(vendor) && s.AiMode != AiMode.LocalOnly;
+    }
+
+    public static bool PlanActive(AiVendor vendor) => CliPlanActive(vendor) || ChatGptAuth.PlanActive(vendor);
+
+    public static string PlanCost(AiVendor vendor)
+    {
+        if (!CliPlanActive(vendor)) return PlanCostText;
+        AiCliTool tool = AiCliBridge.ToolFor(vendor);
+        return $"Uses {AiCliBridge.PlanName(tool)} through {AiCliBridge.ToolName(tool)} (no extra charge).";
+    }
+
+    public static string PlanShort(AiVendor vendor) => CliPlanActive(vendor) ? "your own plan" : "your ChatGPT plan";
 
     public static (decimal InputPerMillionUsd, decimal OutputPerMillionUsd) RatesPerMillion(AiVendor vendor, string? model)
         => RatesAt(vendor, model, DateTime.UtcNow);
@@ -73,7 +92,7 @@ public static class AiCostEstimator
     internal static (decimal InputPerMillionUsd, decimal OutputPerMillionUsd) RatesAt(AiVendor vendor, string? model, DateTime utc)
     {
         string key = PriceKey(vendor, model);
-        if (ChatGptAuth.PlanActive(vendor)) return (0m, 0m);
+        if (PlanActive(vendor)) return (0m, 0m);
         if (!ListPrices.TryGetValue(key, out var p)) return (0m, 0m);
         if (PriceChanges.TryGetValue(key, out var change) && utc >= change.From) return (change.In, change.Out);
         return (p.In, p.Out);
@@ -182,11 +201,12 @@ public static class AiCostEstimator
     }
 
     public static AiEstimatedUsage EstimateCommentary(AiVendor vendor, string? model, double durationSec, bool isRewrite = false,
-        IReadOnlyList<(double Start, double End)>? sentParts = null)
+        IReadOnlyList<(double Start, double End)>? sentParts = null, int storyStills = 0)
     {
         if (isRewrite)
-            return BuildEstimate(vendor, model, vendor == AiVendor.Google ? 2_600 : 1_400 + 8 * Still(vendor, 640, AiUsage.Commentary),
-                120 + Thinking(vendor, AiUsage.Commentary, 1));
+            return BuildEstimate(vendor, model, (vendor == AiVendor.Google ? 2_600 : 1_400 + 8 * Still(vendor, 640, AiUsage.Commentary))
+                    + (storyStills > 0 ? storyStills * (Still(vendor, CommentaryStoryBuilder.StillWidth, AiUsage.Commentary) + 20L) + 900L : 0),
+                120 + Thinking(vendor, AiUsage.Commentary, 1) + (storyStills > 0 ? 900 : 0));
 
         double clamped = Math.Max(1.0, durationSec);
         var chunks = sentParts ?? CommentaryService.PlanChunksFor(vendor, clamped);
@@ -196,8 +216,13 @@ public static class AiCostEstimator
         foreach (var part in chunks) sampledSeconds += part.End - part.Start;
         long inTok = vendor == AiVendor.Google
             ? (long)Math.Round(sampledSeconds * 600.0) + parts * 1_100L
-            : (long)Math.Round(sampledSeconds * 2.0 * Still(vendor, 640, AiUsage.Commentary)) + parts * 1_000L;
+            : (long)Math.Round(sampledSeconds * CommentaryService.StillsPerSecondFor(vendor) * Still(vendor, 640, AiUsage.Commentary)) + parts * 1_000L;
         long outTok = parts * 260L + Thinking(vendor, AiUsage.Commentary, parts);
+        if (storyStills > 0)
+        {
+            inTok += storyStills * (Still(vendor, CommentaryStoryBuilder.StillWidth, AiUsage.Commentary) + 20L) + 900L;
+            outTok += 1_200L + Thinking(vendor, AiUsage.Commentary, 1);
+        }
         return BuildEstimate(vendor, model, inTok, outTok);
     }
 
@@ -221,17 +246,29 @@ public static class AiCostEstimator
         return BuildEstimate(vendor, model, n * 2L * perFrame + batches * 600L, n * 40L + Thinking(vendor, AiUsage.EliminationTracker, batches));
     }
 
+    private static string Capitalize(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
+
     public static string PlainUsd(decimal usd)
         => usd <= 0m ? "nothing" : usd < 0.01m ? "less than 1 cent" : "about $" + usd.ToString("0.00", CultureInfo.InvariantCulture);
 
+    internal const string GoogleFreeTag = "AIGOOGLEFREECOST_01";
+
+    public static bool SaysGoogleFreeFirst(AiVendor vendor) => vendor == AiVendor.Google && !PlanActive(vendor);
+
     public static string PlainCostShort(AiEstimatedUsage est, AiVendor vendor, string? model)
-        => est.EstimatedTotalTokens <= 0 ? "free" : ChatGptAuth.PlanActive(vendor) ? "your ChatGPT plan" : HasReferenceRate(vendor, model) ? PlainUsd(est.EstimatedUsd) : "cost not known";
+        => est.EstimatedTotalTokens <= 0 ? "free"
+         : PlanActive(vendor) ? PlanShort(vendor)
+         : !HasReferenceRate(vendor, model) ? "cost not known"
+         : SaysGoogleFreeFirst(vendor) ? $"free on Google's free plan, else {PlainUsd(est.EstimatedUsd)}"
+         : PlainUsd(est.EstimatedUsd);
 
     public static string PlainCost(AiEstimatedUsage est, AiVendor vendor, string? model)
     {
         string company = AiVisionProviders.DisplayName(vendor);
         if (est.EstimatedTotalTokens <= 0) return "Free. Nothing is sent online.";
-        if (ChatGptAuth.PlanActive(vendor)) return PlanCostText;
+        if (PlanActive(vendor)) return PlanCost(vendor);
+        if (SaysGoogleFreeFirst(vendor) && HasReferenceRate(vendor, model))
+            return $"Free on Google's free plan (it has a daily limit). {Capitalize(PlainUsd(est.EstimatedUsd))} if billing is on (estimate)." + PriceAgeNote(DateTime.UtcNow);
         return HasReferenceRate(vendor, model)
             ? $"Costs {PlainUsd(est.EstimatedUsd)} on your {company} account (estimate)." + PriceAgeNote(DateTime.UtcNow)
             : $"Uses your {company} account. The cost is not known for this AI model.";

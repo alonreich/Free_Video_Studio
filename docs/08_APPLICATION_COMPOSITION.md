@@ -11,6 +11,7 @@
 | `src/FreeVideoStudio.App/AvaloniaApp.axaml.cs` | `AvaloniaApp` | `OnDispatcherUnhandledException`, `IsProcessCorrupting`, `ASYNCSAFE_01` | Last-line UI-thread fault hook. |
 | `src/FreeVideoStudio.App/Infrastructure/CtsSlot.cs` | `CtsSlot` | `Renew`, `Cancel`, `Dispose`, `CTSSLOT_01` | One disposing cancellation slot per operation. |
 | `src/FreeVideoStudio.App/Services/ShellLauncher.cs` | `ShellLauncher` | `Launch`, `TryOpen`, `SHELLLAUNCH_01` | Every shell launch; releases the process handle at once. |
+| `src/FreeVideoStudio.App/Services/StaUiThread.cs` | `StaUiThread` | `Run`, `UISTA_01` | Runs the Avalonia lifetime on an STA thread so OLE clipboard and drag-drop work. |
 | `src/FreeVideoStudio.Core/Abstractions/Fault.cs` | `FaultTier`, `Fault` | `Recoverable`, `Degraded`, `Fatal`, `FAULTTIER_01` | Failure classification vocabulary. |
 | `src/FreeVideoStudio.Core/Abstractions/IFaultSink.cs` | `IFaultSink`, `FaultSinkExtensions`, `NullFaultSink` | `Report`, `Guard`, `GuardAsync`, `GuardValue` | The one destination for a caught exception. |
 | `src/FreeVideoStudio.App/Services/UserFacingFaultSink.cs` | `UserFacingFaultSink`, `AvaloniaUserNotifier` | `Report`, `ShouldSurface`, `FAULTSTORM_01`, `Notify` | Fault → log / pill / dialog routing table. |
@@ -46,6 +47,8 @@
   * **After** `BootstrapAsync`, because that is what calls `ApplicationPaths.EnsureWritableDirectories()`. A graph built earlier hands every service paths to directories that do not exist.
   * **Before** `AppBuilder.StartWithClassicDesktopLifetime`, so the first window constructed already finds a complete graph.
   `AppServices.Current` **throws** rather than lazily half-building one. A half-built graph is how a fault sink ends up null at exactly the moment something faults.
+
+* **`UISTA_01` — the Avalonia lifetime runs on an STA thread (owner bug 2026-12-09).** `Program` is an async top-level entry point, so after the first `await` it runs on an MTA thread-pool thread. Avalonia only calls `OleInitialize` on an STA thread; without it every clipboard write (copy buttons, `TextBox` Ctrl+C / right-click Copy) fails with `0x800401F0` CO_E_NOTINITIALIZED, and OLE drag-and-drop is affected too. `Services.StaUiThread.Run` therefore starts `StartWithClassicDesktopLifetime` on a dedicated foreground STA thread, joins it and rethrows its exception unchanged; it runs inline when the caller is already STA. Both Avalonia hosts use it: `Program.RunUiAsync` and `UpgradeBrokerHost.RunAsync`.
 
 * **No DI container. This is deliberate and it is not preference.**
   1. **Mandate #1** — single binary, NativeAOT, `TrimMode=full`. A container resolves by `Type` at run time; every resolution is a trim-analyser liability, and `AOTSAFETY_01` states that warnings here are fixed, never muted.

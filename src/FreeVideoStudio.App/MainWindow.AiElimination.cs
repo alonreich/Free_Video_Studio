@@ -20,6 +20,7 @@ public partial class MainWindow
     private string? _aiEliminationDetail;
     private bool _aiEliminationStatusIsError;
     private bool _isAiEliminationScanning;
+    private readonly Controls.AiProgressPanel _aiEliminationProgress = new() { Compact = true };
 
     private GranularSpeedEditorWindow? _openGranularEditor;
 
@@ -56,7 +57,9 @@ public partial class MainWindow
 
     private void EndAiEliminationScan(CancellationTokenSource cts)
     {
-        if (IsCurrentAiEliminationScan(cts)) _isAiEliminationScanning = false;
+        if (!IsCurrentAiEliminationScan(cts)) return;
+        _isAiEliminationScanning = false;
+        Dispatcher.UIThread.Post(() => _aiEliminationProgress.Track(null));
     }
 
     internal const string AskBeforeScanTag = "AIELIMASK_01";
@@ -178,7 +181,6 @@ public partial class MainWindow
             var est = AiPreflight.WithCheck(AiCostEstimator.EstimateKillTracker(config.Vendor, model, AiEliminationTrackerService.MomentBudget(durationSec)),
                 config.Vendor, apiKey, model);
             string currentStep = $"Starting {vendorName} ({model})…";
-            var startedUtc = DateTime.UtcNow;
             string costNote = $"{vendorName} · {AiCostEstimator.PlainCostShort(est, config.Vendor, model)} (estimate)";
 
             bool saved = !refresh && AiEliminationTrackerService.HasSavedScan(videoPath, durationSec, config.Vendor, model);
@@ -202,18 +204,29 @@ public partial class MainWindow
             }
 
             _isAiEliminationScanning = true;
+            var progress = new AiProgressTracker($"Starting {vendorName}…");
+            Dispatcher.UIThread.Post(() => _aiEliminationProgress.Track(progress));
             SetAiEliminationStatus("AI: looking for your kills…", false, videoPath, costNote);
+            string ProgressText()
+            {
+                var snap = progress.Snapshot();
+                string left = AiProgressTracker.LeftText(snap.Left);
+                return $"AI: looking for your kills · {AiProgressTracker.Clock(snap.Elapsed)} so far" + (left.Length > 0 ? " · " + left : "");
+            }
             using var elapsedTimer = new System.Threading.Timer(_ =>
             {
                 if (cts.IsCancellationRequested || !_isAiEliminationScanning) return;
-                int secs = (int)(DateTime.UtcNow - startedUtc).TotalSeconds;
-                SetAiEliminationStatus($"AI: looking for your kills… {secs} s", false, videoPath, $"{currentStep}\n{costNote}");
+                var snap = progress.Snapshot();
+                SetAiEliminationStatus(ProgressText(), false, videoPath, $"{snap.StepText}{snap.Phase}\n{currentStep}\n{costNote}");
             }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
 
             using var usage = AiUsageMeter.BeginTask("AI Kill Tracker", config.Vendor);
             reference = usage.Id;
             usage.SetEstimate(est);
-            var result = await Task.Run(() => AiEliminationTrackerService.ScanAsync(
+            var result = await Task.Run(async () =>
+            {
+                using var scope = AiProgress.Use(progress);
+                return await AiEliminationTrackerService.ScanAsync(
                 ffmpegPath,
                 videoPath,
                 durationSec,
@@ -226,12 +239,14 @@ public partial class MainWindow
                     RuntimeLog.Info("AIElimination", status);
                     if (!cts.IsCancellationRequested)
                     {
-                        int secs = (int)(DateTime.UtcNow - startedUtc).TotalSeconds;
-                        SetAiEliminationStatus(secs >= 1 ? $"AI: looking for your kills… {secs} s" : "AI: looking for your kills…", false, videoPath, $"{status}\n{costNote}");
+                        var snap = progress.Snapshot();
+                        SetAiEliminationStatus(ProgressText(), false, videoPath, $"{snap.StepText}{snap.Phase}\n{status}\n{costNote}");
                     }
                 },
-                cts.Token, refresh: refresh), cts.Token).ConfigureAwait(false);
+                cts.Token, refresh: refresh).ConfigureAwait(false);
+            }, cts.Token).ConfigureAwait(false);
 
+            progress.Finish();
             EndAiEliminationScan(cts);
             string usageSummary = usage.Tally.TotalTokens > 0 ? $" · {usage.SummaryWithEstimate(est)}" : "";
             string plainCost = usage.Tally.TotalTokens > 0 ? " " + usage.PlainSummary() : "";
@@ -354,6 +369,8 @@ public partial class MainWindow
                     TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis,
                     VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
                 });
+                if (_aiEliminationProgress.Parent is Panel oldHost) oldHost.Children.Remove(_aiEliminationProgress);
+                panel.Children.Add(_aiEliminationProgress);
                 var cancelBtn = new TextBlock
                 {
                     Text = "✕ Cancel",

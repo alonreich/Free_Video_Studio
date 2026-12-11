@@ -49,6 +49,28 @@ public static class AiUsageMeter
     internal static string CurrentTaskId => Current.Value?.Id ?? "connection";
     internal static string CurrentTaskName => Current.Value?.TaskName ?? "Connection check";
 
+    internal static string? RootTaskId
+    {
+        get
+        {
+            Scope? s = Current.Value;
+            if (s == null) return null;
+            while (s.Parent != null) s = s.Parent;
+            return s.Id;
+        }
+    }
+
+    internal static string? RootTaskName
+    {
+        get
+        {
+            Scope? s = Current.Value;
+            if (s == null) return null;
+            while (s.Parent != null) s = s.Parent;
+            return s.TaskName;
+        }
+    }
+
     internal static void RequestStarted(AiVendor vendor, string key)
     {
         string account = AiResultCache.Key(vendor.ToString(), key);
@@ -81,6 +103,21 @@ public static class AiUsageMeter
             return $"This session: {History.Count} AI task{(History.Count == 1 ? "" : "s")} · {Session.TotalTokens:N0} tokens"
                 + (Session.TotalTokens == 0 ? "" : _sessionUnknownPrice ? " · price unavailable for some models" : $" · {AiCostEstimator.FormatApproxUsd(_sessionUsd)} (estimate)")
                 + (_sessionAttempts > Session.Requests ? " · some requests have no usage report" : "");
+    }
+
+    public const string SessionPlainTag = "AISESSIONLINE_01";
+
+    public static string SessionPlainLine()
+    {
+        lock (Gate)
+        {
+            int jobs = History.Count;
+            if (jobs == 0) return "This session: no AI used yet.";
+            string cost = Session.TotalTokens == 0 || _sessionUsd <= 0m ? "no extra charge"
+                : _sessionUnknownPrice ? "cost not known for some AI models"
+                : $"{AiCostEstimator.PlainUsd(_sessionUsd)} (estimate)";
+            return $"This session: {jobs} AI job{(jobs == 1 ? "" : "s")} · {cost}";
+        }
     }
 
     public const string RunLineTag = "AIUSAGE_05";
@@ -116,7 +153,11 @@ public static class AiUsageMeter
     public static Scope BeginTask(string taskName, AiVendor vendor)
     {
         var scope = new Scope(taskName, vendor, null, Current.Value);
-        if (scope.Parent == null) Volatile.Write(ref _lastTaskId, scope.Id);
+        if (scope.Parent == null)
+        {
+            Volatile.Write(ref _lastTaskId, scope.Id);
+            AiReadiness.CheckSoon(vendor);
+        }
         Current.Value = scope;
         return scope;
     }
@@ -146,7 +187,8 @@ public static class AiUsageMeter
         {
             lock (Gate)
             {
-                if (vendor == AiVendor.Google && !ChatGptAuth.IsMarker(apiKey))
+                bool plan = IsPlanCredential(apiKey);
+                if (vendor == AiVendor.Google && !plan)
                 {
                     DateTime day = GoogleFreeDayStartUtc(DateTime.UtcNow);
                     if (day != _googleDay) { _googleDay = day; _googleRequestsToday = 0; }
@@ -154,8 +196,11 @@ public static class AiUsageMeter
                 }
                 Session.Add(input, output, thinking);
                 AiThinkingCalibration.Observe(vendor, thinking);
-                _sessionUsd += AiCostEstimator.EstimateCostUsd(vendor, model, input, output, thinking);
-                _sessionUnknownPrice |= !AiCostEstimator.HasReferenceRate(vendor, model);
+                if (!plan)
+                {
+                    _sessionUsd += AiCostEstimator.EstimateCostUsd(vendor, model, input, output, thinking);
+                    _sessionUnknownPrice |= !AiCostEstimator.HasReferenceRate(vendor, model);
+                }
                 if (limits != null && apiKey != null)
                 {
                     if (AccountLimits.Count >= 32) AccountLimits.Clear();
@@ -167,10 +212,18 @@ public static class AiUsageMeter
             {
                 s.Tally.Add(input, output, thinking);
                 if (!string.IsNullOrWhiteSpace(model)) s.LastModel = model.Trim();
-                s.EstimatedUsd += AiCostEstimator.EstimateCostUsd(vendor, model ?? s.LastModel, input, output, thinking);
-                s.UnknownPrice |= !AiCostEstimator.HasReferenceRate(vendor, model);
+                bool planCall = IsPlanCredential(apiKey);
+                if (!planCall)
+                {
+                    s.EstimatedUsd += AiCostEstimator.EstimateCostUsd(vendor, model ?? s.LastModel, input, output, thinking);
+                    s.UnknownPrice |= !AiCostEstimator.HasReferenceRate(vendor, model);
+                }
                 if (limits != null) s.LastLimits = limits;
-                if (ChatGptAuth.IsMarker(apiKey)) s.PlanUsage = true;
+                if (planCall)
+                {
+                    s.PlanUsage = true;
+                    s.PlanLabel = PlanLabelFor(vendor, apiKey);
+                }
                 if (limits != null && s.FirstSeen == null)
                 {
                     s.FirstSeen = limits;
@@ -183,6 +236,11 @@ public static class AiUsageMeter
             CoreLogger.Swallowed(ex);
         }
     }
+
+    internal static bool IsPlanCredential(string? apiKey) => ChatGptAuth.IsMarker(apiKey) || AiCliBridge.IsMarker(apiKey);
+
+    internal static string PlanLabelFor(AiVendor vendor, string? apiKey)
+        => AiCliBridge.IsMarker(apiKey) ? $"{AiCliBridge.PlanName(AiCliBridge.ToolFor(vendor))} through {AiCliBridge.ToolName(AiCliBridge.ToolFor(vendor))}" : "your ChatGPT plan";
 
     public static (long Input, long Output, long Thinking) ParseGeminiUsage(string? body)
         => ParseUsage(body, "usageMetadata", "promptTokenCount", "candidatesTokenCount", "thoughtsTokenCount", null);
@@ -257,6 +315,7 @@ public static class AiUsageMeter
         internal bool AllRefused => Tally.Requests == 0 && Attempts > 0 && Refused >= Attempts;
         internal bool UnknownPrice { get; set; }
         internal bool PlanUsage { get; set; }
+        internal string PlanLabel { get; set; } = "your ChatGPT plan";
         internal AiRateLimitSnapshot? LastLimits { get; set; }
         private bool _disposed;
         private AiEstimatedUsage? _estimate;
@@ -273,6 +332,8 @@ public static class AiUsageMeter
             _estimate = estimated ?? _estimate;
             string actual = Tally.Requests == 0
                 ? (Attempts == 0 ? "No new AI request" : AllRefused ? "Refused by the AI company before any work, so nothing was charged" : "Usage not reported — the request may still be charged")
+                : PlanUsage
+                    ? $"Used {PlanLabel} (no extra charge)" + (Tally.TotalTokens > 0 ? $" · {Tally.TotalTokens:N0} tokens" : string.Empty)
                 : $"Used {Tally.TotalTokens:N0} tokens" + (UnknownPrice ? " (price unavailable)" : $" ({AiCostEstimator.FormatApproxUsd(EstimatedUsd)}, estimate)")
                     + (Attempts > Tally.Requests ? " · some usage not reported" : "");
             if (_estimate == null) return actual;
@@ -287,9 +348,11 @@ public static class AiUsageMeter
         {
             if (Tally.Requests == 0)
                 return Attempts == 0 ? "No online AI was used." : AllRefused ? "The AI company refused before doing any work, so nothing was charged." : "The AI company did not report the cost. It may still be charged.";
-            if (PlanUsage) return "Used your ChatGPT plan (no extra charge). Manage it at chatgpt.com/settings/usage.";
+            if (PlanUsage) return PlanLabel == "your ChatGPT plan" ? "Used your ChatGPT plan (no extra charge). Manage it at chatgpt.com/settings/usage." : $"Used {PlanLabel} (no extra charge).";
             if (UnknownPrice) return "Online AI was used. The cost is not known for this AI model.";
-            string line = $"This run: {AiCostEstimator.PlainUsd(EstimatedUsd)} (estimate)";
+            string line = AiCostEstimator.SaysGoogleFreeFirst(Vendor)
+                ? $"This run: free on Google's free plan, else {AiCostEstimator.PlainUsd(EstimatedUsd)} (estimate)"
+                : $"This run: {AiCostEstimator.PlainUsd(EstimatedUsd)} (estimate)";
             if (_estimate != null && LastModel != null && AiCostEstimator.HasReferenceRate(Vendor, LastModel) && _estimate.EstimatedUsd > 0)
                 line += $" · estimated before: {AiCostEstimator.PlainUsd(_estimate.EstimatedUsd)}";
             return line + $" · this session: {SessionPlainTotal()}.";
@@ -327,6 +390,7 @@ public static class AiUsageMeter
                     History.Enqueue(summary);
                 }
             CoreLogger.Info("AI-Usage", $"task={Id} {AiUsageReport.FormatLogFields(TaskName, Vendor, LastModel, _estimate?.EstimatedTotalTokens, Tally.TotalTokens, Tally.Requests)} thinkingTokens={Tally.ThinkingTokens} {summary}");
+            if (Parent == null) AiJobSteps.EndJob(Id);
             if (ReferenceEquals(Current.Value, this)) Current.Value = Parent;
         }
     }

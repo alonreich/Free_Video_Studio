@@ -166,6 +166,8 @@ public class MpvIpcClient : IDisposable
         _ownsHandle = false;
     }
 
+    internal string? AudioOnlyOutput { private get; init; }
+
     public Task StartAudioOnlyAsync(string mpvPath)
     {
         _mpvHandle = MpvWrapper.mpv_create();
@@ -181,6 +183,9 @@ public class MpvIpcClient : IDisposable
             MpvWrapper.mpv_set_option_string(_mpvHandle, "vo", "null");
 
             MpvWrapper.mpv_set_option_string(_mpvHandle, "vid", "no");
+
+            if (AudioOnlyOutput != null && MpvWrapper.mpv_set_option_string(_mpvHandle, "ao", AudioOnlyOutput) < 0)
+                throw new InvalidOperationException($"Could not select audio output '{AudioOnlyOutput}'.");
 
             MpvWrapper.mpv_set_option_string(_mpvHandle, "terminal", "no");
 
@@ -693,7 +698,7 @@ public class MpvIpcClient : IDisposable
             }
             if (name == "pause" && value == "no" && IsEof && !_seekInProgress && (Duration <= 0 || CurrentTime >= Duration - 0.05))
                 SendCommandAsync("seek", 0, "absolute").Forget();
-            return Enqueue(["set", name, value]);
+            return Enqueue(["set", name, value!]);
         }
     }
 

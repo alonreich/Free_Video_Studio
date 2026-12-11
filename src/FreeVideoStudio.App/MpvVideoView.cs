@@ -197,6 +197,7 @@ public sealed class MpvVideoView : Control, IDisposable
         MpvWrapper.mpv_set_option_string(handle, "keep-open", "yes");
         MpvWrapper.mpv_set_option_string(handle, "idle", "yes");
         MpvWrapper.mpv_set_option_string(handle, "ytdl", "no");
+        MpvWrapper.mpv_set_option_string(handle, "audio-buffer", "0.05");
         MpvWrapper.mpv_set_option_string(handle, "volume", MpvIpcClient.PlayerMpvVolume().ToString(System.Globalization.CultureInfo.InvariantCulture));
 
         MpvWrapper.mpv_set_option_string(handle, "terminal", "no");

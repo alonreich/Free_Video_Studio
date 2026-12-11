@@ -40,6 +40,27 @@ public enum CaptionVoice
     Male
 }
 
+public enum CommentaryProfile
+{
+    Fortnite,
+    OtherGame,
+    Everyday
+}
+
+public static class CommentaryProfiles
+{
+    public const string Tag = "AICOMMPROFILE_01";
+    public const CommentaryProfile Fallback = CommentaryProfile.OtherGame;
+
+    public static CommentaryProfile? Parse(string? raw)
+        => Enum.TryParse<CommentaryProfile>(raw, ignoreCase: true, out var p) && Enum.IsDefined(p) ? p : null;
+
+    public static CommentaryProfile InitialFor(CaptionTrack? track, string? remembered)
+        => track?.Profile ?? Parse(remembered) ?? Fallback;
+
+    public static bool IsGame(CommentaryProfile p) => p != CommentaryProfile.Everyday;
+}
+
 public enum CaptionTone
 {
     Hype,
@@ -66,7 +87,8 @@ public sealed record CaptionLine(
     [property: JsonPropertyName("emphasis")] IReadOnlyList<string>? Emphasis = null,
     [property: JsonPropertyName("confidence")] double Confidence = 1.0,
     [property: JsonPropertyName("words")] IReadOnlyList<CaptionWord>? Words = null,
-    [property: JsonPropertyName("pron")] IReadOnlyList<CaptionPronunciation>? Pronunciations = null)
+    [property: JsonPropertyName("pron")] IReadOnlyList<CaptionPronunciation>? Pronunciations = null,
+    [property: JsonPropertyName("limitVoiceToLine"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool LimitVoiceToLine = false)
 {
     public bool Equals(CaptionLine? other)
     {
@@ -76,7 +98,7 @@ public sealed record CaptionLine(
                SourceStartSec.Equals(other.SourceStartSec) &&
                SourceEndSec.Equals(other.SourceEndSec) &&
                string.Equals(Text, other.Text, StringComparison.Ordinal) &&
-               Confidence.Equals(other.Confidence) &&
+               Confidence.Equals(other.Confidence) && LimitVoiceToLine == other.LimitVoiceToLine &&
                ListEquals(Emphasis, other.Emphasis) &&
                ListEquals(Words, other.Words) &&
                ListEquals(Pronunciations, other.Pronunciations);
@@ -90,6 +112,7 @@ public sealed record CaptionLine(
         h.Add(SourceEndSec);
         h.Add(Text, StringComparer.Ordinal);
         h.Add(Confidence);
+        h.Add(LimitVoiceToLine);
         if (Emphasis != null)
         {
             h.Add(Emphasis.Count);
@@ -129,8 +152,13 @@ public sealed record CaptionTrack(
     [property: JsonPropertyName("lines")] IReadOnlyList<CaptionLine>? Lines = null,
     [property: JsonPropertyName("look")] CaptionLook Look = CaptionLook.Outline,
     [property: JsonPropertyName("size")] CaptionSize Size = CaptionSize.Medium,
-    [property: JsonPropertyName("voice")] CaptionVoice Voice = CaptionVoice.Off)
+    [property: JsonPropertyName("voice")] CaptionVoice Voice = CaptionVoice.Off,
+    [property: JsonPropertyName("voiceVolume")] double VoiceVolume = 1.5,
+    [property: JsonPropertyName("profile")] CommentaryProfile? Profile = null)
 {
+    public const double DefaultVoiceVolume = 1.5;
+    public const string VoiceVolumeTag = "VOICEVOLUME_01";
+
     public bool Speaks => Voice != CaptionVoice.Off;
 
     public bool Equals(CaptionTrack? other)
@@ -144,6 +172,8 @@ public sealed record CaptionTrack(
                Look == other.Look &&
                Size == other.Size &&
                Voice == other.Voice &&
+               VoiceVolume.Equals(other.VoiceVolume) &&
+               Profile == other.Profile &&
                ListEquals(Lines, other.Lines);
     }
 
@@ -157,6 +187,8 @@ public sealed record CaptionTrack(
         h.Add(Look);
         h.Add(Size);
         h.Add(Voice);
+        h.Add(VoiceVolume);
+        h.Add(Profile);
         if (Lines != null)
         {
             h.Add(Lines.Count);

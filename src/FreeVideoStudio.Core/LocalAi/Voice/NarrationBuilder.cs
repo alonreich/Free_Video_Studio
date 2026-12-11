@@ -10,9 +10,9 @@ using FreeVideoStudio.Core.Media;
 
 namespace FreeVideoStudio.Core.LocalAi.Voice;
 
-public delegate float[] SpeakLine(string text, IReadOnlyList<CaptionPronunciation>? hints, float speed, CancellationToken ct);
+public delegate float[] SpeakLine(string text, IReadOnlyList<CaptionPronunciation>? hints, IReadOnlyList<string>? emphasis, float speed, CancellationToken ct);
 
-public sealed record NarrationLineResult(int LineId, double OutputStartSec, double Seconds, float Speed, bool Trimmed, bool NeedsShorterText, string? Problem);
+public sealed record NarrationLineResult(int LineId, double OutputStartSec, double Seconds, float Speed, bool Trimmed, bool NeedsShorterText, string? Problem, double NaturalSec = 0);
 
 public sealed record NarrationBuild(VoiceOverTake? Take, IReadOnlyList<NarrationLineResult> Lines, int Synthesized)
 {
@@ -42,14 +42,17 @@ public static class NarrationBuilder
     public static bool WantsVoice(CaptionTrack? track)
         => track is { Lines.Count: > 0 } && VoiceOf(track) != null && LanguageCanSpeak(track.Language);
 
-    public static string LineKey(string text, IReadOnlyList<CaptionPronunciation>? hints, NarratorVoice voice, float speed)
+    public static string LineKey(string text, IReadOnlyList<CaptionPronunciation>? hints, IReadOnlyList<string>? emphasis, NarratorVoice voice, float speed)
     {
         var sb = new StringBuilder();
-        sb.Append(LocalVoicePackManifest.PackVersion).Append('|').Append(VoiceWhineFilter.Tag).Append('|').Append(voice).Append('|')
+        sb.Append(LocalVoicePackManifest.PackVersion).Append('|').Append(VoiceWhineFilter.Tag).Append('|')
+          .Append(KokoroSynthesizer.DeliveryTag).Append('|').Append(EnglishG2P.RulesTag).Append('|').Append(voice).Append('|')
           .Append(PinOf(LocalVoicePackManifest.ModelFile)).Append('|').Append(PinOf(LocalVoicePackManifest.VoiceFile(voice))).Append('|')
           .Append(speed.ToString("0.00", CultureInfo.InvariantCulture)).Append('|').Append(text);
         if (hints != null)
             foreach (var h in hints) sb.Append('|').Append(h.Word).Append('=').Append(h.Ipa);
+        if (emphasis != null)
+            foreach (var e in emphasis) sb.Append("|!").Append(CaptionTimeline.EmphasisKey(e));
         return Hash(sb.ToString());
     }
 
@@ -68,11 +71,11 @@ public static class NarrationBuilder
 
         float[]? Get(NarrationSlot slot, float speed)
         {
-            string path = Path.Combine(cacheDirectory, LineKey(slot.Text, slot.Hints, voice, speed) + ".wav");
+            string path = Path.Combine(cacheDirectory, LineKey(slot.Text, slot.Hints, slot.Emphasis, voice, speed) + ".wav");
             if (TryReadWav(path, out var cached)) return cached;
             if (speak == null) return null;
             ct.ThrowIfCancellationRequested();
-            float[] fresh = speak(slot.Text, slot.Hints, speed, ct);
+            float[] fresh = speak(slot.Text, slot.Hints, slot.Emphasis, speed, ct);
             synthesized++;
             Directory.CreateDirectory(cacheDirectory);
             KokoroSynthesizer.WriteWav(path, fresh, rate);
@@ -96,7 +99,7 @@ public static class NarrationBuilder
             if (natural == null) return null;
             var fit = NarrationFit.Decide(natural.Length / (double)rate, slot.BudgetSec);
             float[]? samples = natural;
-            if (fit.Speed > 1f)
+            if (fit.Speed > 1f && !(slot.LimitVoiceToLine && fit.NeedsShorterText))
             {
                 try
                 {
@@ -105,15 +108,21 @@ public static class NarrationBuilder
                 catch (VoiceLineException ex)
                 {
                     Infrastructure.CoreLogger.Warn("LocalVoice", $"Caption line {slot.LineId} stays silent at speed {fit.Speed:0.00}: {ex.Message}");
-                    results.Add(new NarrationLineResult(slot.LineId, slot.OutputStartSec, 0, fit.Speed, false, true, ex.Message));
+                    results.Add(new NarrationLineResult(slot.LineId, slot.OutputStartSec, 0, fit.Speed, false, true, ex.Message, natural.Length / (double)rate));
                     continue;
                 }
                 if (samples == null) return null;
             }
+            if (slot.LimitVoiceToLine && samples.Length > Math.Floor(slot.BudgetSec * rate))
+            {
+                results.Add(new NarrationLineResult(slot.LineId, slot.OutputStartSec, 0, 1f, false, true,
+                    "the full line needs shorter wording to fit its checked window", natural.Length / (double)rate));
+                continue;
+            }
             samples = NarrationFit.TrimToBudget(samples, slot.BudgetSec, rate, out bool trimmed);
             placed.Add((slot.OutputStartSec, samples));
-            results.Add(new NarrationLineResult(slot.LineId, slot.OutputStartSec, samples.Length / (double)rate, fit.Speed, trimmed, fit.NeedsShorterText, null));
-            bedKey.Append('|').Append(LineKey(slot.Text, slot.Hints, voice, fit.Speed))
+            results.Add(new NarrationLineResult(slot.LineId, slot.OutputStartSec, samples.Length / (double)rate, fit.Speed, trimmed, fit.NeedsShorterText, null, natural.Length / (double)rate));
+            bedKey.Append('|').Append(LineKey(slot.Text, slot.Hints, slot.Emphasis, voice, fit.Speed))
                   .Append('@').Append(slot.OutputStartSec.ToString("F4", CultureInfo.InvariantCulture))
                   .Append('#').Append(samples.Length);
         }
@@ -127,7 +136,7 @@ public static class NarrationBuilder
             KokoroSynthesizer.WriteWav(bedPath, bed.Samples, rate);
         }
         var firstSlot = slots.First(s => results.Any(r => r.LineId == s.LineId && r.Problem == null));
-        return new NarrationBuild(bed.ToTake(bedPath, firstSlot.SourceStartSec, timeline), results, synthesized);
+        return new NarrationBuild(bed.ToTake(bedPath, firstSlot.SourceStartSec, timeline) with { Gain = VoiceOverLevel.Clamp(track.VoiceVolume) }, results, synthesized);
     }
 
     public static bool TryReadWav(string path, out float[] samples)

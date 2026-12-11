@@ -57,8 +57,8 @@
                 <Button Grid.Column="0" Name="DeleteBtn" Content="🗑️ Delete line"
                         Classes="Danger" Margin="0,0,8,0"
                         ToolTip.Tip="Remove this caption line. Ctrl+Z brings it back."/>
-                <Button Grid.Column="1" Name="RegenerateBtn" Content="⚡ Rewrite with AI"
-                        Classes="Secondary"
+                <Button Grid.Column="1" Name="RegenerateBtn" Content="Rewrite with AI"
+                        Classes="Secondary AiFeature"
                         ToolTip.Tip="Ask AI to write new commentary for this line's time span"/>
 
                 <Button Grid.Column="3" Name="CancelBtn" Content="Cancel"

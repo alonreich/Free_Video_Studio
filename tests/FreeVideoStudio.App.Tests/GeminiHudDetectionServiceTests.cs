@@ -236,7 +236,7 @@ public sealed class GeminiHudDetectionServiceTests
     }
 
     [Fact]
-    public async Task SameFrame_IsCached_OtherFrameOrModel_IsNot()
+    public async Task SameVideo_IsCached_OtherVideoOrModel_IsNot()
     {
         string model = "gemini-2.5-flash";
         var handler = new FakeHandler((_, _) => Task.FromResult(Json(HttpStatusCode.OK, GeminiEnvelope(ValidModelText))));
@@ -246,7 +246,11 @@ public sealed class GeminiHudDetectionServiceTests
         await service.DetectAsync(Frame("sha256:a"), CancellationToken.None);
         Assert.Single(handler.Requests);
 
-        await service.DetectAsync(Frame("sha256:b"), CancellationToken.None);
+        var reused = await service.DetectAsync(Frame("sha256:b"), CancellationToken.None);
+        Assert.Single(handler.Requests);
+        Assert.True(reused.Reused);
+
+        await service.DetectAsync(Frame("sha256:b") with { SourceFingerprint = "src:other" }, CancellationToken.None);
         Assert.Equal(2, handler.Requests.Count);
 
         model = "gemini-2.5-pro";
@@ -277,7 +281,7 @@ public sealed class GeminiHudDetectionServiceTests
 
         var results = new List<AiHudDetectionResult>();
         for (int i = 0; i < 4; i++)
-            results.Add(await service.DetectAsync(Frame("sha256:k" + i), CancellationToken.None));
+            results.Add(await service.DetectAsync(Frame("sha256:k" + i) with { SourceFingerprint = "src:key" + i }, CancellationToken.None));
 
         Assert.Equal(new[] { AiHudOutcome.Success, AiHudOutcome.RateLimited, AiHudOutcome.ModelError, AiHudOutcome.NetworkError },
             results.Select(r => r.Outcome).ToArray());

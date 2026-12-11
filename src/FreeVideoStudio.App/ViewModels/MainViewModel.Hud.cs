@@ -16,6 +16,11 @@ public sealed partial class MainViewModel
 
     private bool _applyingHud;
     private bool _hudTogglesEnabled;
+    private bool _teamAutoLocked;
+
+    public const string TeamAutoFoundHint = "Auto: teammates found";
+    public const string TeamAutoSoloHint = "Auto: solo";
+    public const string TeamAutoUnsureHint = "Auto: not sure, kept your default";
 
     public ObservableCollection<HudToggleItem> HudToggles { get; } = new();
 
@@ -78,10 +83,12 @@ public sealed partial class MainViewModel
         IReadOnlyDictionary<string, bool>? previous = !resetToDefaults && sameProfile ? HudToggleState : null;
         var defaults = SettingsManager.Instance.Defaults;
         var density = DensityFor(elements.Count);
+        if (resetToDefaults || !sameProfile) _teamAutoLocked = false;
 
         _applyingHud = true;
         try
         {
+            string teamHint = previous != null ? FindHudToggle(HudTeamKey)?.Hint ?? string.Empty : string.Empty;
             foreach (HudToggleItem old in HudToggles) old.Toggled -= OnHudItemToggled;
             HudToggles.Clear();
             foreach (HudElementInfo e in elements)
@@ -95,6 +102,7 @@ public sealed partial class MainViewModel
                     SwitchScale = density.SwitchScale,
                     RowMinHeight = density.RowMinHeight,
                     FontSize = ThemeManager.ScaledFontSize(density.BaseFontSize),
+                    Hint = string.Equals(e.Key, HudTeamKey, StringComparison.OrdinalIgnoreCase) ? teamHint : string.Empty,
                 };
                 item.Toggled += OnHudItemToggled;
                 HudToggles.Add(item);
@@ -118,6 +126,7 @@ public sealed partial class MainViewModel
         {
             foreach (HudToggleItem item in HudToggles)
                 if (saved.TryGetValue(item.Key, out bool on)) item.IsOn = on;
+            if (saved.ContainsKey(HudTeamKey)) LockTeamAuto();
             SyncLegacyHudFields();
         }
         finally { _applyingHud = false; }
@@ -132,6 +141,29 @@ public sealed partial class MainViewModel
         _applyingHud = true;
         try { item.IsOn = value; }
         finally { _applyingHud = was; }
+    }
+
+    public bool TeamAutoLocked => _teamAutoLocked;
+
+    private void LockTeamAuto()
+    {
+        _teamAutoLocked = true;
+        if (FindHudToggle(HudTeamKey) is { } team) team.Hint = string.Empty;
+    }
+
+    public bool ApplyTeammateAutoResult(TeammatePresence result)
+    {
+        if (_teamAutoLocked || FindHudToggle(HudTeamKey) is not { } team) return false;
+        if (result == TeammatePresence.Unsure)
+        {
+            team.Hint = TeamAutoUnsureHint;
+            return false;
+        }
+        bool on = result == TeammatePresence.Found;
+        SetHudToggleProgrammatic(HudTeamKey, on);
+        team.Hint = on ? TeamAutoFoundHint : TeamAutoSoloHint;
+        RuntimeLog.Info("UI", $"{TeammateHpDetector.Tag}: teammates switch set {(on ? "on" : "off")} by the automatic check.");
+        return true;
     }
 
     public void SetHudHover(string? key)
@@ -153,6 +185,7 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(HudToggleSummary));
         if (!_applyingHud)
         {
+            if (string.Equals(item.Key, HudTeamKey, StringComparison.OrdinalIgnoreCase)) LockTeamAuto();
             if (!string.IsNullOrWhiteSpace(HudProfileName)) HudChoiceRecorder?.Invoke(HudProfileName!, item.Key, item.IsOn);
             RuntimeLog.Info("UI", $"{HudElements.Tag}: '{item.Label}' switched {(item.IsOn ? "on" : "off")}.");
             NotifyStateDirty();

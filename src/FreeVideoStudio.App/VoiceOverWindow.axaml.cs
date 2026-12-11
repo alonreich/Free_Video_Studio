@@ -1603,6 +1603,7 @@ public partial class VoiceOverWindow : Window
         string path = wavPath!;
         if (_takePeaks.ContainsKey(path)) return;
         if (!_takePeakPending.Add(path)) return;
+        var ui = Dispatcher.UIThread;
 
         _ = Task.Run(() =>
         {
@@ -1616,7 +1617,7 @@ public partial class VoiceOverWindow : Window
                 CoreLogger.Warn("VoiceOver", $"Could not build the waveform for '{System.IO.Path.GetFileName(path)}': {ex.Message}");
             }
 
-            Dispatcher.UIThread.Post(() =>
+            ui.Post(() =>
             {
                 if (_isClosing) return;
                 _takePeakPending.Remove(path);

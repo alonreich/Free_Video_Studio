@@ -41,10 +41,11 @@ public sealed class LocalAiGpuOnlyTests
     }
 
     [Fact]
-    public void ModeWindow_StopsWhenThePcDownloadFails()
+    public void ModeWindow_SavesWithoutDownloading_ThePcAiIsAskedForWhenFirstNeeded()
     {
         string src = Src("Controls", "AiModeWindow.cs");
-        Assert.Contains("if (_setup.NeedsPcDownload(mode) && !await DownloadAsync()) return;", src);
+        Assert.DoesNotContain("DownloadAsync", src);
+        Assert.DoesNotContain("InstallPackAsync", src);
         Assert.Contains("_local.IsVisible = _pcAvailable;", src);
         Assert.Contains("_both.IsVisible = _pcAvailable;", src);
     }

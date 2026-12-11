@@ -113,8 +113,13 @@ public sealed class S01_S04_FoundationTests
 
         string view = Src("FreeVideoStudio.App", "MpvVideoView.cs");
         var options = Regex.Matches(view, "mpv_set_option_string\\(handle, \"([a-z-]+)\", \"([^\"]*)\"\\)").Select(m => (m.Groups[1].Value, m.Groups[2].Value)).ToHashSet();
-        foreach (var o in new[] { ("keep-open", "yes"), ("idle", "yes"), ("ytdl", "no"), ("force-window", "no") })
+        string rig = File.ReadAllText(Path.Combine(Repo.Path, "tests", "FreeVideoStudio.AvRegression.Tests", "Infrastructure", "PlayerRig.cs"));
+        var rigOptions = Regex.Matches(rig, "Opt\\(\"([a-z-]+)\", \"([^\"]*)\"\\)").Select(m => (m.Groups[1].Value, m.Groups[2].Value)).ToHashSet();
+        foreach (var o in new[] { ("keep-open", "yes"), ("idle", "yes"), ("ytdl", "no"), ("force-window", "no"), ("audio-buffer", "0.05") })
+        {
             Av.True($"preview player option {o.Item1}={o.Item2} (PlayerRig mirrors it)", options.Contains(o), "MpvVideoView.CreateNativePlayer changed — update Infrastructure/PlayerRig.cs");
+            Av.True($"PlayerRig option {o.Item1}={o.Item2} (mirrors MpvVideoView.CreateNativePlayer)", rigOptions.Contains(o), "Infrastructure/PlayerRig.cs no longer matches MpvVideoView.CreateNativePlayer");
+        }
 
         string session = Src("FreeVideoStudio.App", "Services", "ProjectSession.cs");
         foreach (string must in new[] { "SourceCutStartMs = cutStartMs", "Segments = timeline.SpeedSegments.ToArray()", "Cuts = CutRange.ToClipRelative(timeline.Cuts, cutStartMs).ToArray()", "Memes = timeline.MemePlacements.ToArray()" })

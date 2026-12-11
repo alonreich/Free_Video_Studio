@@ -17,6 +17,9 @@ internal sealed class PlayerRig : IAsyncDisposable
 
     public string Name { get; }
 
+    internal static string SelectedAudioOutput =>
+        Environment.GetEnvironmentVariable("FVS_AV_AUDIO") == "null" ? "null" : "wasapi,null";
+
     private PlayerRig(string name, nint handle)
 
     {
@@ -42,7 +45,11 @@ internal sealed class PlayerRig : IAsyncDisposable
 
         if (audioOnly) Opt("vid", "no");
 
-        Opt("ao", Environment.GetEnvironmentVariable("FVS_AV_AUDIO") == "null" ? "null" : "wasapi,null");
+        Opt("ao", SelectedAudioOutput);
+
+        Opt("audio-buffer", "0.05");
+
+        Opt("ao-null-buffer", "0.05");
 
         Opt("hwdec", "no");
 

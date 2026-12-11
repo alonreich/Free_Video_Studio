@@ -174,11 +174,10 @@ public partial class AiSubjectPickerWindow
             track.IsEnabled = false;
             track.Content = "Tracking…";
         }
-        if (scope?.Find("PickerProgressBar") is ProgressBar bar)
+        if (scope?.Find("PickerProgressPanel") is AiProgressPanel panel)
         {
-            bar.IsVisible = true;
-            bar.IsIndeterminate = true;
-            bar.Value = 0;
+            _pickerProgress = new Services.AiProgressTracker(status);
+            panel.Track(_pickerProgress);
         }
         if (scope?.Find("CancelPickerBtn") is Button cancel) ToolTip.SetTip(cancel, "Stop tracking. Your marks are kept.");
         SetStatus(status);
@@ -186,22 +185,25 @@ public partial class AiSubjectPickerWindow
         RedrawHighlights();
     }
 
+    private Services.AiProgressTracker? _pickerProgress;
+
     public void ReportProgress(string? status, double? fraction)
     {
         if (_state != PickerState.Tracking) return;
-        if (!string.IsNullOrWhiteSpace(status)) SetStatus(status);
-        if (fraction is double f && this.FindNameScope()?.Find("PickerProgressBar") is ProgressBar bar)
+        if (!string.IsNullOrWhiteSpace(status))
         {
-            bar.IsIndeterminate = false;
-            bar.Value = Math.Clamp(f, 0, 1) * 100.0;
+            SetStatus(status);
+            _pickerProgress?.Enter("follow", status);
         }
+        if (fraction is double f) _pickerProgress?.Fraction(f);
     }
 
     public void BackToMarks(string? note = null)
     {
         _state = PickerState.Mark;
         var scope = this.FindNameScope();
-        if (scope?.Find("PickerProgressBar") is ProgressBar bar) bar.IsVisible = false;
+        if (scope?.Find("PickerProgressPanel") is AiProgressPanel panel) panel.Track(null);
+        _pickerProgress = null;
         if (scope?.Find("CancelPickerBtn") is Button cancel) ToolTip.SetTip(cancel, "Close without zooming. Nothing changes in your video.");
         SetMarkingEnabled(true);
         if (scope?.Find("MarkArea") is Grid mark) mark.IsVisible = true;

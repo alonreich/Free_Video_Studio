@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -15,12 +16,35 @@ public partial class SettingsWindow
     {
         AiVendor vendor = Vm.DefaultAi.Vendor;
         string key = Vm.PendingKey(vendor);
-        if (string.IsNullOrWhiteSpace(key) && vendor == AiVendor.OpenAI && ChatGptAuth.IsSignedIn) key = ChatGptAuth.CredentialMarker;
+        if (Vm.Services.Store.Current.UsesSubscription(vendor)) key = AiCliBridge.MarkerFor(vendor);
+        else if (string.IsNullOrWhiteSpace(key) && vendor == AiVendor.OpenAI && ChatGptAuth.IsSignedIn) key = ChatGptAuth.CredentialMarker;
         return AiStatusLines.Describe(Vm.OnlineAiOff, vendor, key);
     }
 
     private bool HasAiKey(AiVendor vendor)
-        => !string.IsNullOrWhiteSpace(Vm.PendingKey(vendor)) || (vendor == AiVendor.OpenAI && ChatGptAuth.IsSignedIn);
+        => !string.IsNullOrWhiteSpace(Vm.PendingKey(vendor)) || Vm.Services.Store.Current.UsesSubscription(vendor) || (vendor == AiVendor.OpenAI && ChatGptAuth.IsSignedIn);
+
+    private void WireAiAccounts(INameScope scope)
+    {
+        var btn = scope.Find("AiAccountsBtn") as Button;
+        var text = scope.Find("AiAccountsStatusText") as TextBlock;
+        void Show()
+        {
+            if (text == null) return;
+            var all = AiConnections.Statuses(AiProviderSwitch.Store.Current);
+            int ready = all.Count(x => x.State == AiConnectionState.Ready);
+            int capped = all.Count(x => x.State == AiConnectionState.Capped);
+            text.Text = all.Count == 0 ? "AI accounts and backup order"
+                : $"AI accounts: {all.Count} connected" + (ready > 0 ? $" · {ready} ready" : string.Empty) + (capped > 0 ? $" · {capped} out of limit" : string.Empty);
+        }
+        Show();
+        if (btn != null)
+            btn.Click += async (_, _) =>
+            {
+                await AiAccountsWindow.OpenAsync(this);
+                Show();
+            };
+    }
 
     private void WireAiStatusLine(INameScope scope)
     {
@@ -29,6 +53,7 @@ public partial class SettingsWindow
         var fix = scope.Find("AiStatusFixBtn") as Button;
         var test = scope.Find("AiStatusTestBtn") as Button;
         var testText = scope.Find("AiStatusTestText") as TextBlock;
+        WireAiAccounts(scope);
         if (line == null || fix == null) return;
 
         void Show()
@@ -67,10 +92,10 @@ public partial class SettingsWindow
                         await AiAccountFix.FixAsync(this, Vm.DefaultAi.Vendor, null);
                         break;
                     case AiStatusAction.Change:
-                        await AiSetupWizardWindow.FixKeyAsync(this, Vm.DefaultAi.Vendor, null, null, chooseCompanyFirst: true);
+                        await AiConnectWindow.OpenAsync(this);
                         break;
                     default:
-                        await AiSetupWizardWindow.EnsureApiKeyConfiguredAsync(this, Vm.DefaultAi.Vendor);
+                        await AiConnectWindow.OpenAsync(this, firstRun: true);
                         break;
                 }
             }

@@ -65,7 +65,9 @@ try {
         if (-not $voiceReady) { $coreFilters += 'Category!=LocalVoiceRuntime' }
         $coreFilter = $coreFilters -join '&'
         $all += Invoke-Suite 'Core' 'tests/FreeVideoStudio.Core.Tests/FreeVideoStudio.Core.Tests.csproj' $coreFilter
-        $all += Invoke-Suite 'App' 'tests/FreeVideoStudio.App.Tests/FreeVideoStudio.App.Tests.csproj' ''
+        $benchReady = $env:FVS_BENCH_COMMENTARY -eq '1'
+        $appFilter = if ($benchReady) { '' } else { 'Category!=CommentaryBenchmark' }
+        $all += Invoke-Suite 'App' 'tests/FreeVideoStudio.App.Tests/FreeVideoStudio.App.Tests.csproj' $appFilter
         $all += Invoke-Suite 'Verifier' 'tests/FvsVerify.Tests/FvsVerify.Tests.csproj' ''
         $all += Invoke-Check 'Sentinels' 'dotnet' @('run', '--project', 'build/FvsVerify/FvsVerify.csproj', '-c', 'Release', '--no-build')
         $all += Invoke-Check 'Python' 'python' @('-B', '-m', 'unittest', 'discover', '-s', 'tests/DeveloperTools.Tests', '-v')
@@ -95,6 +97,9 @@ try {
     }
     if ($Mode -ne 'quick' -and -not $voiceReady) {
         $summary += "  LOCALAITEST_01: AI Voice real-model test NOT RUN (run developer_tools\local_voice_pack\Make_Local_Voice_Pack.cmd -NoPublish once, or set FVS_TEST_VOICE_DIR)"
+    }
+    if ($Mode -ne 'quick' -and -not $benchReady) {
+        $summary += "  AICOMMBENCH_01: AI Commentary benchmark NOT RUN (opt-in: set FVS_BENCH_COMMENTARY=1, FVS_BENCH_FORTNITE and FVS_BENCH_EVERYDAY; 10 SYS-AICOMMREUSE)"
     }
     $lines = @()
     foreach ($failure in $failed) {

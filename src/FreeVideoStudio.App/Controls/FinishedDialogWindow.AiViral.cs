@@ -13,6 +13,9 @@ public partial class FinishedDialogWindow
 {
     private ViralPostViewModel? _viral;
     private bool _viralActivatedForSocial;
+    private string? _viralContinueSite;
+
+    internal const string ViralContinueTag = "VIRALCONTINUE_01";
 
     private T? FindViral<T>(string name) where T : class => this.FindNameScope()?.Find(name) as T;
 
@@ -23,8 +26,33 @@ public partial class FinishedDialogWindow
             return false;
         _viralActivatedForSocial = true;
         RuntimeLog.Info("ViralPost", $"User clicked {platformName} — activating Viral Post Helper before opening {platformName}.");
-        StartViralPostGeneration(_outputPath);
-        return FindViral<Border>("ViralPostCard")?.IsVisible == true;
+        StartViralPostGeneration(_outputPath, platformName);
+        bool shown = FindViral<Border>("ViralPostCard")?.IsVisible == true;
+        if (shown) OfferContinue(platformName);
+        return shown;
+    }
+
+    internal void OfferContinue(string platformName)
+    {
+        _viralContinueSite = platformName;
+        string upper = platformName.ToUpperInvariant();
+        if (FindViral<Button>("ViralContinueBtn") is { } go)
+        {
+            go.Content = $"CONTINUE TO {upper} ➜";
+            ToolTip.SetTip(go, $"Open {platformName}'s upload page and show your video in its folder. You don't have to wait for the AI.");
+        }
+        if (FindViral<TextBlock>("ViralContinueHint") is { } hint)
+            hint.Text = $"Copy what you like, then press CONTINUE TO {upper}. You can go on at any time, even while the AI is still writing.";
+        if (FindViral<Grid>("ViralContinueRow") is { } row) row.IsVisible = true;
+        if (FindViral<Button>("ViralTurnOffBtn") is { } off)
+            ToolTip.SetTip(off, $"Turn off Viral Post Helper and go on to {platformName} (turn it back on anytime in Settings › AI).");
+    }
+
+    private void OnViralContinueClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_viralContinueSite is not { } site) return;
+        _viral?.Cancel();
+        ShareTo(site);
     }
 
     private void OnViralTurnOffClicked(object? sender, RoutedEventArgs e)
@@ -33,9 +61,10 @@ public partial class FinishedDialogWindow
         Infrastructure.SettingsManager.UpdateOrReport(s => s.AiViralPostHelperEnabled = false, "Turning off the post helper");
         if (FindViral<Border>("ViralPostCard") is { } card) card.IsVisible = false;
         FloatingNotice.Info(this, "Viral Post Helper turned off. You can turn it back on anytime in Settings › AI.");
+        if (_viralContinueSite is { } site) ShareTo(site);
     }
 
-    private void StartViralPostGeneration(string videoPath)
+    private void StartViralPostGeneration(string videoPath, string? platform = null)
     {
         var card = FindViral<Border>("ViralPostCard");
         if (card == null) return;
@@ -54,7 +83,7 @@ public partial class FinishedDialogWindow
         }
 
         card.IsVisible = true;
-        _viral.StartAsync(videoPath).Forget();
+        _viral.StartAsync(videoPath, platform).Forget();
     }
 
     private void RenderViral(ViralPostView view)
@@ -66,6 +95,11 @@ public partial class FinishedDialogWindow
             ResetCopyButtons();
         }
         if (FindViral<TextBlock>("ViralPostStatusBadge") is { } b) b.Text = view.Badge;
+        if (FindViral<AiProgressPanel>("ViralProgressPanel") is { } progress)
+        {
+            AiProgressTracker? want = view.ShowCancel ? view.Progress : null;
+            if (!ReferenceEquals(progress.Tracker, want)) progress.Track(want);
+        }
         if (FindViral<TextBlock>("ViralPostMessageText") is { } m)
         {
             m.Text = view.Message ?? string.Empty;
@@ -106,34 +140,28 @@ public partial class FinishedDialogWindow
     }
 
     private void OnCopyViralTitleClicked(object? sender, RoutedEventArgs e)
-        => CopyViralText(FindViral<TextBox>("ViralTitleTextBox")?.Text ?? _viral?.View.Post?.Title, "CopyViralTitleBtn", "📋 COPY TITLE");
+        => CopyViralTextAsync(FindViral<TextBox>("ViralTitleTextBox")?.Text ?? _viral?.View.Post?.Title, "CopyViralTitleBtn", "📋 COPY TITLE").Forget();
 
     private void OnCopyViralDescriptionClicked(object? sender, RoutedEventArgs e)
-        => CopyViralText(FindViral<TextBox>("ViralDescriptionTextBox")?.Text ?? _viral?.View.Post?.FormattedDescription, "CopyViralDescBtn", "📋 COPY CAPTION");
+        => CopyViralTextAsync(FindViral<TextBox>("ViralDescriptionTextBox")?.Text ?? _viral?.View.Post?.FormattedDescription, "CopyViralDescBtn", "📋 COPY CAPTION").Forget();
 
     private void OnCopyViralAllClicked(object? sender, RoutedEventArgs e)
     {
         string? title = FindViral<TextBox>("ViralTitleTextBox")?.Text ?? _viral?.View.Post?.Title;
         string? desc = FindViral<TextBox>("ViralDescriptionTextBox")?.Text ?? _viral?.View.Post?.FormattedDescription;
         string text = string.IsNullOrWhiteSpace(title) ? (desc ?? "") : string.IsNullOrWhiteSpace(desc) ? title : $"{title}\n\n{desc}";
-        CopyViralText(text, "CopyViralAllBtn", "📋 COPY ALL (YT / TIKTOK)");
+        CopyViralTextAsync(text, "CopyViralAllBtn", "📋 COPY ALL (YT / TIKTOK)").Forget();
     }
 
-    private void CopyViralText(string? text, string buttonName, string idleLabel)
+    internal async Task CopyViralTextAsync(string? text, string buttonName, string idleLabel)
     {
-        try
-        {
-            if (!string.IsNullOrWhiteSpace(text) && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
-                clipboard.SetTextAsync(text).Forget();
-
-            if (FindViral<Button>(buttonName) is not { } btn) return;
-            btn.Content = "✅ COPIED!";
-            DispatcherTimer.RunOnce(() => btn.Content = idleLabel, TimeSpan.FromSeconds(2));
-        }
-        catch (Exception ex)
-        {
-            RuntimeLog.Swallowed(ex);
-        }
+        if (string.IsNullOrWhiteSpace(text)) return;
+        bool copied = await TryCopyAsync(text);
+        if (!copied)
+            ShowShareProblem("Couldn't copy to the clipboard. Select the text in the box, then press Ctrl+C.");
+        if (FindViral<Button>(buttonName) is not { } btn) return;
+        btn.Content = copied ? "✅ COPIED!" : "⚠ NOT COPIED";
+        DispatcherTimer.RunOnce(() => btn.Content = idleLabel, TimeSpan.FromSeconds(2));
     }
 
     private void ResetCopyButtons()

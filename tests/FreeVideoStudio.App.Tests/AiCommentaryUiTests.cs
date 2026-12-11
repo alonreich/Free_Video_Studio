@@ -19,7 +19,7 @@ public sealed class AiCommentaryUiTests
             CaptionStyle.Karaoke,
             CaptionPosition.BottomContent,
             "English",
-            AiGameProfile.FirstPerson,
+            CommentaryProfile.OtherGame,
             "Focus on headshots and sniper calls",
             EntireTimeline: true);
 
@@ -27,7 +27,7 @@ public sealed class AiCommentaryUiTests
         Assert.Equal(CaptionStyle.Karaoke, result.Style);
         Assert.Equal(CaptionPosition.BottomContent, result.Position);
         Assert.Equal("English", result.Language);
-        Assert.Equal(AiGameProfile.FirstPerson, result.Profile);
+        Assert.Equal(CommentaryProfile.OtherGame, result.Profile);
         Assert.Equal("Focus on headshots and sniper calls", result.CustomNotes);
         Assert.True(result.EntireTimeline);
     }

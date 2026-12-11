@@ -71,14 +71,15 @@
 
                             <Grid Name="Step1Panel" IsVisible="True" RowDefinitions="Auto,Auto,Auto,*" ColumnDefinitions="*,Auto">
                                 <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Text="{Binding ChooseHeading}" IsVisible="{Binding HasChooseHeading}" FontSize="{DynamicResource AppFontSize14}" FontWeight="Bold" Foreground="{DynamicResource AppAccentBrush}" Margin="0,0,0,8"/>
-                                <Grid Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*,Auto,Auto,Auto" RowDefinitions="Auto,Auto" Margin="0,0,0,8">
+                                <Grid Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*,Auto,Auto,Auto" RowDefinitions="Auto,Auto,Auto" Margin="0,0,0,8">
                                     <TextBlock Grid.Column="0" Text="Music folder:" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize11}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
                                     <TextBlock Grid.Column="1" Text="{Binding MusicFolderText}" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize11}" VerticalAlignment="Center" TextTrimming="PathSegmentEllipsis"/>
                                     <Button Grid.Column="2" Name="ChangeFolderBtn" Content="CHANGE FOLDER" Classes="Secondary" VerticalAlignment="Center" Margin="10,0,0,0" Cursor="Hand" ToolTip.Tip="Choose a different folder to browse for music files"/>
                                     <Button Grid.Column="3" Name="DownloadSongsBtn" Content="⬇ GET MORE SONGS" Classes="Secondary" VerticalAlignment="Center" Margin="8,0,0,0" Cursor="Hand" ToolTip.Tip="Download free background songs from the official library into this folder" AutomationProperties.Name="Download more songs"/>
-                                    <Button Grid.Column="4" Name="AiAutoFitBtn" Content="✨ AI AUTO-FIT" Click="OnAiAutoFitClicked" Classes="Secondary" VerticalAlignment="Center" Margin="8,0,0,0" Cursor="Hand" ToolTip.Tip="Let cloud AI analyze video scenes and automatically pick the best matching song and optimal timing" AutomationProperties.Name="AI Auto-Fit song"/>
+                                    <Button Grid.Column="4" Name="AiAutoFitBtn" Content="AI AUTO-FIT" Click="OnAiAutoFitClicked" Classes="Secondary AiFeature" VerticalAlignment="Center" Margin="8,0,0,0" Cursor="Hand" ToolTip.Tip="Let cloud AI analyze video scenes and automatically pick the best matching song and optimal timing" AutomationProperties.Name="AI Auto-Fit song"/>
                                     <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="5" Name="AiAutoFitStatusText" IsVisible="False" TextWrapping="Wrap" Margin="0,6,0,0"
                                                Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize11}"/>
+                                    <controls:AiProgressPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="5" Name="AiAutoFitProgressPanel" Margin="0,8,0,0" AutomationProperties.Name="AI Auto-Fit progress"/>
                                 </Grid>
                                 <Grid Grid.Row="2" Grid.Column="0" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
                                     <Grid Grid.Column="0" VerticalAlignment="Center">

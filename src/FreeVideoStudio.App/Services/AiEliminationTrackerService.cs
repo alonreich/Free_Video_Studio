@@ -74,6 +74,13 @@ public static class AiEliminationTrackerService
 
     public const int ParallelBatches = 2;
 
+    public static double ExpectedAskSeconds(AiVendor vendor, double spanSec)
+        => Math.Max(10, AiRequestTiming.TypicalSeconds(vendor) * Math.Max(1, MomentBudget(spanSec) / MomentsPerRequest) / ParallelBatches);
+
+    public static double ExpectedLocalSeconds(double spanSec) => Math.Clamp(spanSec / 20, 5, 240);
+
+    public static double ExpectedSeconds(AiVendor vendor, double spanSec) => ExpectedLocalSeconds(spanSec) + 3 + ExpectedAskSeconds(vendor, spanSec);
+
     internal const string ParallelSpecTag = "AIPARALLEL_02";
 
     public const double AutoScanUnderUsd = 0.05;
@@ -88,6 +95,7 @@ public static class AiEliminationTrackerService
     {
         if (userAsked || saved) return true;
         if (MayUseFreeDailyLimit(vendor)) return false;
+        if (AiCostEstimator.CliPlanActive(vendor)) return false;
         if (!AiCostEstimator.HasReferenceRate(vendor, model)) return false;
         return (double)est.EstimatedUsd < Math.Max(AutoScanUnderUsd, autoApproveUnderUsd);
     }
@@ -245,6 +253,11 @@ public static class AiEliminationTrackerService
         try
         {
             statusCallback?.Invoke("Step 1 of 3 — on this PC: listening for loud moments and watching for kill-feed pop-ups…");
+            AiProgress.Plan(
+                new AiProgressStage("local", "Listening for loud moments and pop-ups on this PC", ExpectedLocalSeconds(scanTo - scanFrom)),
+                new AiProgressStage("check", "Checking your AI connection", 3),
+                new AiProgressStage("ask", $"Asking {vendorName} about each moment", ExpectedAskSeconds(vendor, scanTo - scanFrom)));
+            AiProgress.Enter("local");
             IReadOnlyList<double>? cachedPeaks = TryGetCached(s_peakCache, fp);
             string tempPcm = Path.Combine(Path.GetTempPath(), $"fvs_elim_pcm_{Guid.NewGuid():N}.raw");
             if (cachedPeaks == null) tempFiles.Add(tempPcm);
@@ -295,6 +308,7 @@ public static class AiEliminationTrackerService
                     "No loud moment had anything pop up on screen with it, so there was nothing to ask the AI about.", 0);
 
             statusCallback?.Invoke("Checking your AI connection…");
+            AiProgress.Enter("check");
             preflightAwaited = true;
             await preflight.ConfigureAwait(false);
 
@@ -316,6 +330,9 @@ public static class AiEliminationTrackerService
 
             var stateGate = new object();
             bool slowDown = false;
+            int doneBatches = 0;
+            AiProgress.Enter("ask", $"Asking {vendorName} about {moments.Count} moments ({batches} request{(batches == 1 ? "" : "s")})");
+            AiProgress.Units(0, batches);
 
             var batchFrameTimes = new List<double>[batches];
             var batchFramePaths = new List<string>[batches];
@@ -461,6 +478,8 @@ public static class AiEliminationTrackerService
                 for (int g = 0; g < take; g++) group[g] = RunBatchAsync(b + g);
                 string?[] accountErrors = await Task.WhenAll(group).ConfigureAwait(false);
                 b += take;
+                doneBatches = b;
+                AiProgress.Units(doneBatches, batches);
                 if (accountErrors.FirstOrDefault(e => e != null) is { } accountError)
                 {
                     lock (stateGate) markers.Sort((x, y) => x.TimestampSec.CompareTo(y.TimestampSec));

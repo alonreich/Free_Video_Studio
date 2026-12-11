@@ -26,11 +26,11 @@ internal static class UpgradeBrokerHost
 
         try
         {
-            int code = AppBuilder.Configure<AvaloniaApp>()
+            int code = StaUiThread.Run(() => AppBuilder.Configure<AvaloniaApp>()
                 .UsePlatformDetect()
                 .WithInterFont()
                 .LogToTrace(Avalonia.Logging.LogEventLevel.Warning)
-                .StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
+                .StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown));
             if (_work != null) return code;
             RuntimeLog.Fail("Upgrade window", "The window host ended before the update started; continuing without a window.");
         }

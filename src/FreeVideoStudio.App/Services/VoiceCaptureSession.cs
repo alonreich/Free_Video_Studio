@@ -819,11 +819,7 @@ public sealed class VoiceCaptureSession : IVoiceCaptureSession
                         WriteFailed: recorder.WriteFailed);
 
                     PostThenComplete(
-                        () =>
-                        {
-                            lock (_gate) _pendingFinalizes.Remove(settled);
-                            onSettled(finalTake);
-                        },
+                        () => onSettled(finalTake),
                         () =>
                         {
                             lock (_gate) _pendingFinalizes.Remove(settled);

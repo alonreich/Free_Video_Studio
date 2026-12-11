@@ -21,6 +21,8 @@ public static class CaptionTrackJson
             ["size"] = track.Size.ToString(),
         };
         if (track.Voice != CaptionVoice.Off) root["voice"] = track.Voice.ToString();
+        if (track.Profile is { } profile) root["profile"] = profile.ToString();
+        if (Math.Abs(track.VoiceVolume - CaptionTrack.DefaultVoiceVolume) > 0.0001) root["voiceVolume"] = VoiceOverLevel.Clamp(track.VoiceVolume);
 
         if (track.Lines != null)
         {
@@ -36,6 +38,7 @@ public static class CaptionTrackJson
                     ["confidence"] = line.Confidence,
                 };
 
+                if (line.LimitVoiceToLine) lineObj["limitVoiceToLine"] = true;
                 if (line.Emphasis != null && line.Emphasis.Count > 0)
                 {
                     var emphasisArray = new JsonArray();
@@ -132,11 +135,13 @@ public static class CaptionTrackJson
                     }
                 }
 
-                lines.Add(new CaptionLine(id, start, end, text, emphasis, conf, words, ReadPronunciations(lineObj["pron"])));
+                bool bounded = lineObj["limitVoiceToLine"] is JsonValue flag && flag.TryGetValue<bool>(out bool enabled) && enabled;
+                lines.Add(new CaptionLine(id, start, end, text, emphasis, conf, words, ReadPronunciations(lineObj["pron"]), bounded));
             }
         }
 
-        return new CaptionTrack(style, pos, tone, lang, lines, look, size, voice);
+        double voiceVolume = VoiceOverLevel.Clamp(ReadDouble(obj, "voiceVolume", CaptionTrack.DefaultVoiceVolume));
+        return new CaptionTrack(style, pos, tone, lang, lines, look, size, voice, voiceVolume, CommentaryProfiles.Parse(ReadString(obj, "profile")));
     }
 
     public static IReadOnlyList<CaptionPronunciation>? ReadPronunciations(JsonNode? node)

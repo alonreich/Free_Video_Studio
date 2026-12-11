@@ -70,6 +70,8 @@ public partial class GranularSpeedEditorWindow
     private Border? AiCommentaryPreviewBarCtl => _cAiCommentaryPreviewBar ??= (this.FindNameScope()?.Find("AiCommentaryPreviewBar") as Border);
     private Button? _cAiCommentaryDiscardBtn;
     private Button? AiCommentaryDiscardBtnCtl => _cAiCommentaryDiscardBtn ??= (this.FindNameScope()?.Find("AiCommentaryDiscardBtn") as Button);
+    private Button? _cAiCommentaryEditLinesBtn;
+    private Button? AiCommentaryEditLinesBtnCtl => _cAiCommentaryEditLinesBtn ??= (this.FindNameScope()?.Find("AiCommentaryEditLinesBtn") as Button);
     private Button? _cAiCommentaryAcceptBtn;
     private Button? AiCommentaryAcceptBtnCtl => _cAiCommentaryAcceptBtn ??= (this.FindNameScope()?.Find("AiCommentaryAcceptBtn") as Button);
 

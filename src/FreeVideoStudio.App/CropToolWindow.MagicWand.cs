@@ -123,6 +123,24 @@ public partial class CropToolWindow
         }
     }
 
+    private TimeSpan WandAiTimeout()
+        => (WandDetection.AiService as GeminiHudDetectionService)?.CurrentTimeout ?? GeminiHudDetectionService.DefaultTimeout;
+
+    internal const string AskAgainTag = "WANDCACHE_01";
+
+    private async Task AskWandAiAgainAsync()
+    {
+        if (_wandRunning || string.IsNullOrWhiteSpace(_videoPath)) return;
+        int forgot = GeminiHudDetectionService.ForgetVideo(AiHudFrameBuilder.SourceFingerprint(_videoPath));
+        RuntimeLog.Info("CROP", $"Ask AI again: forgot {forgot} saved AI answer(s) for this video ({AskAgainTag}).");
+        SetVisible("WandAskAgainButton", false);
+        _wandCandidates = null;
+        _wandCandidatesFrame = null;
+        _wandPreviewIndex = -1;
+        ClearMagicWandCandidates();
+        await RunMagicWandAsync();
+    }
+
     private void SyncWandFixButton()
     {
         var s = SettingsManager.Instance;
@@ -278,7 +296,7 @@ public partial class CropToolWindow
                         : "The Magic Wand could not find anything it was sure about. Drag a box round a HUD piece yourself.";
                 RuntimeLog.Info("CROP", $"Magic Wand found nothing (local ok={result.LocalSucceeded}, ai={result.AiOutcome?.ToString() ?? "off"}).");
                 if (result.AiOutcome is { } none && none != AiHudOutcome.Success && none != AiHudOutcome.NotConfigured)
-                    why += $" (AI suggestions failed. Reference: {usage.Id})";
+                    why += $" {result.AiMessage ?? "AI suggestions failed."} (Reference: {usage.Id})";
                 SetWizardState(3, "Refine Box", why);
                 return;
             }
@@ -289,7 +307,7 @@ public partial class CropToolWindow
             {
                 if (result.AiOutcome is { } reviewOutcome && reviewOutcome != AiHudOutcome.Success && reviewOutcome != AiHudOutcome.NotConfigured)
                 {
-                    SetStatus($"AI suggestions failed; the PC finds stay on screen. {usage.PlainSummary()} (Reference: {usage.Id})");
+                    SetStatus($"{result.AiMessage ?? "AI suggestions failed; the PC finds stay on screen."} {usage.PlainSummary()} (Reference: {usage.Id})");
                     return;
                 }
                 int added = candidates.Count(c => c.Source != HudCandidateSource.Local);
@@ -314,7 +332,9 @@ public partial class CropToolWindow
                 : string.Empty;
             bool aiFailed = result.AiOutcome is { } outcome && outcome != AiHudOutcome.Success && outcome != AiHudOutcome.NotConfigured;
             string usageNote = usage.Tally.Requests > 0 || aiFailed ? " " + usage.PlainSummary() : string.Empty;
-            if (aiFailed) usageNote += $" (AI suggestions failed. Reference: {usage.Id})";
+            if (aiFailed) usageNote += $" {result.AiMessage ?? "AI suggestions failed."} (Reference: {usage.Id})";
+            SetVisible("WandAskAgainButton", result.AiReused);
+            if (result.AiReused) aiNote += $" Used {shortProv}'s earlier answer for this video, so no new request. Press Ask AI again for a fresh one.";
             SetStatusSuccess($"Found {candidates.Count} HUD piece{(candidates.Count == 1 ? "" : "s")}.{aiNote}{usageNote} " +
                              "Click a box to select it, adjust it, then label it — nothing is added until you do.");
         }
@@ -335,7 +355,7 @@ public partial class CropToolWindow
             _wandAiPending = false;
             SyncWandFixButton();
             SetEnabled("MagicWandButton", true);
-            SetContent("MagicWandButton", "\U0001FA84 MAGIC WAND");
+            SetContent("MagicWandButton", "MAGIC WAND");
         }
     }
 
@@ -395,6 +415,7 @@ public partial class CropToolWindow
         => $"{seconds}s of up to {limitSeconds}s for {provider}";
 
     private int _wandHighWaterPercent;
+    private AiProgressTracker? _wandProgress;
 
     private void ShowWandOverlay()
     {
@@ -402,9 +423,8 @@ public partial class CropToolWindow
         _wandStartedUtc = DateTime.UtcNow;
         _wandAiWaitStartedUtc = null;
 
-        if (this.FindControl<ProgressBar>("WandProgressBar") is { } bar) bar.Value = 0;
-        if (this.FindControl<TextBlock>("WandPercentText") is { } pct) pct.Text = "0%";
-        if (this.FindControl<TextBlock>("WandStageText") is { } stage) stage.Text = "Starting…";
+        _wandProgress = new AiProgressTracker("Starting…");
+        this.FindControl<Controls.AiProgressPanel>("WandProgressPanel")?.Track(_wandProgress);
         if (this.FindControl<TextBlock>("WandElapsedText") is { } elapsed) elapsed.Text = "";
 
         SetVisible("WandOverlay", true);
@@ -418,13 +438,15 @@ public partial class CropToolWindow
     private void HideWandOverlay()
     {
         _wandElapsedTimer?.Stop();
+        _wandProgress?.Finish();
+        this.FindControl<Controls.AiProgressPanel>("WandProgressPanel")?.Track(null);
         SetVisible("WandOverlay", false);
     }
 
     private void WandElapsedTimer_Tick(object? sender, EventArgs e)
     {
         string provider = _wandActiveAiLabel ?? WandDetection.AiService?.ProviderName ?? "the AI";
-        int aiLimit = (int)GeminiHudDetectionService.DefaultTimeout.TotalSeconds;
+        int aiLimit = (int)WandAiTimeout().TotalSeconds;
         int aiSeconds = _wandAiWaitStartedUtc is { } aiStart ? (int)Math.Max(0, (DateTime.UtcNow - aiStart).TotalSeconds) : -1;
         if (_wandAiPending)
         {
@@ -439,7 +461,7 @@ public partial class CropToolWindow
         int seconds = (int)Math.Max(0, (DateTime.UtcNow - _wandStartedUtc).TotalSeconds);
         elapsed.Text = aiSeconds >= 0
             ? AiWaitText(aiSeconds, aiLimit, provider)
-            : seconds < 2 ? "" : $"{seconds}s of up to {HudAutoDetector.MaxSeconds}s";
+            : seconds < 2 ? "" : $"Stops by itself after {HudAutoDetector.MaxSeconds}s at most";
     }
 
     private void ReportWandProgress(HudAutoDetector.DetectionProgress beat)
@@ -455,9 +477,8 @@ public partial class CropToolWindow
             stageText = $"Step 2: Waiting for {_wandActiveAiLabel}{est}…";
         }
 
-        if (this.FindControl<ProgressBar>("WandProgressBar") is { } bar) bar.Value = _wandHighWaterPercent;
-        if (this.FindControl<TextBlock>("WandPercentText") is { } pct) pct.Text = _wandHighWaterPercent + "%";
-        if (this.FindControl<TextBlock>("WandStageText") is { } stage) stage.Text = stageText;
+        _wandProgress?.Enter("wand", stageText);
+        _wandProgress?.Fraction(_wandHighWaterPercent / 100.0);
 
         SetStatus(stageText);
     }

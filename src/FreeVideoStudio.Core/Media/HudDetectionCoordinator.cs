@@ -21,7 +21,9 @@ public sealed record HudDetectionResult(
     bool LocalSucceeded,
     bool LocalTimedOut,
     AiHudOutcome? AiOutcome,
-    int AiCandidateCount);
+    int AiCandidateCount,
+    string? AiMessage = null,
+    bool AiReused = false);
 
 public sealed class HudDetectionCoordinator : IDisposable
 {
@@ -134,9 +136,9 @@ public sealed class HudDetectionCoordinator : IDisposable
             aiOutcome = aiResult.Outcome;
             if (token.IsCancellationRequested || !IsCurrent(generation)) return null;
 
-            ReportAiOutcome(aiResult);
+            string? aiMessage = ReportAiOutcome(aiResult);
             IReadOnlyList<HudCandidate> fused = FuseWithAi(local, aiResult, request.SourceWidth, request.SourceHeight, out int aiCount);
-            return Publish(generation, token, fused, local, localSucceeded, localTimedOut, aiOutcome, aiCount);
+            return Publish(generation, token, fused, local, localSucceeded, localTimedOut, aiOutcome, aiCount, aiMessage, aiResult.Reused);
         }
 
         return Publish(generation, token, local, local, localSucceeded, localTimedOut, aiOutcome, 0);
@@ -144,10 +146,10 @@ public sealed class HudDetectionCoordinator : IDisposable
 
     private HudDetectionResult? Publish(
         long generation, CancellationToken token, IReadOnlyList<HudCandidate> candidates, IReadOnlyList<HudCandidate> local,
-        bool localSucceeded, bool localTimedOut, AiHudOutcome? aiOutcome, int aiCount)
+        bool localSucceeded, bool localTimedOut, AiHudOutcome? aiOutcome, int aiCount, string? aiMessage = null, bool aiReused = false)
     {
         if (token.IsCancellationRequested || !IsCurrent(generation)) return null;
-        return new HudDetectionResult(generation, candidates, local, localSucceeded, localTimedOut, aiOutcome, aiCount);
+        return new HudDetectionResult(generation, candidates, local, localSucceeded, localTimedOut, aiOutcome, aiCount, aiMessage, aiReused);
     }
 
     private static IReadOnlyList<HudCandidate> FuseWithAi(
@@ -174,20 +176,25 @@ public sealed class HudDetectionCoordinator : IDisposable
 
     public const int MinSourcePixels = 4;
 
-    private void ReportAiOutcome(AiHudDetectionResult result)
+    public const string ReasonTag = "WANDREASON_01";
+
+    public static string? AiOutcomeMessage(AiHudDetectionResult result) => result.Outcome switch
     {
-        string? message = result.Outcome switch
-        {
-            AiHudOutcome.Success or AiHudOutcome.NotConfigured => null,
-            AiHudOutcome.Timeout => "AI HUD suggestions timed out. The offline Magic Wand results are still shown.",
-            AiHudOutcome.RateLimited => "The AI provider is rate-limiting requests right now. The offline Magic Wand results are still shown.",
-            AiHudOutcome.NetworkError => "AI HUD suggestions are unavailable (no connection). The offline Magic Wand results are still shown.",
-            AiHudOutcome.MalformedResponse => "The AI returned an answer that could not be used. The offline Magic Wand results are still shown.",
-            AiHudOutcome.AccountProblem => $"{result.UserMessage ?? "Your AI key or model needs attention in Settings › AI."} The offline Magic Wand results are still shown.",
-            _ => "AI HUD suggestions are unavailable right now. The offline Magic Wand results are still shown.",
-        };
+        AiHudOutcome.Success or AiHudOutcome.NotConfigured => null,
+        AiHudOutcome.Timeout => "The AI timed out (it took too long to answer). Press MAGIC WAND again later to retry. The offline Magic Wand results are still shown.",
+        AiHudOutcome.RateLimited => "The AI company is rate-limiting requests right now. Wait a minute. Press MAGIC WAND again. The offline Magic Wand results are still shown.",
+        AiHudOutcome.NetworkError => $"{result.UserMessage ?? "The AI could not be reached (check your internet connection)."} Press MAGIC WAND again to retry. The offline Magic Wand results are still shown.",
+        AiHudOutcome.MalformedResponse => "The AI sent an answer that could not be used. Press MAGIC WAND again to retry, or pick another model in Settings › AI. The offline Magic Wand results are still shown.",
+        AiHudOutcome.AccountProblem => $"{result.UserMessage ?? "Your AI key or model needs attention."} Press Fix AI key… or open Settings › AI. The offline Magic Wand results are still shown.",
+        _ => $"{result.UserMessage ?? "AI suggestions are not available right now."} Press MAGIC WAND again to retry. The offline Magic Wand results are still shown.",
+    };
+
+    private string? ReportAiOutcome(AiHudDetectionResult result)
+    {
+        string? message = AiOutcomeMessage(result);
         if (message != null)
             _faults.Degraded(FaultArea, message, technicalDetail: $"AI HUD outcome {result.Outcome}: {result.Detail}");
+        return message;
     }
 
     private async Task<AiHudDetectionResult> RunAiGuardedAsync(IAiHudDetectionService ai, AiHudFrame frame, CancellationToken token)

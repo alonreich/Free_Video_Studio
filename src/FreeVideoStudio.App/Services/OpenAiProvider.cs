@@ -56,6 +56,7 @@ public sealed class OpenAiProvider : IAiVisionProvider
 
     public async Task<IReadOnlyList<string>> ListModelsAsync(string apiKey, CancellationToken ct = default)
     {
+        if (AiCliBridge.IsMarker(apiKey)) return await AiCliBridge.ListModelsAsync(AiVendor.OpenAI, ct).ConfigureAwait(false);
         string key = apiKey?.Trim() ?? string.Empty;
         if (key.Length == 0)
             throw new AiProviderException(Vendor, AiProviderErrorKind.InvalidKey, "Enter your OpenAI API key first.");
@@ -169,6 +170,7 @@ public sealed class OpenAiProvider : IAiVisionProvider
         Action<string>? userLog = null,
         CancellationToken ct = default)
     {
+        if (AiCliBridge.IsMarker(apiKey)) return await AiCliBridge.GenerateJsonAsync(AiVendor.OpenAI, model, prompt, images, video, jsonSchema, options, userLog, ct).ConfigureAwait(false);
         string key = apiKey?.Trim() ?? string.Empty;
         if (key.Length == 0)
             throw new AiProviderException(Vendor, AiProviderErrorKind.InvalidKey, "No OpenAI API key is configured. Add one in Settings › AI.");

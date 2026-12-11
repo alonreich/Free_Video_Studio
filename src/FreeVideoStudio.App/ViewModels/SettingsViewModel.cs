@@ -772,6 +772,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
                 }
                 else FixStartDefaults(fd, td);
                 td.HudElementDefaults = MergeHudDefaults(fd.HudElementDefaults, td.HudElementDefaults);
+                td.TeammatesAuto = fd.TeammatesAuto;
                 to.KeepOverlayTextBetweenVideos = from.KeepOverlayTextBetweenVideos;
                 to.ShowHudSnapshots = from.ShowHudSnapshots;
                 WriteRiskyAsk(to, AnyRiskyAsk(from));

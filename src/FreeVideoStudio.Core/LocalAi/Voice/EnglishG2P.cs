@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using FreeVideoStudio.Core.Media;
 
 namespace FreeVideoStudio.Core.LocalAi.Voice;
 
-public sealed record PhonemizedText(string Phonemes, IReadOnlyList<string> GuessedWords);
+public sealed record PhonemizedText(string Phonemes, IReadOnlyList<string> GuessedWords, IReadOnlyList<string>? Stressed = null, IReadOnlyList<string>? AlreadyStressed = null);
 
 public sealed partial class EnglishG2P
 {
@@ -54,18 +55,26 @@ public sealed partial class EnglishG2P
                     _user[kv.Key.Trim()] = kv.Value.Trim();
     }
 
-    public PhonemizedText Phonemize(string text, IReadOnlyList<CaptionPronunciation>? hints = null)
+    public const string RulesTag = "VOICEG2P_02";
+
+    private static readonly Dictionary<string, string> StrongForms = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["a"] = "ˈA", ["an"] = "ˈæn", ["the"] = "ðˈi", ["to"] = "tˈu", ["of"] = "ˈʌv", ["and"] = "ˈænd",
+    };
+
+    public PhonemizedText Phonemize(string text, IReadOnlyList<CaptionPronunciation>? hints = null, IReadOnlyList<string>? emphasis = null)
     {
         var guessed = new List<string>();
         if (string.IsNullOrWhiteSpace(text)) return new PhonemizedText(string.Empty, guessed);
 
-        var overrides = new List<string>();
-        string s = OverridePattern().Replace(text, m =>
+        var held = new List<(string Phonemes, bool Locked, string Source)>();
+        string Hold(string phonemes, bool locked, string source)
         {
-            if (overrides.Count >= 0x1000) return m.Groups[1].Value;
-            overrides.Add(KokoroVocab.KeepKnown(IpaToMisaki.Convert(m.Groups[2].Value)));
-            return " " + (char)(0xE000 + overrides.Count - 1) + " ";
-        });
+            held.Add((phonemes, locked, source));
+            return " " + (char)(0xE000 + held.Count - 1) + " ";
+        }
+        string s = OverridePattern().Replace(text, m => held.Count >= 0x1000 ? m.Groups[1].Value
+            : Hold(KokoroVocab.KeepKnown(IpaToMisaki.Convert(m.Groups[2].Value)), true, m.Groups[1].Value));
         s = s.Replace('’', '\'').Replace('‘', '\'').Replace("...", "…", StringComparison.Ordinal)
              .Replace("--", "—", StringComparison.Ordinal).Replace('–', '—');
         s = SpokenNumbers.Expand(s);
@@ -74,33 +83,56 @@ public sealed partial class EnglishG2P
         if (hints != null)
             foreach (var h in hints)
             {
-                string ph = KokoroVocab.KeepKnown(IpaToMisaki.Convert(h.Ipa));
-                if (ph.Length > 0 && !string.IsNullOrWhiteSpace(h.Word)) hintMap.TryAdd(h.Word.Trim(), ph);
+                string ph = string.Join(" ", (h.Ipa ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(p => KokoroVocab.KeepKnown(IpaToMisaki.Convert(p))).Where(p => p.Length > 0));
+                string word = (h.Word ?? string.Empty).Trim();
+                if (ph.Length == 0 || word.Length == 0) continue;
+                if (word.Contains(' '))
+                {
+                    if (word.Split(' ', StringSplitOptions.RemoveEmptyEntries).Any(_user.ContainsKey) || held.Count >= 0x1000) continue;
+                    s = Regex.Replace(s, @"(?<![\p{L}\p{M}'])" + Regex.Escape(word).Replace("\\ ", @"\s+") + @"(?![\p{L}\p{M}])",
+                        _ => Hold(ph, false, word), RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                }
+                else hintMap.TryAdd(word, ph);
             }
 
-        var items = new List<(bool IsWord, string Value, string Source)>();
+        var items = new List<(bool IsWord, string Value, string Source, bool Locked)>();
         foreach (Match m in TokenPattern().Matches(s))
         {
             string token = m.Value;
             char first = token[0];
-            if (first is >= '\uE000' and <= '\uEFFF')
+            if (first is >= '' and <= '')
             {
-                items.Add((true, overrides[first - 0xE000], string.Empty));
+                var h = held[first - 0xE000];
+                items.Add((true, h.Phonemes, h.Source, h.Locked));
                 continue;
             }
             if (!char.IsLetter(first))
             {
-                items.Add((false, token, token));
+                items.Add((false, token, token, false));
                 continue;
             }
             string word = token.Trim('\'');
             if (word.Length == 0) continue;
-            string ph = _user.TryGetValue(word, out string? custom) ? UserValue(custom)
-                : hintMap.TryGetValue(token, out string? hinted) || hintMap.TryGetValue(word, out hinted) ? hinted
+            if (_user.TryGetValue(word, out string? custom))
+            {
+                items.Add((true, UserValue(custom), word, true));
+                continue;
+            }
+            string ph = hintMap.TryGetValue(token, out string? hinted) || hintMap.TryGetValue(word, out hinted) ? hinted
+                : HintedPossessive(word, hintMap) is { } possessive ? possessive
                 : WeakForms.TryGetValue(word, out string? weak) ? weak
                 : WordToPhonemes(word, guessed);
-            items.Add((true, ph, word));
+            items.Add((true, ph, word, false));
         }
+
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        if (emphasis != null)
+            foreach (var e in emphasis)
+                foreach (var part in (e ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                    if (CaptionTimeline.EmphasisKey(part) is { Length: > 0 } k) keys.Add(k);
+        var stressed = new List<string>();
+        var already = new List<string>();
 
         var sb = new StringBuilder(s.Length * 2);
         for (int i = 0; i < items.Count; i++)
@@ -112,11 +144,39 @@ public sealed partial class EnglishG2P
                 continue;
             }
             string value = item.Value;
-            if (string.Equals(item.Source, "the", StringComparison.OrdinalIgnoreCase) && !_user.ContainsKey("the"))
+            if (!item.Locked && string.Equals(item.Source, "the", StringComparison.OrdinalIgnoreCase))
                 value = i + 1 < items.Count && items[i + 1].IsWord && StartsWithVowelSound(items[i + 1].Value) ? "ði" : "ðə";
+            if (keys.Count > 0 && !item.Locked && Emphasised(item.Source, keys))
+            {
+                string strong = Stress(item.Source, value);
+                (strong == value ? already : stressed).Add(item.Source);
+                value = strong;
+            }
             AppendWord(sb, value);
         }
-        return new PhonemizedText(sb.ToString().Trim(), guessed);
+        return new PhonemizedText(sb.ToString().Trim(), guessed, stressed, already);
+    }
+
+    private static bool Emphasised(string source, HashSet<string> keys)
+    {
+        foreach (var part in source.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            if (keys.Contains(CaptionTimeline.EmphasisKey(part))) return true;
+        return false;
+    }
+
+    public static string Stress(string word, string phonemes)
+    {
+        if (StrongForms.TryGetValue(word, out string? strong)) return strong;
+        if (phonemes.Contains('ˈ')) return phonemes;
+        int secondary = phonemes.IndexOf('ˌ');
+        if (secondary >= 0) return phonemes.Remove(secondary, 1).Insert(secondary, "ˈ");
+        return phonemes.Length == 0 ? phonemes : "ˈ" + phonemes;
+    }
+
+    private static string? HintedPossessive(string word, Dictionary<string, string> hintMap)
+    {
+        if (word.Length < 3 || !word.EndsWith("'s", StringComparison.OrdinalIgnoreCase)) return null;
+        return hintMap.TryGetValue(word[..^2], out string? stem) ? stem + Plural(stem) : null;
     }
 
     public string WordToPhonemes(string word, List<string>? guessed = null)
@@ -200,7 +260,7 @@ public sealed partial class EnglishG2P
         return joined.Contains('ˈ') ? joined : "ˈ" + joined;
     }
 
-    private static bool IsAcronym(string word)
+    internal static bool IsAcronym(string word)
     {
         if (word.Length is < 2 or > 5) return false;
         foreach (char c in word)

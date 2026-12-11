@@ -86,12 +86,13 @@
                                         <Border Width="8" Height="8" CornerRadius="4" Background="{DynamicResource AppSuccessBrush}" VerticalAlignment="Center"/>
                                         <TextBlock Text="AI COMMENTARY PREVIEW" Foreground="{DynamicResource AppAccentBrush}" FontWeight="Bold" FontSize="{DynamicResource AppFontSize12}"/>
                                     </StackPanel>
-                                    <TextBlock Text="Review commentary subtitles before applying." Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize11}"/>
+                                    <TextBlock Text="Check each line first: press CHECK &amp; EDIT LINES to change, move, add or delete lines." Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize11}"/>
                                     <TextBlock Name="AiCommentaryUsageText" IsVisible="False" Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="{DynamicResource AppFontSize11}" TextWrapping="Wrap" MaxWidth="560" Margin="0,4,0,0"/>
                                     <TextBlock Name="AiCommentaryAllowanceText" IsVisible="False" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize10}" TextWrapping="Wrap" MaxWidth="560"/>
                                 </StackPanel>
 
                                 <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                    <Button Name="AiCommentaryEditLinesBtn" Classes="Primary" Content="✏ CHECK &amp; EDIT LINES" MinWidth="150" MinHeight="36" Cursor="Hand" AutomationProperties.Name="Check and edit the caption lines" ToolTip.Tip="Opens a simple list of every caption line. Play, change the words, move, add or delete lines before you keep them."/>
                                     <Button Name="AiCommentaryDiscardBtn" Classes="Danger" Content="DISCARD" MinWidth="90" MinHeight="36" Cursor="Hand" ToolTip.Tip="Discard generated commentary captions and revert"/>
                                     <Button Name="AiCommentaryAcceptBtn" Classes="Success" Content="ACCEPT &amp; APPLY" MinWidth="130" MinHeight="36" Cursor="Hand" ToolTip.Tip="Accept and lock commentary captions onto the video"/>
                                 </StackPanel>
@@ -248,10 +249,18 @@
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6"
                                 HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <StackPanel Name="AiVoiceVolumePanel" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsVisible="False" Margin="0,0,8,0"
+                                    Loaded="OnAiVoiceVolumeLoaded"
+                                    ToolTip.Tip="AI Voice volume against the game sound. What you hear here is exactly what the exported video gets. 100% is the voice as made, up to 300%.">
+                            <TextBlock Text="AI VOICE" VerticalAlignment="Center" FontWeight="Bold" FontSize="{DynamicResource AppFontSize11}" Foreground="{DynamicResource AppTextSecondaryBrush}"/>
+                            <Slider Name="AiVoiceVolumeSlider" Minimum="0" Maximum="300" Width="120" VerticalAlignment="Center" SmallChange="5" LargeChange="25"
+                                    AutomationProperties.Name="AI Voice volume, 0 to 300 percent"/>
+                            <TextBlock Name="AiVoiceVolumeText" Text="150%" MinWidth="42" VerticalAlignment="Center" FontWeight="Bold" FontSize="{DynamicResource AppFontSize12}" Foreground="{DynamicResource AppTextPrimaryBrush}"/>
+                        </StackPanel>
                         <Button Name="ZoomSegmentBtn" Classes="ZoomAction" Content="ZOOM/CROP" Width="150"
                                 HorizontalContentAlignment="Center"
                                 ToolTip.Tip="Draw a zoom (punch-in) box. If no speed block is selected, one is created for you at normal speed."/>
-                        <Button Name="AiCommentaryBtn" Classes="Primary" Content="AI CAPTIONS" Width="150"
+                        <Button Name="AiCommentaryBtn" Classes="Primary AiFeature" Content="AI CAPTIONS" Width="150"
                                 HorizontalContentAlignment="Center"
                                 ToolTip.Tip="Writes on-screen AI commentary captions that light up word by word (does not create a voice). Requires online AI. You see a preview before anything is kept."/>
                     </StackPanel>
@@ -309,7 +318,7 @@
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6"
                                 HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <Button Name="AiSmartZoomBtn" Classes="Primary" Content="AI ZOOM" Width="150"
+                        <Button Name="AiSmartZoomBtn" Classes="Primary AiFeature" Content="AI ZOOM" Width="150"
                                 HorizontalContentAlignment="Center"
                                 ToolTip.Tip="The camera zooms in and follows one person or thing through the selected block. You see a preview before anything is kept."/>
                         <Button Name="DeletePartsBtn" Classes="Danger" Width="150"
@@ -497,9 +506,7 @@
                                    FontSize="{DynamicResource AppFontSize14}"/>
                     </Border>
 
-                    <ProgressBar Name="AiTrackingProgressBar" IsIndeterminate="True" Minimum="0" Maximum="100" Height="6" CornerRadius="3"
-                                 AutomationProperties.Name="AI Zoom progress"
-                                 Foreground="{DynamicResource AppAccentBrush}" Background="{DynamicResource AppPanelBrush}"/>
+                    <controls:AiProgressPanel Name="AiTrackingProgressPanel" AutomationProperties.Name="AI Zoom progress"/>
 
                     <Expander Header="Details (technical log)" IsExpanded="False" HorizontalAlignment="Stretch">
                     <Border Background="{DynamicResource AppPanelBrush}" BorderBrush="{DynamicResource AppBorderBrush}"
@@ -546,8 +553,7 @@
                                    FontSize="{DynamicResource AppFontSize14}"/>
                     </Border>
 
-                    <ProgressBar Name="AiCommentaryProgressBar" IsIndeterminate="True" Height="6" CornerRadius="3"
-                                 Foreground="{DynamicResource AppAccentBrush}" Background="{DynamicResource AppPanelBrush}"/>
+                    <controls:AiProgressPanel Name="AiCommentaryProgressPanel"/>
 
                     <Expander Header="Details (technical log)" IsExpanded="False" HorizontalAlignment="Stretch">
                     <Border Background="{DynamicResource AppPanelBrush}" BorderBrush="{DynamicResource AppBorderBrush}"

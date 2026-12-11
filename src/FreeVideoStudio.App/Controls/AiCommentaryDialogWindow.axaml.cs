@@ -13,7 +13,7 @@ public sealed record AiCommentaryDialogResult(
     CaptionStyle Style,
     CaptionPosition Position,
     string Language,
-    AiGameProfile Profile,
+    CommentaryProfile Profile,
     string? CustomNotes,
     bool EntireTimeline,
     CommentaryPersonality? Personality = null,
@@ -54,6 +54,9 @@ public partial class AiCommentaryDialogWindow : Window
             Close();
         };
         vm.GenerateRequested += () => GenerateAsync(vm).Forget();
+        if (this.FindControl<AiChooserButton>("CommentaryAiChooserBtn") is { } chooser)
+            chooser.AiChanged += () => vm.ProviderCapabilityNote = AiVisionProviders.DescribeCommentaryCapability(
+                AiProviderSwitch.Store.Current.GetUsageConfig(AiUsage.Commentary).Vendor);
     }
 
     private async Task GenerateAsync(AiCommentaryOptionsViewModel vm)
@@ -118,13 +121,11 @@ public partial class AiCommentaryDialogWindow : Window
         _sampleReader = null;
     }
 
-    internal static int ProfileToIndex(AiGameProfile p) => AiCommentaryOptionsViewModel.ProfileToIndex(p);
-
     public static async Task<AiCommentaryDialogResult?> ShowDialogAsync(
         Window owner,
         bool hasSelectedSegment,
         CaptionTone initialTone = CaptionTone.Hype,
-        AiGameProfile initialProfile = AiGameProfile.ThirdPerson,
+        CommentaryProfile initialProfile = CommentaryProfiles.Fallback,
         Core.Infrastructure.ApplicationPaths? voicePaths = null)
     {
         var dlg = new AiCommentaryDialogWindow();

@@ -47,6 +47,20 @@ public partial class AiSetupWizardWindow : Window
     }
 
     public AiVendor SelectedVendor => _vendor;
+
+    public AiVendor? ConnectedVendor { get; private set; }
+
+    public bool WantsOtherWays { get; private set; }
+
+    internal const string OtherWaysTag = "AIFIRSTKEY_01";
+
+    public bool OffersOtherWays
+    {
+        get => this.FindNameScope()?.Find("OtherWaysBtn") is Control c && c.IsVisible;
+        set { if (this.FindNameScope()?.Find("OtherWaysBtn") is Control c) c.IsVisible = value; }
+    }
+
+    internal static bool ShowsChatGptCard(bool canOffer, bool signedIn) => canOffer || signedIn;
     public string SelectedModel => string.IsNullOrWhiteSpace(_selectedModel)
         ? AiVisionProviders.GetDefaultModel(_vendor)
         : _selectedModel;
@@ -85,7 +99,11 @@ public partial class AiSetupWizardWindow : Window
         },
     };
 
-    internal const string ClaudePlanNote = "A Claude Pro or Max plan cannot be used in other apps (Anthropic's rule), so you need a pay-as-you-go key from the Anthropic Console.";
+    internal const string ClaudePlanNote = "Have a Claude Pro or Max plan? Use \"I already pay for Claude\" in Choose Your AI instead of a key.";
+
+    internal const string ChatGptPlanNote = "Have ChatGPT Plus or Pro? Use \"I already pay for ChatGPT\" in Choose Your AI instead of a key.";
+
+    internal const string PlanTextTag = "AIPLANTEXT_01";
     internal const string ClaudePlanTag = "AICLAUDEPLAN_01";
 
     internal static string CostLine(AiVendor vendor) => vendor switch
@@ -93,7 +111,7 @@ public partial class AiSetupWizardWindow : Window
         AiVendor.Anthropic => "Cost: paid per use. Each AI run usually costs a few cents on your Anthropic account. " + ClaudePlanNote,
         AiVendor.OpenAI => ChatGptAuth.CanOfferSignIn
             ? "Cost: paid. Each AI run usually costs a few cents on your OpenAI account (or free with ChatGPT Plus/Pro above)."
-            : "Cost: paid per use. Each AI run usually costs a few cents on your OpenAI account. A ChatGPT Plus/Pro plan cannot be used here yet.",
+            : "Cost: paid per use. Each AI run usually costs a few cents on your OpenAI account. " + ChatGptPlanNote,
         _ => "Cost: free to start with Google's free plan. No credit card needed. Recommended if you do not want to pay.",
     };
 
@@ -124,7 +142,7 @@ public partial class AiSetupWizardWindow : Window
         var modelCombo = scope?.Find("WizardModelCombo") as ComboBox;
         var refreshModelsBtn = scope?.Find("WizardRefreshModelsBtn") as Button;
         var modelHint = scope?.Find("WizardModelHintText") as TextBlock;
-        var progressBar = scope?.Find("WizardProgressBar") as ProgressBar;
+        var progressPanel = scope?.Find("WizardProgressPanel") as AiProgressPanel;
         var verboseStepText = scope?.Find("WizardVerboseStepText") as TextBlock;
         var statusLabel = scope?.Find("VerificationStatusLabel") as TextBlock;
         var startBtn = scope?.Find("StartAiZoomBtn") as Button;
@@ -152,7 +170,17 @@ public partial class AiSetupWizardWindow : Window
         void SetBusy(bool busy)
         {
             _busy = busy;
-            if (progressBar != null) progressBar.IsVisible = busy;
+            if (progressPanel != null)
+            {
+                AiProgressTracker? checking = null;
+                if (busy)
+                {
+                    checking = new AiProgressTracker("Checking your key with the AI company");
+                    checking.Plan(new[] { new AiProgressStage("check", "Checking your key with the AI company", 8) });
+                    checking.Enter("check");
+                }
+                progressPanel.Track(checking);
+            }
             if (testBtn != null) testBtn.IsEnabled = !busy;
             if (refreshModelsBtn != null) refreshModelsBtn.IsEnabled = !busy;
         }
@@ -355,7 +383,7 @@ public partial class AiSetupWizardWindow : Window
         void UpdateChatGptCard()
         {
             if (scope?.Find("ChatGptSignInBorder") is not Control card) return;
-            card.IsVisible = _companyPicked && _vendor == AiVendor.OpenAI;
+            card.IsVisible = _companyPicked && _vendor == AiVendor.OpenAI && ShowsChatGptCard(ChatGptAuth.CanOfferSignIn, ChatGptAuth.IsSignedIn);
             bool signedIn = ChatGptAuth.IsSignedIn;
             if (scope.Find("ChatGptSignInHint") is TextBlock hint)
             {
@@ -465,6 +493,7 @@ public partial class AiSetupWizardWindow : Window
                 return;
             }
 
+            ConnectedVendor = _vendor;
             UpdateVendorButtons();
             Status($"✓ Connected to {currentVendorName}. You're all set.", "AppSuccessBrush");
             ShowStep3(true);
@@ -619,6 +648,11 @@ public partial class AiSetupWizardWindow : Window
             };
         }
         if (cancelBtn != null) cancelBtn.Click += (_, _) => Close(false);
+        if (scope?.Find("OtherWaysBtn") is Button otherWays)
+            otherWays.Click += (_, _) => { WantsOtherWays = true; Close(false); };
+        bool companyFixed = !chooseCompanyFirst;
+        if (scope?.Find("VendorPickLabel") is Control pickLabel) pickLabel.IsVisible = !companyFixed;
+        if (scope?.Find("VendorButtonsRow") is Control pickRow) pickRow.IsVisible = !companyFixed;
         Closed += (_, _) =>
         {
             _watchClipboard = false;
@@ -725,8 +759,7 @@ public partial class AiSetupWizardWindow : Window
             return true;
         }
 
-        if (!await AiModeWindow.EnsureSetUpAsync(owner)) return false;
-        if (!AiSetup.UsesOnline(AiSetup.Current()))
+        if (OnlineFeatureNeedsModeChange(AiSetup.Current()))
         {
             if (await ConfirmDialogWindow.AskAsync(owner,
                     "This needs online AI. You chose 'On this PC only', so nothing is sent online.",
@@ -742,47 +775,15 @@ public partial class AiSetupWizardWindow : Window
             reason = AiAccountFix.BrokenKeyReason(vendor, SettingsManager.Instance.GetApiKey(vendor));
             RuntimeLog.Info("AiSetup", $"{AiAccountFix.Tag}: the saved {vendor} key is marked not working; opening Connect Your AI instead of sending a request.");
         }
-        return await RunWizardAsync(owner, vendor, usage, reason, chooseCompanyFirst: !AiSetup.HasStoredKey(SettingsManager.Instance));
+        return await AiConnectWindow.ConnectForAsync(owner, vendor, usage, reason);
     }
+
+    internal const string NoModeGateTag = "AINOMODEGATE_01";
+
+    internal static bool OnlineFeatureNeedsModeChange(AiMode effective) => effective == AiMode.LocalOnly;
 
     internal static Task<bool> FixKeyAsync(Window owner, AiVendor vendor, AiUsage? usage, string? reason, bool chooseCompanyFirst = false)
-        => RunWizardAsync(owner, vendor, usage, reason, chooseCompanyFirst);
-
-    private static async Task<bool> RunWizardAsync(Window owner, AiVendor vendor, AiUsage? usage, string? reason, bool chooseCompanyFirst)
-    {
-        var wizard = new AiSetupWizardWindow(vendor, usage, chooseCompanyFirst, reason);
-        bool? result = await wizard.ShowDialog<bool?>(owner);
-        if (result != true) return false;
-
-        var fresh = SettingsManager.Instance;
-        AiVendor chosenVendor = wizard.SelectedVendor;
-        string chosenModel = wizard.SelectedModel;
-
-        AiVendor? readyVendor = AiAccountFix.IsUsable(fresh, chosenVendor)
-            ? chosenVendor
-            : GetAnyConfiguredVendor();
-        if (!readyVendor.HasValue) return false;
-
-        string finalModel = readyVendor.Value == chosenVendor
-            ? chosenModel
-            : AiVisionProviders.GetDefaultModel(readyVendor.Value);
-
-        if (!await SettingsManager.UpdateOrReportAsync(s =>
-        {
-            var cfg = new AiUsageConfig(readyVendor.Value, finalModel);
-            s.AiDefaultUsage = cfg.Clone();
-            if (readyVendor.Value == AiVendor.Google)
-                s.GeminiModelName = finalModel;
-            if (usage.HasValue && (s.IsUsageOverridden(usage.Value) || !AiAccountFix.IsUsable(s, s.GetUsageConfig(usage.Value).Vendor)))
-            {
-                s.SetUsageConfig(usage.Value, cfg.Clone());
-            }
-        }, "Your AI company and model choice")) return false;
-
-        var verified = SettingsManager.Instance;
-        AiVendor effectiveVendor = usage.HasValue ? verified.GetUsageConfig(usage.Value).Vendor : readyVendor.Value;
-        return AiAccountFix.IsUsable(verified, effectiveVendor);
-    }
+        => AiConnectWindow.ConnectForAsync(owner, vendor, usage, reason, chooseOther: chooseCompanyFirst);
 
     public static AiVendor? GetAnyConfiguredVendor()
     {

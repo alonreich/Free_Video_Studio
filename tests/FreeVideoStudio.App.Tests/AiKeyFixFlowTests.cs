@@ -256,7 +256,7 @@ public sealed class AiKeyFixFlowTests
     }
 
     [Fact]
-    public void SettingsAi_ShowsStatusLine_CompanyAndKeys_AndHidesOnlyExtrasUnderAdvanced()
+    public void SettingsAi_ShowsStatusLine_InUseLineAndKeys_AndModelUnderAdvanced()
     {
         string xaml = Src(Path.Combine("Controls", "SettingsWindow.axaml"));
         Assert.Contains("Name=\"AiStatusLineText\"", xaml);
@@ -265,9 +265,10 @@ public sealed class AiKeyFixFlowTests
         int advanced = xaml.IndexOf("Name=\"AiAdvancedExpander\"", StringComparison.Ordinal);
         Assert.True(advanced > 0);
         Assert.True(xaml.IndexOf("Name=\"AiStatusLineText\"", StringComparison.Ordinal) < advanced);
-        foreach (string inside in new[] { "Name=\"AiSessionUsageText\"", "Name=\"LocalAiExpander\"" })
+        foreach (string inside in new[] { "Name=\"AiDefaultModelCombo\"", "Name=\"LocalAiExpander\"" })
             Assert.True(xaml.IndexOf(inside, StringComparison.Ordinal) > advanced, inside + " should be under Advanced");
-        foreach (string visible in new[] { "Name=\"AiDefaultVendorCombo\"", "Name=\"AiDefaultModelCombo\"", "Name=\"AiKeysCard\"", "Name=\"AiNewKeyTextBox\"" })
+        Assert.DoesNotContain("Name=\"AiDefaultVendorCombo\"", xaml);
+        foreach (string visible in new[] { "Name=\"AiSessionUsageText\"", "Name=\"AiInUseText\"", "Name=\"AiInUseChangeBtn\"", "Name=\"AiKeysCard\"", "Name=\"AiNewKeyTextBox\"" })
             Assert.True(xaml.IndexOf(visible, StringComparison.Ordinal) is > 0 and var i && i < advanced, visible + " should be visible without opening Advanced");
         Assert.DoesNotContain("AiBaseZoomSlider", xaml);
     }

@@ -83,10 +83,19 @@ public partial class GranularSpeedEditorWindow : Window
         return _hudPreview;
     }
 
+    internal const string MergeNoHudPlatesTag = "MERGENOHUD_01";
+
     private async Task RefreshFinalLayoutPreviewAsync()
     {
         int version = ++_finalLayoutVersion;
         if (this.FindControl<Controls.PhoneFrameMockup>("GranularPhoneFrame") is not { } frame) return;
+        if (_edit.IsMergeMode)
+        {
+            frame.SetFinalLayout(null);
+            _hudPreview?.Configure(null, FreeVideoStudio.Core.Media.HudVisibility.AllVisible);
+            RuntimeLog.Info("UI", $"{MergeNoHudPlatesTag}: merged clips are finished videos, so no overlay boxes are drawn.");
+            return;
+        }
         if (!_edit.IsMobileFormat || !Infrastructure.HudPreviewController.Enabled)
         {
             frame.SetFinalLayout(null);
@@ -169,16 +178,32 @@ public partial class GranularSpeedEditorWindow : Window
     private bool _killScanIsError;
     private Action? _killScanCancel;
     private Action? _killScanStart;
+    private string _killScanStartLabel = "▶ Start";
+    private Controls.AiProgressPanel? _killScanProgress;
 
     internal const string KillScanStartTag = "AIELIMGATE_01";
 
-    public void SetKillScanStatus(string? text, string? detail, bool isError, Action? cancel, Action? start = null)
+    public void SetKillScanStatus(string? text, string? detail, bool isError, Action? cancel, Action? start = null, string? startLabel = null)
     {
         _killScanStatus = text;
         _killScanDetail = detail;
         _killScanIsError = isError;
         _killScanCancel = cancel;
         _killScanStart = start;
+        _killScanStartLabel = startLabel ?? "▶ Start";
+        if (cancel == null) SetKillScanProgress(null);
+        RedrawTimeline();
+    }
+
+    public void SetKillScanProgress(Services.AiProgressTracker? tracker)
+    {
+        if (tracker == null)
+        {
+            _killScanProgress?.Track(null);
+            return;
+        }
+        _killScanProgress ??= new Controls.AiProgressPanel { Compact = true, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+        _killScanProgress.Track(tracker);
         RedrawTimeline();
     }
 
@@ -200,7 +225,7 @@ public partial class GranularSpeedEditorWindow : Window
         {
             var go = new TextBlock
             {
-                Text = "▶ Start",
+                Text = _killScanStartLabel,
                 FontSize = Infrastructure.ThemeManager.ScaledFontSize(10),
                 FontWeight = Avalonia.Media.FontWeight.Bold,
                 Foreground = Infrastructure.ThemeResources.Brush(this, "AppAccentBrush", Avalonia.Media.Brushes.DeepSkyBlue),
@@ -209,6 +234,11 @@ public partial class GranularSpeedEditorWindow : Window
             };
             go.PointerPressed += (_, e) => { e.Handled = true; start(); };
             panel.Children.Add(go);
+        }
+        if (_killScanProgress is { IsVisible: true } bar)
+        {
+            if (bar.Parent is Panel old) old.Children.Remove(bar);
+            panel.Children.Add(bar);
         }
         if (_killScanCancel is { } cancel)
         {

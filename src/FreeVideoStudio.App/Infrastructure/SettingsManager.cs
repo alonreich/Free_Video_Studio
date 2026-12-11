@@ -163,15 +163,71 @@ public class AppSettings : FreezableSettings
     public AiMode AiMode { get => _aiModeField; set => Set(ref _aiModeField, value); }
     private AiMode _aiModeField = AiMode.NotChosen;
 
+    public string AiSubscriptionVendors { get => _aiSubscriptionVendorsField; set => Set(ref _aiSubscriptionVendorsField, value ?? string.Empty); }
+    private string _aiSubscriptionVendorsField = "";
+
+    public string AiSubscriptionConsentAt { get => _aiSubscriptionConsentAtField; set => Set(ref _aiSubscriptionConsentAtField, value ?? string.Empty); }
+    private string _aiSubscriptionConsentAtField = "";
+
+    public bool AiConnectOffered { get => _aiConnectOfferedField; set => Set(ref _aiConnectOfferedField, value); }
+    private bool _aiConnectOfferedField;
+
+    public Dictionary<string, string>? AiToolSkippedVersions
+    {
+        get => _aiToolSkippedVersionsField;
+        set => Set(ref _aiToolSkippedVersionsField, value is null ? null : new Dictionary<string, string>(value, StringComparer.OrdinalIgnoreCase));
+    }
+    private Dictionary<string, string>? _aiToolSkippedVersionsField;
+
+    public List<AiExtraAccount>? AiExtraAccounts
+    {
+        get => _aiExtraAccountsField;
+        set => Set(ref _aiExtraAccountsField, value is null ? null : new List<AiExtraAccount>(value));
+    }
+    private List<AiExtraAccount>? _aiExtraAccountsField;
+
+    public List<string>? AiBackupOrder
+    {
+        get => _aiBackupOrderField;
+        set => Set(ref _aiBackupOrderField, value is null ? null : new List<string>(value));
+    }
+    private List<string>? _aiBackupOrderField;
+
+    public bool UsesSubscription(AiVendor vendor)
+        => AiSubscriptionVendors.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Any(v => string.Equals(v, vendor.ToString(), StringComparison.OrdinalIgnoreCase));
+
+    public void SetUsesSubscription(AiVendor vendor, bool on)
+    {
+        var list = AiSubscriptionVendors.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(v => !string.Equals(v, vendor.ToString(), StringComparison.OrdinalIgnoreCase)).ToList();
+        if (on) list.Add(vendor.ToString());
+        AiSubscriptionVendors = string.Join(",", list);
+    }
+
+    public string SkippedToolVersion(string tool)
+        => AiToolSkippedVersions != null && AiToolSkippedVersions.TryGetValue(tool, out string? v) ? v : string.Empty;
+
+    public void SkipToolVersion(string tool, string version)
+    {
+        var next = AiToolSkippedVersions == null
+            ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, string>(AiToolSkippedVersions, StringComparer.OrdinalIgnoreCase);
+        next[tool] = version ?? string.Empty;
+        AiToolSkippedVersions = next;
+    }
+
     public string GetApiKey(AiVendor vendor)
     {
         if (AiMode == AiMode.LocalOnly) return string.Empty;
+        if (UsesSubscription(vendor)) return FreeVideoStudio.App.Services.AiCliBridge.MarkerFor(vendor);
         if (vendor == AiVendor.OpenAI && FreeVideoStudio.App.Services.ChatGptAuth.IsSignedIn) return FreeVideoStudio.App.Services.ChatGptAuth.CredentialMarker;
         return GetStoredApiKey(vendor);
     }
 
     public bool HasAiCredential(AiVendor vendor)
         => !string.IsNullOrWhiteSpace(GetStoredApiKey(vendor))
+           || UsesSubscription(vendor)
            || (vendor == AiVendor.OpenAI && FreeVideoStudio.App.Services.ChatGptAuth.IsSignedIn);
 
     public string GetStoredApiKey(AiVendor vendor) => vendor switch
@@ -391,6 +447,8 @@ public class AppSettings : FreezableSettings
     private bool? _aiCommentaryLastAllowSwearingField;
     public string AiCommentaryLastLook { get => _aiCommentaryLastLookField; set => Set(ref _aiCommentaryLastLookField, value); }
     private string _aiCommentaryLastLookField = "";
+    public string AiCommentaryLastProfile { get => _aiCommentaryLastProfileField; set => Set(ref _aiCommentaryLastProfileField, value); }
+    private string _aiCommentaryLastProfileField = "";
     public string AiCommentaryLastVoice { get => _aiCommentaryLastVoiceField; set => Set(ref _aiCommentaryLastVoiceField, value); }
     private string _aiCommentaryLastVoiceField = "";
     public string AiCommentaryLastSize { get => _aiCommentaryLastSizeField; set => Set(ref _aiCommentaryLastSizeField, value); }
@@ -775,6 +833,8 @@ public class DefaultValues : FreezableSettings
     private bool _showTeammatesField = false;
     public CheckboxDefaultBehavior ShowTeammatesBehavior { get => _showTeammatesBehaviorField; set => Set(ref _showTeammatesBehaviorField, value); }
     private CheckboxDefaultBehavior _showTeammatesBehaviorField = CheckboxDefaultBehavior.AlwaysOff;
+    public bool TeammatesAuto { get => _teammatesAutoField; set => Set(ref _teammatesAutoField, value); }
+    private bool _teammatesAutoField = true;
 
     public bool EnableFade { get => _enableFadeField; set => Set(ref _enableFadeField, value); }
     private bool _enableFadeField = true;
@@ -902,6 +962,7 @@ public class DefaultValues : FreezableSettings
 [JsonSerializable(typeof(AiUsageConfig))]
 [JsonSerializable(typeof(AiVendor))]
 [JsonSerializable(typeof(AiUsage))]
+[JsonSerializable(typeof(AiExtraAccount))]
 public partial class SettingsJsonContext : JsonSerializerContext { }
 
 public static class SettingsManager
@@ -1474,3 +1535,5 @@ public static class SettingsManager
     private static readonly SettingsJsonContext IndentedContext =
         new(new JsonSerializerOptions { WriteIndented = true });
 }
+
+public sealed record AiExtraAccount(string Id, string Vendor, string Name, string Folder);

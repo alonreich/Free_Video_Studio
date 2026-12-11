@@ -23,7 +23,7 @@ public sealed class GeminiProvider : IAiVisionProvider
     public string DefaultModel => GeminiClient.DefaultModel;
 
     public Task<IReadOnlyList<string>> ListModelsAsync(string apiKey, CancellationToken ct = default)
-        => _client.ListModelsAsync(apiKey, ct);
+        => AiCliBridge.IsMarker(apiKey) ? AiCliBridge.ListModelsAsync(AiVendor.Google, ct) : _client.ListModelsAsync(apiKey, ct);
 
     public async Task<string> GenerateJsonAsync(
         string apiKey,
@@ -37,6 +37,7 @@ public sealed class GeminiProvider : IAiVisionProvider
         Action<string>? userLog = null,
         CancellationToken ct = default)
     {
+        if (AiCliBridge.IsMarker(apiKey)) return await AiCliBridge.GenerateJsonAsync(AiVendor.Google, model, prompt, images, video, jsonSchema, options, userLog, ct).ConfigureAwait(false);
         options ??= GeminiCallOptions.Tracking;
         using var calibration = AiThinkingCalibration.Use(reasoning, ReferenceEquals(_client, GeminiClient.Shared));
         string configured = GeminiClient.ResolveModel(model);

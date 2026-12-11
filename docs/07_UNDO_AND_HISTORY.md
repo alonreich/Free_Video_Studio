@@ -135,6 +135,7 @@ covering U1–U4, re-entrancy, reset and restore).
 ---
 
 ## 7. Mission 8 — Every Editor On The Shared Stack (UNDO_26 / UNDO_27 / UNDO_28)  {#UNDO-MIGRATION}
+The editorial voice-window flag participates in caption-line equality and follows the immutable caption in review, KEEP, undo and redo.
 There is ONE history engine: `UndoStack<T>`. No window owns a private stack, coalescer or ceiling.
 Every snapshot type lives in **Core** (`src/FreeVideoStudio.Core/Undo/`), which does not reference
 Avalonia — so a snapshot *cannot* hold a `Control`, `Canvas`, `Bitmap`, `PointerEventArgs`, native
@@ -201,6 +202,10 @@ types by reflection as well.
   previews candidate captions directly in libmpv (`AddSubtitlesAsync`) without a checkpoint. On ACCEPT,
   original caption track is restored first, `PushUndo("apply AI commentary captions")` is called, and only
   then is the candidate committed, guaranteeing Ctrl+Z cleanly restores previous caption state.
+  **Check & edit lines (`AICAPTIONREVIEW_01`, 2026-12-08):** edits in the review list change only the
+  candidate (`ReviewPreview`) and keep their own list-only undo (`AiCaptionReviewWindow` stack); nothing
+  reaches the editor's stack until KEEP, which goes through the same ACCEPT path, so ONE Ctrl+Z removes the
+  AI captions together with every review edit. Throw away = DISCARD (no checkpoint).
   Direct cue manipulation (move, resize, edit, delete, single-line regenerate) pushes undo checkpoints
   with distinct labels ("move caption", "edit caption", "delete caption", "regenerate caption line").
 ## 8. EDITSTATE_01 — Who Owns The State The History Snapshots  {#UNDO-EDITSTATE}

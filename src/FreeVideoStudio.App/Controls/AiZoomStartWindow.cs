@@ -17,6 +17,7 @@ public enum AiZoomStartChoice
     FindForMe,
     LocalSelect,
     MultiBlock,
+    AiChanged,
 }
 
 public sealed record AiZoomStartOptions(
@@ -44,6 +45,12 @@ public sealed class AiZoomStartWindow : Window
     public const string FreeLine = "Free. Nothing is sent online.";
     public const string CloudTrackerHeading = "Cloud AI Model";
     public const string LocalSelectHeading = "Local AI Model (100% Free)";
+
+    internal const string WhatTag = "AIZOOMWHAT_01";
+
+    public const string CloudWhatLine = "The AI finds who to follow.";
+
+    public const string LocalWhatLine = "You click the player in a few pictures.";
 
     public static string LocalSelectCost(bool pcAiReady, string packSize)
         => pcAiReady ? FreeLine : $"Free. Needs a one-time download of the PC AI first{(packSize.Length > 0 ? $" ({packSize})" : string.Empty)}.";
@@ -104,14 +111,14 @@ public sealed class AiZoomStartWindow : Window
                 : options.FindCost;
             Add(root, AiZoomStartChoice.FindForMe,
                 CloudTrackerHeading,
-                findCost);
+                findCost, CloudWhatLine);
         }
 
         if (showLocal)
         {
             Add(root, AiZoomStartChoice.LocalSelect,
                 LocalSelectHeading,
-                LocalSelectCost(options.PcAiReady, AiSetup.PackSizeText()));
+                LocalSelectCost(options.PcAiReady, AiSetup.PackSizeText()), LocalWhatLine);
         }
 
         if (options.EligibleMultiBlockCount >= 2)
@@ -119,6 +126,17 @@ public sealed class AiZoomStartWindow : Window
             Add(root, AiZoomStartChoice.MultiBlock,
                 $"Zoom all {options.EligibleMultiBlockCount} blocks…",
                 "Review estimate before tracking. One Undo reverts the whole batch.");
+        }
+
+        if (options.CanUseCloudDiscovery)
+        {
+            var chooser = new AiChooserButton { Margin = new Thickness(0, 6, 0, 0) };
+            chooser.AiChanged += () =>
+            {
+                Result = new AiZoomStartResult(AiZoomStartChoice.AiChanged, string.Empty);
+                Close();
+            };
+            root.Children.Add(chooser);
         }
 
         var cancel = new Button { Content = "Cancel", Margin = new Thickness(0, 0, 8, 0), IsCancel = true };
@@ -142,7 +160,7 @@ public sealed class AiZoomStartWindow : Window
         DialogFit.Apply(this);
     }
 
-    private RadioButton Add(StackPanel root, AiZoomStartChoice choice, string heading, string cost)
+    private RadioButton Add(StackPanel root, AiZoomStartChoice choice, string heading, string cost, string? what = null)
     {
         var label = new StackPanel { Spacing = 2 };
         label.Children.Add(new TextBlock
@@ -152,6 +170,13 @@ public sealed class AiZoomStartWindow : Window
             TextWrapping = TextWrapping.Wrap,
             Foreground = ThemeResources.Brush(this, "AppTextPrimaryBrush", Brushes.White),
         });
+        if (!string.IsNullOrWhiteSpace(what))
+            label.Children.Add(new TextBlock
+            {
+                Text = what,
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = ThemeResources.Brush(this, "AppTextPrimaryBrush", Brushes.White),
+            });
         if (!string.IsNullOrWhiteSpace(cost))
         {
             label.Children.Add(new TextBlock
@@ -171,7 +196,7 @@ public sealed class AiZoomStartWindow : Window
             Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
         };
         Avalonia.Automation.AutomationProperties.SetName(radio, heading);
-        Avalonia.Automation.AutomationProperties.SetHelpText(radio, cost);
+        Avalonia.Automation.AutomationProperties.SetHelpText(radio, string.IsNullOrWhiteSpace(what) ? cost : what + " " + cost);
         radio.DoubleTapped += (_, _) => { radio.IsChecked = true; Accept(); };
         _choices.Add((radio, choice, cost));
         root.Children.Add(radio);

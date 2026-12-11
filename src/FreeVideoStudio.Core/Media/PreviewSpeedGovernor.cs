@@ -90,7 +90,7 @@ public sealed class PreviewSpeedGovernor : IDisposable
 
     public double SpeedAtAbsoluteMs(double absoluteMs) => _schedule?.SpeedAtAbsoluteMs(absoluteMs) ?? double.NaN;
 
-    public const double DefaultSwitchLeadSec = 0.27;
+    public const double DefaultSwitchLeadSec = 0.10;
 
     private readonly System.Diagnostics.Stopwatch _wall = System.Diagnostics.Stopwatch.StartNew();
 

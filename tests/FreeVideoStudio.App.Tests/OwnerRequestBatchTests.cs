@@ -179,10 +179,48 @@ public sealed class OwnerRequestBatchTests
         Assert.False(btn.IsVisible);
         dlg.SetMergerOffer(1);
         Assert.False(btn.IsVisible);
-        dlg.SetMergerOffer(2);
+        dlg.SetMergerOffer(3);
         Assert.True(btn.IsVisible);
+        Assert.Contains("Success", btn.Classes);
+        Assert.Equal("MERGE 3 VIDEOS", ((TextBlock)dlg.FindNameScope()!.Find("FinishedMergerText")!).Text);
+        Assert.Equal(Avalonia.Layout.Orientation.Vertical, Assert.IsType<StackPanel>(btn.Parent).Orientation);
         btn.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Assert.Equal(3, dlg.DialogResult);
+    }
+
+    [Fact]
+    public void UiThread_RunsInASingleThreadedApartmentSoTheClipboardWorks()
+    {
+        System.Threading.ApartmentState seen = System.Threading.ApartmentState.Unknown;
+        var mta = new System.Threading.Thread(() => FreeVideoStudio.App.Services.StaUiThread.Run(() =>
+        {
+            seen = System.Threading.Thread.CurrentThread.GetApartmentState();
+            return 7;
+        }));
+        mta.SetApartmentState(System.Threading.ApartmentState.MTA);
+        mta.Start();
+        mta.Join();
+        Assert.Equal(System.Threading.ApartmentState.STA, seen);
+        Assert.Throws<System.InvalidOperationException>(() =>
+            FreeVideoStudio.App.Services.StaUiThread.Run(() => throw new System.InvalidOperationException()));
+    }
+
+    [AvaloniaFact]
+    public async System.Threading.Tasks.Task ViralCopy_SaysWhenTheClipboardFailed()
+    {
+        var dlg = new FinishedDialogWindow();
+        string? copied = null;
+        dlg.CopyTextOverride = t => { copied = t; return System.Threading.Tasks.Task.FromResult(true); };
+        var btn = (Button)dlg.FindNameScope()!.Find("CopyViralTitleBtn")!;
+        await dlg.CopyViralTextAsync("My title", "CopyViralTitleBtn", "📋 COPY TITLE");
+        Assert.Equal("My title", copied);
+        Assert.Equal("✅ COPIED!", btn.Content);
+        Assert.Null(dlg.ShareProblem);
+
+        dlg.CopyTextOverride = _ => System.Threading.Tasks.Task.FromResult(false);
+        await dlg.CopyViralTextAsync("My title", "CopyViralTitleBtn", "📋 COPY TITLE");
+        Assert.Equal("⚠ NOT COPIED", btn.Content);
+        Assert.Contains("Ctrl+C", dlg.ShareProblem);
     }
 
     private static System.Text.Json.Nodes.JsonObject SampleCoords() => System.Text.Json.Nodes.JsonNode.Parse("""

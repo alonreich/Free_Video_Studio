@@ -27,7 +27,7 @@ internal static class AiPreflight
     internal static void ForgetSessionPasses() => PassedThisSession.Clear();
 
     internal static bool WillCheck(AiVendor vendor, string key, string model)
-        => !string.IsNullOrWhiteSpace(key) && !PassedThisSession.ContainsKey(Identity(vendor, key, model)) && !AiResultCache.Has<bool>(Identity(vendor, key, model));
+        => !string.IsNullOrWhiteSpace(key) && !AiCliBridge.IsMarker(key) && !PassedThisSession.ContainsKey(Identity(vendor, key, model)) && !AiResultCache.Has<bool>(Identity(vendor, key, model));
 
     internal static AiEstimatedUsage WithCheck(AiEstimatedUsage estimate, AiVendor vendor, string key, string model)
         => AiCostEstimator.WithConnectionCheck(estimate, vendor, model, WillCheck(vendor, key, model));
@@ -39,16 +39,40 @@ internal static class AiPreflight
         string effective = AiVisionProviders.EffectiveModel(vendor, model, key);
         string identity = Identity(vendor, key, model);
         if (PassedThisSession.ContainsKey(identity)) return Task.FromResult(true);
+        if (AiCliBridge.IsMarker(key)) return PlanCheckAsync(identity, vendor, ct, progress);
         return RunAndRememberAsync(identity, vendor, key, effective, ct, progress, provider);
     }
 
     private static async Task<bool> RunAndRememberAsync(string identity, AiVendor vendor, string key, string effective,
         CancellationToken ct, Action<string>? progress, IAiVisionProvider? provider)
     {
-        bool ok = await RunCheckAsync(identity, vendor, key, effective, ct, progress, provider).ConfigureAwait(false);
+        bool ok;
+        try
+        {
+            ok = await RunCheckAsync(identity, vendor, key, effective, ct, progress, provider).ConfigureAwait(false);
+        }
+        catch (AiProviderException ex) when (IsBusyOnly(ex) && !ct.IsCancellationRequested)
+        {
+            progress?.Invoke($"{AiVisionProviders.DisplayName(vendor)} was too busy for the quick connection check; going ahead with the job.");
+            RuntimeLog.Info("AI", $"{BusyCheckTag}: connection check got {ex.Kind}; the job goes ahead.");
+            return true;
+        }
         if (ok) PassedThisSession[identity] = true;
         return ok;
     }
+
+    internal const string BusyCheckTag = "AIPREFLIGHTBUSY_01";
+
+    private static async Task<bool> PlanCheckAsync(string identity, AiVendor vendor, CancellationToken ct, Action<string>? progress)
+    {
+        await AiCliBridge.EnsureReadyAsync(vendor, progress, ct).ConfigureAwait(false);
+        RuntimeLog.Info("AI", $"{AiCliBridge.ReadyCheckTag}: {vendor} plan tool found and signed in; no picture request was needed.");
+        PassedThisSession[identity] = true;
+        return true;
+    }
+
+    internal static bool IsBusyOnly(AiProviderException ex)
+        => ex.Kind is AiProviderErrorKind.Timeout or AiProviderErrorKind.Overloaded or AiProviderErrorKind.RateLimited or AiProviderErrorKind.Network;
 
     private static Task<bool> RunCheckAsync(string identity, AiVendor vendor, string key, string effective,
         CancellationToken ct, Action<string>? progress, IAiVisionProvider? provider)

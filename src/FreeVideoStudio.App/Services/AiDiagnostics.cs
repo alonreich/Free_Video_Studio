@@ -35,6 +35,16 @@ internal static class AiDiagnostics
         return id;
     }
 
+    internal const string PlanTraceTag = "AITRACE_04";
+
+    internal static string StartPlain(string route, string model, string prompt, int mediaItems, long mediaBytes, string settings, string key)
+    {
+        string id = Guid.NewGuid().ToString("N")[..12];
+        Write(id, $"request feature=\"{AiUsageMeter.CurrentTaskName}\" vendor={route} model={model} media={mediaItems} "
+            + $"mediaKB={(mediaBytes / 1024).ToString(CultureInfo.InvariantCulture)} settings=[{settings}] prompt={prompt}", key);
+        return id;
+    }
+
     private sealed class MediaCount
     {
         public int Items;

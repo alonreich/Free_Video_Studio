@@ -326,7 +326,14 @@ static async Task<int> RunUiAsync(string[] args)
     RuntimeLog.Info("RUN UI", "Running bootstrapper before UI.");
     await BootstrapAsync(showDialog: false);
 
-    FreeVideoStudio.App.Infrastructure.AppServices.Initialize(ApplicationPaths.CreateDefault());
+    var composed = FreeVideoStudio.App.Infrastructure.AppServices.Initialize(ApplicationPaths.CreateDefault());
+    FreeVideoStudio.App.Services.AiCliBridge.WorkRoot = composed.Paths.TempDirectory;
+    FreeVideoStudio.App.Services.AiConnections.AccountsRoot = composed.Paths.AiAccountsDirectory;
+    FreeVideoStudio.App.Services.AiJobSteps.Root = composed.Paths.AiJobStepsDirectory;
+    FreeVideoStudio.App.Services.AiLimitLedger.FilePath = composed.Paths.AiLimitsFile;
+    FreeVideoStudio.App.Services.AiLimitLedger.Reset();
+    FreeVideoStudio.App.Services.AiFallback.WatchLimits = true;
+    FreeVideoStudio.App.Services.AiReadiness.Enabled = true;
 
     if (OperatingSystem.IsWindows() && !DevelopmentEnvironment.IsActive)
         ShellFileAssociation.EnsureRegistered();
@@ -345,7 +352,11 @@ static async Task<int> RunUiAsync(string[] args)
             "Dev mode: Avalonia logging at Warning (TRACEFLOOD_01 - Verbose calls OutputDebugString per property and freezes the UI thread).");
     }
 
-    int exitCode = builder.StartWithClassicDesktopLifetime(args);
+    int exitCode = StaUiThread.Run(() =>
+    {
+        RuntimeLog.Info("RUN UI", $"UI thread apartment: {Thread.CurrentThread.GetApartmentState()} ({StaUiThread.Tag}).");
+        return builder.StartWithClassicDesktopLifetime(args);
+    });
 
     if (!await SessionStateWriter.FlushAllAsync(TimeSpan.FromSeconds(3)))
         RuntimeLog.Fail("SessionState", "Final session-state flush was not acknowledged; the last window/preference changes may not have been saved.");

@@ -14,6 +14,7 @@ internal static class AiRunApproval
     internal static bool MustAsk(int requests, AiEstimatedUsage estimate, AiVendor vendor, string model, double autoApproveUnderUsd)
     {
         if (requests <= 1) return false;
+        if (AiCostEstimator.PlanActive(vendor)) return false;
         if (autoApproveUnderUsd <= 0 || !AiCostEstimator.HasReferenceRate(vendor, model)) return true;
         return (double)estimate.EstimatedUsd >= autoApproveUnderUsd;
     }

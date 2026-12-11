@@ -147,10 +147,10 @@ public sealed class AiAuditFixTests
     [Fact]
     public void CommentaryPrompt_NeverAsksStillsVendorsToHear()
     {
-        string silent = AiCommentaryPrompts.BuildPrompt(CaptionTone.Hype, AiGameProfile.Fortnite, "English", canHearAudio: false);
+        string silent = AiCommentaryPrompts.BuildPrompt(CaptionTone.Hype, CommentaryProfile.Fortnite, "English", canHearAudio: false);
         Assert.Contains("There is NO sound", silent);
         Assert.DoesNotContain("visible or audible", silent);
-        string withSound = AiCommentaryPrompts.BuildPrompt(CaptionTone.Hype, AiGameProfile.Fortnite, "English", canHearAudio: true);
+        string withSound = AiCommentaryPrompts.BuildPrompt(CaptionTone.Hype, CommentaryProfile.Fortnite, "English", canHearAudio: true);
         Assert.Contains("visible or audible", withSound);
     }
 

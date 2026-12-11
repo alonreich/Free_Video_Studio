@@ -23,8 +23,11 @@ internal static class NarrationService
         {
             sb.Append('|').Append(l.Id).Append(':').Append(l.SourceStartSec.ToString("F3", CultureInfo.InvariantCulture))
               .Append('-').Append(l.SourceEndSec.ToString("F3", CultureInfo.InvariantCulture)).Append(':').Append(l.Text);
+            if (l.LimitVoiceToLine) sb.Append("/bounded");
             if (l.Pronunciations != null)
                 foreach (var p in l.Pronunciations) sb.Append('/').Append(p.Word).Append('=').Append(p.Ipa);
+            if (l.Emphasis != null)
+                foreach (var e in l.Emphasis) sb.Append("/!").Append(e);
         }
         return sb.ToString();
     }
@@ -37,9 +40,9 @@ internal static class NarrationService
 
     public static async Task<string> SampleAsync(ApplicationPaths paths, NarratorVoice voice, CancellationToken ct)
     {
-        string path = System.IO.Path.Combine(paths.VoiceCacheDirectory, "sample_" + NarrationBuilder.LineKey(SampleLine, null, voice, 1f) + ".wav");
+        string path = System.IO.Path.Combine(paths.VoiceCacheDirectory, "sample_" + NarrationBuilder.LineKey(SampleLine, null, null, voice, 1f) + ".wav");
         if (System.IO.File.Exists(path)) return path;
-        float[] samples = await LocalVoicePackService.WithVoiceAsync(paths, tts => tts.Speak(SampleLine, voice, 1f, null, ct).Samples, null, ct).ConfigureAwait(false);
+        float[] samples = await LocalVoicePackService.WithVoiceAsync(paths, tts => tts.Speak(SampleLine, voice, 1f, null, null, ct).Samples, null, ct).ConfigureAwait(false);
         System.IO.Directory.CreateDirectory(paths.VoiceCacheDirectory);
         KokoroSynthesizer.WriteWav(path, samples);
         return path;
@@ -76,7 +79,7 @@ internal static class NarrationService
                 NarratorVoice voice = NarrationBuilder.VoiceOf(track)!.Value;
                 build = await LocalVoicePackService.WithVoiceAsync(paths,
                     tts => NarrationBuilder.Build(track!, timeline, cache,
-                        (text, hints, speed, token) => tts.Speak(text, voice, speed, hints, token).Samples, ct),
+                        (text, hints, emphasis, speed, token) => tts.Speak(text, voice, speed, hints, emphasis, token).Samples, ct),
                     null, ct).ConfigureAwait(false);
             }
             if (build == null) return null;

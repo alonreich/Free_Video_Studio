@@ -158,9 +158,31 @@ public partial class VideoMergerWindow
 
     internal const string UsageLineTag = "AIUSAGE_06";
 
-    private async Task ScanMergeClipsForKillsAsync(MergeEditorSource source, GranularSpeedEditorWindow editor, System.Threading.CancellationTokenSource cts, bool userAsked = false)
+    internal const string MergerSetupTag = "AIMERGESETUP_01";
+
+    private async Task ConnectAiThenScanAsync(MergeEditorSource source, GranularSpeedEditorWindow editor, System.Threading.CancellationTokenSource cts, Services.AiVendor vendor)
     {
+        bool ok = await Controls.AiSetupWizardWindow.EnsureApiKeyConfiguredAsync(editor, vendor, Services.AiUsage.EliminationTracker);
+        if (!ok || cts.IsCancellationRequested) return;
+        await ScanMergeClipsForKillsAsync(source, editor, cts, userAsked: true);
+    }
+
+    internal const string RetryTag = "AIMERGERETRY_01";
+
+    internal const string TryAgainLabel = "↻ Try again";
+
+    private async Task ScanMergeClipsForKillsAsync(MergeEditorSource source, GranularSpeedEditorWindow editor, System.Threading.CancellationTokenSource editorCts, bool userAsked = false)
+    {
+        if (editorCts.IsCancellationRequested) return;
+        using var cts = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(editorCts.Token);
         var ct = cts.Token;
+        Action retry = () => ScanMergeClipsForKillsAsync(source, editor, editorCts, userAsked: true).Forget();
+        void OfferRetry(string text, string? detail, bool isError)
+            => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (editorCts.IsCancellationRequested) return;
+                editor.SetKillScanStatus(text, detail, isError, null, retry, TryAgainLabel);
+            });
         void Status(string? text, string? detail, bool isError, bool running)
             => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
@@ -174,11 +196,22 @@ public partial class VideoMergerWindow
             if (!settings.AiEliminationTrackerEnabled) return;
             var config = settings.GetUsageConfig(Services.AiUsage.EliminationTracker);
             string apiKey = settings.GetApiKey(config.Vendor);
-            if (string.IsNullOrWhiteSpace(apiKey))
+            if (settings.AiMode == Services.AiMode.LocalOnly || string.IsNullOrWhiteSpace(apiKey) || !Services.AiAccountFix.IsUsable(settings, config.Vendor))
             {
-                Status(settings.AiMode == Services.AiMode.LocalOnly
-                    ? "AI kill scan needs online AI (Settings › AI › How AI works)"
-                    : "AI kill scan: no AI key (Settings › AI)", null, true, false);
+                bool localOnly = settings.AiMode == Services.AiMode.LocalOnly;
+                bool hasKey = !string.IsNullOrWhiteSpace(apiKey);
+                string vendorShown = Services.AiVisionProviders.DisplayName(config.Vendor);
+                RuntimeLog.Info("AIElimination", $"Merger kill scan needs AI set up first ({MergerSetupTag}).");
+                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    if (ct.IsCancellationRequested) return;
+                    editor.SetKillScanStatus(
+                        localOnly ? "AI kill scan needs online AI" : hasKey ? $"AI kill scan: your {vendorShown} connection does not work" : "AI kill scan: no AI connected yet",
+                        "Opens the short AI setup. When it is done the scan starts.",
+                        true, null,
+                        () => ConnectAiThenScanAsync(source, editor, editorCts, config.Vendor).Forget(),
+                        localOnly ? "Change…" : hasKey ? "Fix AI…" : "Connect AI…");
+                });
                 return;
             }
             string model = settings.GetEffectiveModel(Services.AiUsage.EliminationTracker);
@@ -213,12 +246,15 @@ public partial class VideoMergerWindow
                     if (ct.IsCancellationRequested) return;
                     editor.SetKillScanStatus($"AI kill scan: click ▶ Start ({price}, estimate)",
                         $"{costNote}\nScans under ${Services.AiEliminationTrackerService.AutoScanUnderUsd.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)} start by themselves.",
-                        false, null, () => ScanMergeClipsForKillsAsync(source, editor, cts, userAsked: true).Forget());
+                        false, null, retry);
                 });
                 return;
             }
-            var startedUtc = DateTime.UtcNow;
             Status("AI: looking for your kills…", costNote, false, true);
+            var progress = new Services.AiProgressTracker($"Starting {vendorName}…");
+            progress.Plan(planned.Select((p, i) => new Services.AiProgressStage($"clip{i}", $"Clip {p.Clip.Index + 1} of {source.Clips.Count}", Services.AiEliminationTrackerService.ExpectedSeconds(config.Vendor, p.To - p.From))));
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (!ct.IsCancellationRequested) editor.SetKillScanProgress(progress); });
+            int clipIndex = -1;
 
             var mergedSec = new System.Collections.Generic.List<double>();
             int failedClips = 0;
@@ -230,14 +266,22 @@ public partial class VideoMergerWindow
             {
                 ct.ThrowIfCancellationRequested();
                 int clipNo = clip.Index + 1;
-                var result = await Task.Run(() => Services.AiEliminationTrackerService.ScanAsync(
+                clipIndex++;
+                var clipProgress = new Services.AiProgressTracker();
+                progress.Enter($"clip{clipIndex}");
+                progress.Nest(clipProgress);
+                var result = await Task.Run(async () =>
+                {
+                    using var scope = Services.AiProgress.Use(clipProgress);
+                    return await Services.AiEliminationTrackerService.ScanAsync(
                     ffmpeg, clip.Path, durationSec, config.Vendor, apiKey, model,
                     status =>
                     {
                         RuntimeLog.Info("AIElimination", $"Merger clip {clipNo}: {status}");
-                        int secs = (int)(DateTime.UtcNow - startedUtc).TotalSeconds;
-                        Status($"AI: looking for your kills… clip {clipNo} of {source.Clips.Count} · {secs} s", status + Environment.NewLine + costNote, false, true);
-                    }, ct, from, to), ct);
+                        Status($"AI: looking for your kills · clip {clipNo} of {source.Clips.Count}", status + Environment.NewLine + costNote, false, true);
+                    }, ct, from, to).ConfigureAwait(false);
+                }, ct);
+                clipProgress.Finish();
                 foreach (var m in result.Markers)
                 {
                     long us = (long)Math.Round(m.TimestampSec * 1_000_000.0);
@@ -256,25 +300,27 @@ public partial class VideoMergerWindow
                 var snapshot = mergedSec.OrderBy(t => t).ToList();
                 Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (!ct.IsCancellationRequested) editor.SetAiEliminations(snapshot); });
             }
+            progress.Nest(null);
+            progress.Finish();
             string found = mergedSec.Count switch { 0 => "no kills of yours found", 1 => "1 kill found", _ => $"{mergedSec.Count} kills found" };
             string usageLine = usage.PlainSummary();
             RuntimeLog.Info("AIElimination", $"Merger kill scan: {found}. {usage.SummaryWithEstimate()} ({UsageLineTag})");
             if (failedClips > 0)
-                Status($"AI kill scan: {found}; {failedClips} clip(s) failed: {lastFailure} (Reference: {usage.Id})", $"{usageLine}\n{costNote}", true, false);
+                OfferRetry($"AI kill scan: {found}; {failedClips} clip(s) failed: {lastFailure} (Reference: {usage.Id})", $"{usageLine}\n{costNote}", true);
             else
                 Status($"AI: {found}", $"{usageLine}\n{costNote}", false, false);
         }
         catch (OperationCanceledException)
         {
             RuntimeLog.Info("AIElimination", "Merger kill scan stopped.");
-            Avalonia.Threading.Dispatcher.UIThread.Post(() => editor.SetKillScanStatus("AI kill scan cancelled", null, false, null));
+            OfferRetry("AI kill scan cancelled", "Press Try again to scan these clips again.", false);
         }
         catch (Exception ex) when (ex is Services.AiProviderException or System.IO.IOException or InvalidOperationException or ArgumentException)
         {
             string reference = currentRef ?? Services.AiUsageMeter.LastTaskId;
             RuntimeLog.Fail("AIElimination", $"Merger kill scan failed (reference {reference}): {ex.Message}");
             string reason = ex is Services.AiProviderException pe ? pe.Message : "something unexpected stopped it.";
-            Avalonia.Threading.Dispatcher.UIThread.Post(() => editor.SetKillScanStatus($"AI kill scan failed: {reason} (Reference: {reference})", null, true, null));
+            OfferRetry($"AI kill scan failed: {reason} (Reference: {reference})", "Press Try again to scan these clips again.", true);
         }
     }
 }

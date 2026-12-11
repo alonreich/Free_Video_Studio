@@ -55,7 +55,7 @@ public sealed class QaAuditFixTests
         double[]? shifted = GranularSpeedEditorWindow.ShiftKillTimes(new[] { 12.0, 30.5 }, -10.0);
         Assert.Equal(new[] { 2.0, 20.5 }, shifted);
         Assert.Null(GranularSpeedEditorWindow.ShiftKillTimes(Array.Empty<double>(), 3));
-        Assert.Contains("KillTimesSec: RewriteKillTimes(requestStartSec - startSec)", Src("GranularSpeedEditorWindow.CaptionsLane.cs"));
+        Assert.Contains("KillTimesSec: CommentaryProfiles.IsGame(profile) ? RewriteKillTimes(requestStartSec - startSec) : null", Src("GranularSpeedEditorWindow.CaptionsLane.cs"));
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public sealed class QaAuditFixTests
         string src = Src("MusicWizardWindow.AiAutoFit.cs");
         Assert.DoesNotContain("new CancellationTokenSource(AiMusicAutoFitService.OverallDeadline)", src);
         int off = src.IndexOf("aiDeadline.CancelAfter(Timeout.InfiniteTimeSpan);", StringComparison.Ordinal);
-        int ask = src.IndexOf("\"Suggested song\", \"Use song\"", StringComparison.Ordinal);
+        int ask = src.IndexOf("AskThreeWayAsync(this, \"Suggested song\"", StringComparison.Ordinal);
         Assert.True(off > 0 && ask > off);
     }
 
@@ -82,7 +82,7 @@ public sealed class QaAuditFixTests
     public void OnlyTheOwningScan_ClearsTheScanningState()
     {
         string src = Src("MainWindow.AiElimination.cs");
-        Assert.Contains("if (IsCurrentAiEliminationScan(cts)) _isAiEliminationScanning = false;", src);
+        Assert.Contains("if (!IsCurrentAiEliminationScan(cts)) return;", src);
         Assert.Equal(3, src.Split("EndAiEliminationScan(cts);").Length - 1);
     }
 }

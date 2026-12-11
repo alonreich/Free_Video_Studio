@@ -102,7 +102,7 @@
                         </DataValidationErrors>
                     </StackPanel>
                     <Button Name="CropToolHelpButton" Grid.Column="7" Classes="Secondary" Content="?" MinWidth="{DynamicResource AppSpeedPresetMinWidth}" MinHeight="{DynamicResource AppButtonMinHeight}" Padding="0" FontWeight="Bold" VerticalAlignment="Center" Margin="8,0,0,0" AutomationProperties.Name="Show me around the crop tools" ToolTip.Tip="New here? Play the short walkthrough that points out what everything on this screen does."/>
-                    <Button Name="CropToolAiSettingsButton" Grid.Column="8" Classes="Secondary" Content="⚙ AI" MinWidth="{DynamicResource AppSpeedPresetMinWidth}" MinHeight="{DynamicResource AppButtonMinHeight}" Padding="6,0" FontWeight="Bold" VerticalAlignment="Center" Margin="8,0,0,0" AutomationProperties.Name="AI Settings" ToolTip.Tip="Configure your AI provider and key for Magic Wand HUD suggestions."/>
+                    <controls:AiChooserButton Name="CropToolAiChooserBtn" Grid.Column="8" MinHeight="{DynamicResource AppButtonMinHeight}" VerticalAlignment="Center" Margin="8,0,0,0"/>
                     <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                         <Button Name="CreateMaskOverlayBtn" Classes="Primary" Content="SAVE AS NEW" ToolTip.Tip="Copy the profile you have selected into a new profile with this name. The original is left alone." FontSize="{DynamicResource AppFontSize10}" IsEnabled="False" />
                         <Button Name="CreateBlankMaskOverlayBtn" Classes="Secondary" Content="NEW BLANK" ToolTip.Tip="Start a brand-new, empty profile with this name: no HUD boxes copied from another game. Then draw only the parts you want." FontSize="{DynamicResource AppFontSize10}" IsEnabled="False" />
@@ -299,8 +299,9 @@
                             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12">
                                 <Button Name="OpenVideoButton" Classes="Secondary" Content="OPEN VIDEO" MinWidth="120" ToolTip.Tip="Click here to pick a video from your computer." Cursor="Hand" />
                                 <Button Name="SnapshotButton" Classes="Primary" Content="START CROPPING" MinWidth="130" ToolTip.Tip="Take a picture of this frame so you can start drawing boxes." IsEnabled="False" Cursor="Hand" />
-                                <Button Name="MagicWandButton" Classes="Secondary" Content="&#x1FA84; MAGIC WAND" MinWidth="150" ToolTip.Tip="Let the computer look through the whole clip and find the HUD pieces for you. Click a box it finds to label it." IsVisible="False" Cursor="Hand" />
-                                <Button Name="WandAddAiButton" Classes="Secondary" Content="Add AI suggestions…" Margin="8,0,0,0" IsVisible="False" Cursor="Hand" AutomationProperties.Name="Add AI suggestions" ToolTip.Tip="Connect an AI company so the Magic Wand can also suggest HUD pieces. Sends only the frozen frame." />
+                                <Button Name="MagicWandButton" Classes="Secondary AiFeature" Content="MAGIC WAND" MinWidth="150" ToolTip.Tip="Let the computer look through the whole clip and find the HUD pieces for you. Click a box it finds to label it." IsVisible="False" Cursor="Hand" />
+                                <Button Name="WandAskAgainButton" Classes="Secondary AiFeature" Content="Ask AI again" Margin="8,0,0,0" IsVisible="False" Cursor="Hand" AutomationProperties.Name="Ask the AI again" ToolTip.Tip="The Magic Wand reused the AI's earlier answer for this video. Press to send the frozen frame again for a fresh answer." />
+                                <Button Name="WandAddAiButton" Classes="Secondary AiFeature" Content="Add AI suggestions…" Margin="8,0,0,0" IsVisible="False" Cursor="Hand" AutomationProperties.Name="Add AI suggestions" ToolTip.Tip="Connect an AI company so the Magic Wand can also suggest HUD pieces. Sends only the frozen frame." />
                             </StackPanel>
 
                             <Button Name="PlayPauseButton"
@@ -552,33 +553,7 @@
                                    TextAlignment="Center"
                                    HorizontalAlignment="Center" />
 
-                        <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
-                            <TextBlock Grid.Column="0"
-                                       Name="WandStageText"
-                                       Text="Starting…"
-                                       Foreground="{DynamicResource AppTextPrimaryBrush}"
-                                       FontSize="{DynamicResource AppFontSize12}"
-                                       FontWeight="SemiBold"
-                                       VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis" />
-                            <TextBlock Grid.Column="1"
-                                       Name="WandPercentText"
-                                       Text="0%"
-                                       Foreground="{DynamicResource AppInfoBrush}"
-                                       FontSize="{DynamicResource AppFontSize20}"
-                                       FontWeight="Bold"
-                                       VerticalAlignment="Center"
-                                       Margin="12,0,0,0" />
-                        </Grid>
-
-                        <ProgressBar Name="WandProgressBar"
-                                     Minimum="0"
-                                     Maximum="100"
-                                     Value="0"
-                                     Height="10"
-                                     CornerRadius="5"
-                                     Foreground="{DynamicResource AppInfoBrush}"
-                                     Background="{DynamicResource AppControlTrackBrush}" />
+                        <controls:AiProgressPanel Name="WandProgressPanel" Margin="0,6,0,0" AutomationProperties.Name="Magic Wand progress" />
 
                         <TextBlock Name="WandElapsedText"
                                    Text=""

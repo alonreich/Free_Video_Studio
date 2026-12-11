@@ -179,34 +179,54 @@ public partial class FinishedDialogWindow : Window
         return dlg.Result;
     }
 
-    private void OnWhatsAppClicked(object? sender, RoutedEventArgs e) => ShareAsync("WhatsApp", "https://web.whatsapp.com", withCredit: false).Forget();
+    private void OnWhatsAppClicked(object? sender, RoutedEventArgs e) => ShareTo("WhatsApp");
+
+    internal const string ShareUploadTag = "SHAREUPLOAD_01";
+
+    internal static (string Url, bool WithCredit) ShareTarget(string site) => site switch
+    {
+        "YouTube" => ("https://www.youtube.com/upload", true),
+        "TikTok" => ("https://www.tiktok.com/tiktokstudio/upload", true),
+        "Instagram" => ("https://www.instagram.com/", false),
+        _ => ("https://web.whatsapp.com", false),
+    };
+
+    private void ShareTo(string site)
+    {
+        var (url, withCredit) = ShareTarget(site);
+        ShareAsync(site, url, withCredit).Forget();
+    }
 
     private void OnInstagramClicked(object? sender, RoutedEventArgs e)
     {
         if (TryActivateViralPostForSocial("Instagram")) return;
-        ShareAsync("Instagram", "https://www.instagram.com/", withCredit: false).Forget();
+        ShareTo("Instagram");
     }
 
     private void OnYouTubeClicked(object? sender, RoutedEventArgs e)
     {
         if (TryActivateViralPostForSocial("YouTube")) return;
-        ShareAsync("YouTube", "https://studio.youtube.com/", withCredit: true).Forget();
+        ShareTo("YouTube");
     }
 
     private void OnTikTokClicked(object? sender, RoutedEventArgs e)
     {
         if (TryActivateViralPostForSocial("TikTok")) return;
-        ShareAsync("TikTok", "https://www.tiktok.com/creator-center/upload", withCredit: true).Forget();
+        ShareTo("TikTok");
     }
 
     internal const int MergerOfferMinimum = 2;
+
+    internal static string MergerOfferLabel(int sessionVideoCount) => $"MERGE {sessionVideoCount} VIDEOS";
 
     public void SetMergerOffer(int sessionVideoCount)
     {
         if (this.FindNameScope()?.Find("FinishedMergerBtn") is Button btn)
         {
             btn.IsVisible = sessionVideoCount >= MergerOfferMinimum;
-            if (btn.IsVisible) ToolTip.SetTip(btn, $"Close the editor and open the Video Merger with the {sessionVideoCount} videos you made this session, in order.");
+            if (!btn.IsVisible) return;
+            ToolTip.SetTip(btn, $"Close the editor and open the Video Merger with the {sessionVideoCount} videos you made this session, in order.");
+            if (this.FindNameScope()?.Find("FinishedMergerText") is TextBlock text) text.Text = MergerOfferLabel(sessionVideoCount);
         }
     }
 

@@ -42,6 +42,23 @@ public static class AiViralPostService
     private static readonly Dictionary<string, CachedFrameSet> s_frameCache = new(StringComparer.Ordinal);
     private static readonly Queue<string> s_frameCacheOrder = new();
 
+    internal const string AnswerCacheTag = "AIVIRALCACHE_01";
+    private static readonly object s_answerLock = new();
+    private static readonly Dictionary<string, ViralPostResult> s_answers = new(StringComparer.Ordinal);
+
+    internal static string AnswerKey(string videoPath, AiVendor vendor, string model, string? platform)
+        => $"{BuildVideoFingerprint(videoPath)}|{vendor}|{model}|{platform ?? "any"}";
+
+    internal static void ForgetAnswers()
+    {
+        lock (s_answerLock) s_answers.Clear();
+    }
+
+    internal static string PlatformLine(string? platform)
+        => string.IsNullOrWhiteSpace(platform)
+            ? string.Empty
+            : $"The user is about to post this on {platform.Trim()}. Write it for {platform.Trim()} first (its style, length and hashtags), and keep it usable on the others.";
+
     internal static int CachedFrameSetCount
     {
         get { lock (s_frameCacheLock) return s_frameCache.Count; }
@@ -101,7 +118,8 @@ public static class AiViralPostService
         string? model = null,
         string? avoidTitle = null,
         Action<string>? statusCallback = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? platform = null)
     {
         if (string.IsNullOrWhiteSpace(videoPath) || !File.Exists(videoPath))
             throw new FileNotFoundException("Video file not found", videoPath);
@@ -114,6 +132,21 @@ public static class AiViralPostService
         var provider = AiVisionProviders.Get(vendor);
         string effectiveModel = !string.IsNullOrWhiteSpace(model) ? model : provider.DefaultModel;
         string vendorName = AiVisionProviders.DisplayName(vendor);
+        string answerKey = AnswerKey(videoPath, vendor, effectiveModel, platform);
+        if (avoidTitle == null)
+        {
+            ViralPostResult? saved;
+            lock (s_answerLock) s_answers.TryGetValue(answerKey, out saved);
+            if (saved != null)
+            {
+                RuntimeLog.Info("AI_VIRAL", $"Reused the post written earlier for this file ({AnswerCacheTag}).");
+                return new ViralPostOutcome(ViralPostStatus.AiGenerated, saved, "Reused the post written earlier for this file, so no new AI request. Press ↻ NEW VERSION for a different one.");
+            }
+        }
+        AiProgress.Plan(
+            new AiProgressStage("pictures", "Taking 3 pictures of your video on this PC", 4),
+            new AiProgressStage("ask", $"Asking {vendorName} to write the post", AiRequestTiming.TypicalSeconds(vendor) + 5));
+        AiProgress.Enter("pictures");
 
         using var deadlineCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadlineCts.CancelAfter(OverallDeadline);
@@ -182,6 +215,7 @@ public static class AiViralPostService
                 Look at these scenes from a {durationSec:F0}-second exported video and write high-engagement copy for YouTube Shorts, TikTok and Instagram Reels.
                 Describe what is ACTUALLY visible; never invent events that are not shown.
                 {different}
+                {PlatformLine(platform)}
                 1. "title": a scroll-stopping title strictly UNDER 60 CHARACTERS. Use a curiosity gap, high stakes or current meme framing (e.g. "Bro pushed the wrong building...", "POV: they thought they won 💀", "The 1v4 that broke their lobby"). Never generic titles like "Epic Gameplay Clip".
                 2. "caption": 1-2 punchy sentences that hook the viewer and end with a comment-driving call to action (e.g. "Rate this clutch 1-10 👇").
                 3. "hashtags": 6 to 8 high-reach hashtags. For gameplay include broad ones like #gaming #fyp #shorts plus the game / genre if you recognise it; otherwise pick tags that fit what is shown.
@@ -190,6 +224,7 @@ public static class AiViralPostService
                 """;
 
             statusCallback?.Invoke($"Asking {vendorName} to write a title, caption and hashtags…");
+            AiProgress.Enter("ask");
             string jsonResponse = await provider.GenerateJsonAsync(
                 apiKey,
                 effectiveModel,
@@ -208,6 +243,11 @@ public static class AiViralPostService
                     $"{vendorName} ({effectiveModel}) unparseable viral post response. Prompt excerpt: {Truncate(prompt, 400)} | Raw response: {Truncate(jsonResponse, 1200)}",
                     apiKey));
                 return new ViralPostOutcome(ViralPostStatus.Failed, null, "The AI's answer could not be read. Try again.");
+            }
+            lock (s_answerLock)
+            {
+                if (s_answers.Count >= MaxFrameCacheEntries) s_answers.Clear();
+                s_answers[answerKey] = post;
             }
             return new ViralPostOutcome(ViralPostStatus.AiGenerated, post, null);
         }

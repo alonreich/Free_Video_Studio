@@ -75,6 +75,11 @@
                     <MenuItem Header="_View">
                         <MenuItem Name="MenuTogglePreviewMonitor" Header="Detach Preview Monitor" ToolTip.Tip="Pop out the video player into its own separate floating window so you can move it around." />
                     </MenuItem>
+                    <MenuItem Name="MenuAiProvider" Header="_AI" Loaded="OnMenuAiProviderLoaded" Click="OnMenuAiProviderClick" ToolTip.Tip="Choose which AI the whole app uses: your Claude, ChatGPT or Google plan, or a key. One choice for every screen.">
+                        <MenuItem.Icon>
+                            <Path Data="{StaticResource AppAiComputerIconGeometry}" Width="16" Height="16" Stretch="Uniform" Fill="{DynamicResource AppAccentBrush}"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
                     <MenuItem Header="_Help">
                         <MenuItem Name="MenuHelpShortcuts" Header="Keyboard Shortcuts" ToolTip.Tip="Show every keyboard shortcut, using your own key choices. Shortcut: press ?" />
                         <MenuItem Name="MenuHelpTour" Header="Show Me Around" ToolTip.Tip="Replay the short walkthrough that points out what everything on this screen does." />
@@ -131,9 +136,9 @@
                             </Transitions>
                         </Border.Transitions>
                         <Grid>
-                        <Button Name="KillTrackerQuickToggle" Classes="Primary" Click="OnKillTrackerQuickToggleClick" Loaded="OnKillTrackerQuickToggleLoaded" HorizontalAlignment="Left" VerticalAlignment="Top"
+                        <Button Name="KillTrackerQuickToggle" Classes="Primary AiFeature" Click="OnKillTrackerQuickToggleClick" Loaded="OnKillTrackerQuickToggleLoaded" HorizontalAlignment="Left" VerticalAlignment="Top"
                                 Margin="14" Padding="10,5" FontSize="{DynamicResource AppFontSize11}" Cursor="Hand" ZIndex="2"
-                                Content="🎯 AI Kill Tracker: OFF"
+                                Content="AI Kill Tracker: OFF"
                                 AutomationProperties.Name="AI Kill Tracker"
                                 ToolTip.Tip="Puts a red ✕ above the timeline at each of your kills. Click to switch it on or off. Same switch as Settings › AI › Mark my kills."/>
                         <Button Name="DevFactoryResetButton" Classes="Danger" Click="OnDevFactoryResetClick" Loaded="OnDevFactoryResetLoaded" HorizontalAlignment="Right" VerticalAlignment="Top"
@@ -380,8 +385,12 @@
                                                 <DataTemplate x:DataType="vm:HudToggleItem">
                                                     <Border Name="HudToggleRow" Classes.HudRowHot="{Binding IsHighlighted}" CornerRadius="4" Padding="2,0" Background="Transparent" MinHeight="{Binding RowMinHeight}">
                                                         <Grid ColumnDefinitions="*, Auto">
-                                                            <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="{Binding FontSize}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"
-                                                                       ToolTip.Tip="{Binding Label}"/>
+                                                            <StackPanel VerticalAlignment="Center" Margin="0,0,6,0">
+                                                                <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="{Binding FontSize}" FontWeight="SemiBold"
+                                                                           ToolTip.Tip="{Binding Label}"/>
+                                                                <TextBlock Name="HudToggleHint" Text="{Binding Hint}" IsVisible="{Binding HasHint}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize10}"
+                                                                           ToolTip.Tip="The app checked this video for teammates by itself. Flip the switch to choose yourself; your choice is kept for this video."/>
+                                                            </StackPanel>
                                                             <LayoutTransformControl Grid.Column="1" VerticalAlignment="Center">
                                                                 <LayoutTransformControl.LayoutTransform>
                                                                     <ScaleTransform ScaleX="{Binding SwitchScale}" ScaleY="{Binding SwitchScale}"/>

@@ -34,6 +34,30 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   VODEFAULTS_01, VoiceOverPreparedClockTests, VoiceOverEditWarningTests, VoiceOverExportTimingTests, VoiceOverTimingTests  ->  02 AUD-VOICEOVER
   AiSetupWizardWindow.axaml(.cs)             04 UI-AIMODE | 04 UI-AIEASE (AISETUP_02) | 05 SYS-WINSTATE | 10
   AiModeWindow.cs                            04 UI-AIMODE | 05 SYS-WINSTATE
+⚠ AiConnectWindows.cs                        04 UI-AIEASE (AISWITCH_01) | 10 SYS-AISUBPLAN
+  AiCliBridge.cs                             10 SYS-AISUBPLAN (AICLIBRIDGE_01) | 05 SYS-STORAGE-TABLE
+  AiFallback.cs                              10 SYS-AISUBPLAN (AIFALLBACK_01) | 10 SYS-AICAPFALLOVER (AICAPFALLOVER_01)
+  AiLimits.cs                                10 SYS-AICAPFALLOVER (AICAPWATCH_01, AICAPLEDGER_01) | 05 SYS-STORAGE-TABLE
+  AiConnections.cs                           10 SYS-AICAPFALLOVER (AIACCOUNTS_01, AIRANK_01) | 05 SYS-STORAGE-TABLE
+  AiReadiness.cs                             10 SYS-AICAPFALLOVER (AIREADYCHECK_01, AIREADYPROBE_01)
+  AiJobSteps.cs                              10 SYS-AICAPFALLOVER (AIJOBSTEPS_01) | 05 SYS-STORAGE-TABLE
+⚠ AiAccountsWindow.cs                        04 UI-AIEASE (AICAPFALLOVER_01) | 10 SYS-AICAPFALLOVER
+  AiCapFalloverTests.cs                      10 SYS-AICAPFALLOVER
+  AiProviderSwitch.cs                        10 SYS-AISUBPLAN (AISWITCH_01, AICLICONSENT_01)
+  AiToolUpdates.cs                           10 SYS-AISUBPLAN (AITOOLUPDATE_01)
+⚠ AiProgress.cs                              10 SYS-AIPROGRESS (AIPROGRESSBAR_01) | 04 UI-AIPROGRESS
+⚠ AiProgressPanel.cs                         04 UI-AIPROGRESS (AIPROGRESSBAR_01) | 10 SYS-AIPROGRESS
+⚠ AiChooserButton.cs                         04 UI-AIPROGRESS (AICHOOSERMOVE_01) | 10 SYS-AIPROGRESS
+  AiProgressAndAiButtonsTests.cs             10 SYS-AIPROGRESS | 04 UI-AIPROGRESS
+⚠ AiCaptionReviewWindow.cs                   04 UI-AICOMMENTARY (AICAPTIONREVIEW_01) | 10 SYS-AICOMMWHOLE | 07 UNDO-MIGRATION
+⚠ GranularSpeedEditorWindow.CaptionReview.cs 04 UI-AICOMMENTARY (AICAPTIONREVIEW_01) | 10 SYS-AICOMMWHOLE | 07 UNDO-MIGRATION
+⚠ CaptionReviewEdits.cs                      01 TL-CAPTIONS | 10 SYS-AICOMMWHOLE (AICAPTIONREVIEW_01)
+  VoicePronunciationHints.cs                 10 SYS-AICOMMWHOLE (AIREVIEWPRON_01) | 10 SYS-LOCALVOICE
+  AiCaptionReviewTests.cs                    10 SYS-AICOMMWHOLE | 04 UI-AICOMMENTARY
+  CommentaryWholeStoryTests.cs               10 SYS-AICOMMWHOLE | 01 TL-CAPTIONS | 06 PROJ-SCHEMA (AISTORYWHOLE_01, AICOMMPROFILE_01)
+  AiAudit13Tests.cs                          10 SYS-AIAUDIT13 | 04 UI-AIAUDIT13
+  MainWindow.AiProvider.cs                   04 UI-AIEASE | 10 SYS-AISUBPLAN | 10 SYS-AICAPFALLOVER (unfinished-job notice)
+  AiSubscriptionBridgeTests.cs               10 SYS-AISUBPLAN
   AiMultiBlockZoomWindow.cs                  04 UI-AIZOOM (AIMULTIBLOCK_01) | 07 UNDO-GRANULAR-APPLY
   MultiBlockZoomPlan.cs                      04 UI-AIZOOM (AIMULTIBLOCK_01) | 07 UNDO-GRANULAR-APPLY
   DialogChrome.cs                            04 UI-AIMODE
@@ -58,7 +82,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   AiTrackingPrompts.cs                       01
   GeminiClient.cs                            10
   AiCommentaryPrompts.cs                     01 TL-CAPTIONS
-  CaptionModel.cs                            01 TL-CAPTIONS
+⚠ CaptionModel.cs                            01 TL-CAPTIONS | 06 PROJ-SCHEMA | 10 SYS-LOCALVOICE (VOICEGAP_01)
   CaptionTimeline.cs                         01 TL-CAPTIONS
   CaptionLayoutEngine.cs                     01 TL-CAPTIONS | 03 FFM-CAPTIONS
   CaptionAssWriter.cs                        01 TL-CAPTIONS | 03 FFM-CAPTIONS
@@ -95,7 +119,16 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   UxAuditTests.cs                            04 UI-SAFEGUARDS | 04 UI-THEME (EXPORTCLOSE_01, CROPSAVEERR_01, SEGROWTHEME_01)
   UxAudit3Tests.cs                           04 UI-SAFEGUARDS | 04 UI-THEME (HWSTATUS_01, RAILCONTRAST_01, SHEETFOCUS_01, EXPORTCANCEL_02, MAINWORDING_01)
   AiFrameSequenceExtractor.cs                10 SYS-AISETTINGS
-  CommentaryService.cs                       10 SYS-AISETTINGS
+  CommentaryService.cs                       10 SYS-AISETTINGS | 10 SYS-AIEDITORIAL (Finish, EditorialContextFor, TryParseCandidates) | 10 SYS-AICOMMREUSE (StoryFactKey, StoryStillAsync, PartMediaAsync, PrefetchPartAsync)
+  CommentaryStory.cs                         10 SYS-AIINTEG (AISTORY_01) | 04 UI-AICOMMENTARY
+⚠ CommentaryEvidence.cs                      10 SYS-AICOMMREUSE (AICOMMREUSE_01) | 05 SYS-STORAGE-TABLE | 03 FFM-LIBAVFRAME
+  CommentaryReuseTests.cs                    10 SYS-AICOMMREUSE (AICOMMREUSE_01)
+  CommentaryBenchmarkTests.cs                10 SYS-AICOMMREUSE (AICOMMBENCH_01, opt-in FVS_BENCH_COMMENTARY=1)
+  CommentaryPacing.cs                        10 SYS-AIINTEG (AIPACING_01) | 10 SYS-AIEDITORIAL
+⚠ CommentaryEditorial.cs                     10 SYS-AIEDITORIAL (AIEDITORIAL_01, AIQUIET_01, AISTYLEPICK_01, AIREWRITEPICK_01) | 01 TL-CAPTIONS | 04 UI-AICOMMENTARY | 02 AUD-VOICEOVER
+⚠ CommentarySound.cs                         10 SYS-AIEDITORIAL (AISOUNDGAP_01) | 02 AUD-VOICEOVER | 03 FFM-LIBAVPROBE
+  CommentaryServiceTests.cs                  10 SYS-AIEDITORIAL (AIEDITORIAL_01, AISOUNDGAP_01, AIREWRITEPICK_01) | 01 TL-CAPTIONS
+  CommentaryStoryTests.cs                    10 SYS-AIINTEG (AISTORY_01) | 10 SYS-AIEDITORIAL (AIQUIET_01) | 04 UI-AICOMMENTARY (AIMERGEWHOLE_01, MERGECAPWIPE_01)
   FvsBuild/Program.cs                        05 09
   SecretProtector.cs                         10
   SecretLeakTests.cs                         05 SYS-SETTINGSSCHEMA (SECRETSCAN_01)
@@ -110,7 +143,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   LegacyResidueSweep.cs                      05 SYS-REBRAND-SWEEP
   RebrandTests.cs                            05 SYS-REBRAND-SWEEP | 03 FFM-OUTNAME
   REBRAND_MIGRATION.md                       rebrand record (REBRAND)
-  ApplicationPaths.cs                        05
+  ApplicationPaths.cs                        05 (AiAccountsDirectory, AiJobStepsDirectory, AiLimitsFile → SYS-STORAGE-TABLE, 10 SYS-AICAPFALLOVER)
 ⚠ AtomicJsonFile.cs                          05 06
   AudioFilterChain.cs                        02
   MemeMusicStop.cs                           02 AUD-MUSICFADE (MEMEMUSIC_03)
@@ -143,9 +176,10 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
 ⚠ GranularSpeedEditorWindow.axaml.cs         01 04 05 07
 ⚠ GranularSpeedEditorWindow.AiZoom.cs        01 04 07
 ⚠ GranularSpeedEditorWindow.AiCommentary.cs  01 04 07
+  GranularSpeedEditorWindow.VoiceVolume.cs   04 UI-AICOMMENTARY | 02 (VOICEVOLUME_01)
 ⚠ GranularSpeedEditorWindow.CaptionsLane.cs  01 04 07
   EditCaptionDialogWindow.axaml.cs           04
-  CaptionTrackJson.cs                        06
+⚠ CaptionTrackJson.cs                        06 PROJ-SCHEMA | 10 SYS-LOCALVOICE (VOICEGAP_01)
 ⚠ GranularSpeedEditorWindow.Merge.cs         01 04
   HardwareScanner.cs                         03
   KineticScrubController.cs                  01
@@ -215,7 +249,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   MobileFilterBuilder.cs                     03 | 04 UI-GRANULAR (FINALLAYOUT_01 HudCanvasLayers)
   IpcProtocol.cs                             05
   MpvIpcClient.cs                            02
-⚠ MpvVideoView.cs                            04 05 (GPUPRESENT_04 live texture rebuild)
+⚠ MpvVideoView.cs                            04 05 (GPUPRESENT_04 live texture rebuild) | 02 AUD-PREVIEWSYNC (PREVIEWSPEED_03 audio-buffer)
   NamedPipeStateServer.cs                    05
   IpcTests.cs                                05 SYS-IPCLIFETIME | 05 SYS-WRITEORDER
   IpcChildProcess.cs                         05 SYS-IPCLIFETIME
@@ -261,16 +295,21 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   OrtRuntime.cs                              10 SYS-LOCALAI | 10 SYS-LOCALAIGPU (LOCALAIGPU_01) | 10 SYS-LOCALVOICE (ORTINT64_01)
   KokoroVocab.cs, KokoroVoice.cs             10 SYS-LOCALVOICE (LOCALVOICE_01)
 ⚠ LocalVoicePack.cs, LocalVoicePackFiles.cs  10 SYS-LOCALVOICE | 09 DIST-LOCALAIPACK (LOCALVOICEPACK_01)
-  KokoroSynthesizer.cs                       10 SYS-LOCALVOICE (VOICENAN_01)
+  KokoroSynthesizer.cs                       10 SYS-LOCALVOICE (VOICENAN_01, VOICEDELIVERY_01)
 ⚠ LocalVoicePackService.cs                  10 SYS-LOCALVOICE | 09 DIST-LOCALAIPACK (LOCALVOICEPACK_01)
   LocalAiRuntimeHost.cs                      10 SYS-LOCALVOICE | 10 SYS-LOCALAI (LOCALAIRUNTIME_01)
-  LocalVoicePackTests.cs, LocalVoiceModelTests.cs  10 SYS-LOCALVOICE | 09 DIST-LOCALAIPACK
+  LocalVoicePackTests.cs                     10 SYS-LOCALVOICE | 09 DIST-LOCALAIPACK
+⚠ LocalVoiceModelTests.cs                    10 SYS-LOCALVOICE | 09 DIST-LOCALAIPACK | 02 AUD-VOICEOVER | 03 FFM-CAPTIONS (VOICEGAP_01)
   make_voice_pack.ps1, patch_kokoro_dml.py   09 DIST-LOCALAIPACK (LOCALVOICEPACK_01, KOKORODML_01)
-  EnglishG2P.cs, EnglishLetterToSound.cs     10 SYS-LOCALVOICE (LOCALVOICE_01)
+  EnglishG2P.cs, EnglishLetterToSound.cs     10 SYS-LOCALVOICE (LOCALVOICE_01, VOICEG2P_02)
+  SpokenWords.cs                             10 SYS-LOCALVOICE | 10 SYS-AIEDITORIAL | 01 TL-CAPTIONS (VOICEWORDS_01)
   IpaToMisaki.cs, SpokenNumbers.cs           10 SYS-LOCALVOICE (LOCALVOICE_01)
   PronunciationLexicon.cs                    10 SYS-LOCALVOICE (LOCALVOICE_01)
   LocalVoiceTests.cs                         10 SYS-LOCALVOICE
-⚠ Narration.cs, NarrationBuilder.cs         10 SYS-LOCALVOICE | 02 AUD-VOICEOVER (NARRATION_01, NARRATIONFIT_01, NARRATIONCACHE_01)
+  VoiceDeliveryTests.cs                      10 SYS-LOCALVOICE | 01 TL-CAPTIONS (VOICEWORDS_01, VOICEG2P_02, VOICEDELIVERY_01, VOICEFITORDER_01)
+  developer_tools/VoiceSamples/              10 SYS-LOCALVOICE §10.7 (before/after listening samples, engine probes; logs\Voice*_Results)
+  logs/CommentaryReview_Results/work/         10 SYS-LOCALVOICE §10.7 (paired reels and cue times), SYS-AIEDITORIAL §15.1 (Everyday sound evidence), SYS-AIEDITORIAL §15.1 and SYS-AICOMMREUSE §§16.5-16.6 (live Claude runs, live-2026-12-11), §16.6 (local trial)
+⚠ Narration.cs, NarrationBuilder.cs         10 SYS-LOCALVOICE | 02 AUD-VOICEOVER (NARRATION_01, NARRATIONFIT_01, VOICEFITORDER_01, NARRATIONCACHE_01)
   VoiceWhineFilter.cs                        10 SYS-LOCALVOICE (VOICECLEAN_01)
 ⚠ VoiceDuck.cs                              02 AUD-VOICEOVER | 10 SYS-LOCALVOICE (NARRATIONDIP_01)
   NarrationService.cs                        10 SYS-LOCALVOICE (NARRATION_01)
@@ -280,7 +319,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   VideoMergerWindow.Scraper.cs               01 TL-COMPOSITE (intro scraper, thumbnail) | 03 (worker setup) | 10 SYS-LOCALVOICE (MERGEVOICE_01: worker.Narrate)
   VideoMergerWindow.Navigation.cs            04 UI-MERGERQUEUE
   EditorTimelineCache.cs                     01 TL-OUTPUTTIMELINE (cached editor OutputTimeline; NARRATIONPREVIEW_01 keys on its instance)
-  SettingsWindow.AiStatus.cs                 04 UI-AIEASE | 10 (AISTATUSLINE_01)
+  SettingsWindow.AiStatus.cs                 04 UI-AIEASE | 10 (AISTATUSLINE_01) | 10 SYS-AICAPFALLOVER (AI accounts card)
   KeyboardShortcutService.cs                 04 UI-SAFEGUARDS (Keyboard Shortcuts card, MENUDEDUPE_01, SHEETFOCUS_01)
   AudioFixPromptWindow.axaml(.cs)            04 UI-PROMPTS (ForHarshPeaks) | 02
   CloudSyncProgressWindow.axaml(.cs)         03 FFM-MEMELIB (cloud delta sync progress)
@@ -327,10 +366,12 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   SilentUiSoundsBootstrap.cs                 02 mini-map (test run plays no UI cues)
   S46_MergerCanvasTextTests.cs               04 UI-MERGERQUEUE (MERGECANVASTEXT_01 real merge: kept / clean / new text / wide output)
   MergerMusicSmokeApp.cs                     04 UI-MERGERQUEUE (MERGERREADYSHOW_01, MERGECANVASTEXT_01 preview) | 04 UI-MUSICWIZARD (PARTHANDOVER_01) — desktop tier
-  VoiceLineShortener.cs                      10 SYS-LOCALVOICE | 04 UI-AICOMMENTARY (VOICESHORTEN_01)
+  VoiceLineShortener.cs                      10 SYS-LOCALVOICE | 04 UI-AICOMMENTARY (VOICESHORTEN_01, VOICEWORDS_01)
+  VoiceFitOrderTests.cs                      10 SYS-LOCALVOICE | 04 UI-AICOMMENTARY (VOICEFITORDER_01, VOICEWORDS_01, VOICESHORTEN_01)
   LocalVoiceDownloadWindow.cs                04 UI-AICOMMENTARY | 10 SYS-LOCALVOICE (VOICEASK_01)
   AiVoiceSwitchTests.cs                      04 UI-AICOMMENTARY | 10 SYS-LOCALVOICE (SPEAKIT_01)
   NarrationTests.cs                          10 SYS-LOCALVOICE | 02 AUD-VOICEOVER
+⚠ MergeVoiceTests.cs                         03 FFM-CAPTIONS | 02 AUD-VOICEOVER | 10 SYS-LOCALVOICE (decoded FFmpeg narration channel)
   AiVoicePrepTests.cs                        10 SYS-LOCALVOICE | 01 TL-CAPTIONS (VOICEPROMPT_01)
   LocalAiGpu.cs                              10 SYS-LOCALAIGPU (LOCALAIGPU_01)
   LocalAiDownloadWindow.cs                   10 SYS-LOCALAIGPU | 04 UI-AIZOOM (LOCALAIASK_01)
@@ -421,6 +462,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   TimelineReorder.cs                         04
   UiStateStore.cs                            05
   UpdateToastWindow.axaml.cs                 04 UI-SETTINGS-ABOUT | 09 SYS-AUTOUPDATE
+  VideoMergerWindow.CaptionGuard.cs          04 UI-MERGERQUEUE (MERGECAPWIPE_01)
 ⚠ VideoMergerWindow.ClipActions.cs           01 04
 ⚠ VideoMergerWindow.EdlPreview.cs            01 02 03 04
 ⚠ VideoMergerWindow.Effects.cs               01 04
@@ -445,6 +487,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
 ⚠ PreviewSpeedGovernor.cs                    02 AUD-PREVIEWSYNC (PREVIEWSPEED_01) | 01
 ⚠ PreviewTimeMap.cs                          02 AUD-PREVIEWSYNC (PREVIEWLAYERS_01) | 01
   S39_S43_EveryScreenPreviewsEveryLayerTests.cs  README GOV-AVGATE | 02 AUD-PREVIEWSYNC
+  S15_S20_SpeedEditorAndMemeTests.cs          README GOV-AVGATE | 02 AUD-PREVIEWSYNC | 01 TL-OUTPUTTIMELINE
   Screens.cs (AvRegression Infrastructure)   README GOV-AVGATE | 02 AUD-PREVIEWSYNC
 ⚠ VoiceOverWindow.axaml.cs                   01 02
 ⚠ VoiceOverWindow.RecordingState.cs          01 02 04 (VOREC_01..03)
@@ -535,13 +578,14 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   ProtectedWorkerStage.cs                    09 SYS-UPGRADE-TRUST (WORKERSTAGE_01)
   CommentaryPersonality.cs                   01 TL-CAPTIONS | 04 UI-AICOMMENTARY (COMMENTARYMIX_01, TACTICAL_01..03)
   AiCommentaryOptionsViewModel.cs            04 UI-AICOMMENTARY (COMMENTARYUI_02) | 01 TL-CAPTIONS
-  CommentaryPersonalityTests.cs              04 UI-AICOMMENTARY | 01 TL-CAPTIONS
+  CommentaryPersonalityTests.cs              04 UI-AICOMMENTARY | 01 TL-CAPTIONS | 10 SYS-AIEDITORIAL (AISTYLEPICK_01)
   CaptionLookTests.cs                        01 TL-CAPTIONS (CAPTIONPLACE_01, CAPTIONLOOK_01, CAPTIONSIZE_01, CAPTIONRTL_01)
   UpgradeInstallWorker.cs                    09 SYS-UPGRADE | SYS-UPGRADEUX
   UpgradeChannel.cs                          09 SYS-UPGRADE | SYS-UPGRADEUX
   InstallDiscovery.cs                        09 SYS-UPGRADE | SYS-UPGRADEUX
   UpgradeProgress.cs                         09 SYS-UPGRADEUX
-  UpgradeBrokerHost.cs                       09 SYS-UPGRADEUX
+  UpgradeBrokerHost.cs                       09 SYS-UPGRADEUX | 08 COMP-ROOT (UISTA_01)
+  StaUiThread.cs                             08 COMP-ROOT (UISTA_01)
   UpgradeFinishedNotice.cs                   09 SYS-UPGRADEUX
   UpgradeProgressWindow.axaml(.cs)           09 SYS-UPGRADEUX
   UpgradeProgressViewModel.cs                09 SYS-UPGRADEUX
@@ -653,7 +697,11 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   MainWindow.HudToggles.cs                   04 UI-GRANULAR (HUDELEMENTS_01 hover, pane visibility, recovery map)
   CropToolWindow.ProfileKind.cs              04 UI-GRANULAR (HUDELEMENTS_01 NEW BLANK, game type)
   HudElementsTests.cs                        01 TL-PORTRAIT | 06 PROJ-SCHEMA (HUDELEMENTS_01)
-  HudSwitchboardTests.cs                     04 UI-GRANULAR (HUDELEMENTS_01, HUDREMEMBER_01)
+  HudSwitchboardTests.cs                     04 UI-GRANULAR (HUDELEMENTS_01, HUDREMEMBER_01, TEAMAUTO_01)
+⚠ TeammateHpDetector.cs                     01 TL-TEAMAUTO | 04 UI-GRANULAR (TEAMAUTO_01 Classify, DetectAsync)
+  TeammateScanCache.cs                       01 TL-TEAMAUTO | 05 SYS-STORAGE-TABLE (TEAMAUTO_01 per-video result cache)
+⚠ MainWindow.TeammatesAuto.cs               04 UI-GRANULAR | 01 TL-TEAMAUTO (TEAMAUTO_01 scan on video load)
+  TeammateHpDetectorTests.cs                 01 TL-TEAMAUTO (TEAMAUTO_01)
   ShareCover.cs                              03 FFM-SCRAPER (SHARECOVER_01)
   ShareCoverTests.cs                         03 FFM-SCRAPER (SHARECOVER_01)
   MainWindow.FinalLayout.cs                  04 UI-GRANULAR (FINALLAYOUT_01)
@@ -733,6 +781,7 @@ HUDPLATE_01                                  04 UI-GRANULAR   [PhoneFrameMockup.
 HUDSNAPSETTING_01                            04 UI-GRANULAR | 05   [AppSettings.ShowHudSnapshots]
 HUDELEMENTS_01                               04 UI-GRANULAR | 01 TL-PORTRAIT | 06 PROJ-SCHEMA   [HudElements.cs, MainViewModel.Hud.cs]
 HUDREMEMBER_01                               04 UI-GRANULAR | 05 SYS-SETTINGSSCHEMA   [HudChoiceMemory.cs, DefaultValues.HudElementDefaults]
+TEAMAUTO_01                                  04 UI-GRANULAR | 01 TL-TEAMAUTO | 05 SYS-STORAGE-TABLE | 05 SYS-SETTINGSSCHEMA   [TeammateHpDetector.cs, TeammateScanCache.cs, MainWindow.TeammatesAuto.cs, DefaultValues.TeammatesAuto]
 SHARECOVER_01                                03 FFM-SCRAPER
 MEMEFLOW_01                                 04 UI-MEMEFLOW | 06 PROJ-SCHEMA | 07 UNDO-MIGRATION
 MEMEMODEPREF_01                             04 UI-MEMEFLOW | 05 SYS-STORAGE-TABLE
@@ -1192,7 +1241,7 @@ VoiceRecorder                                02 AUD-VOICEOVER
 VoiceCaptureSession                          02 AUD-VOICEOVER
 IVoiceCaptureSession                         02 AUD-VOICEOVER
 VOCAPTURE_01                                 02 AUD-VOICEOVER
-VOCAPTURE_02                                 02 AUD-VOICEOVER
+VOCAPTURE_02                                 02 AUD-VOICEOVER [VoiceCaptureSession.FinalizeRecordingAsync, PostThenComplete, VoiceCaptureSessionTests, VoiceOverApplyTests]
 VOASYNC_02                                   02 AUD-VOICEOVER
 VORECOVERY_01                                02 AUD-VOICEOVER | 05 SYS-WRITEORDER (WRITEORDER_03)
 MICHEALTH_02                                 02 AUD-VOICEOVER | 06 PROJ-AOTPOLICY
@@ -1585,6 +1634,8 @@ FREEZEMUSIC_01                               02 AUD-FREEZESFX
 MusicDipChains                               02 AUD-FREEZESFX
 PREVIEWSPEED_01                              02 AUD-PREVIEWSYNC
 PREVIEWSPEED_02                              02 AUD-PREVIEWSYNC
+PREVIEWSPEED_03                              02 AUD-PREVIEWSYNC
+VOPEAKSDISPATCH_01                           02 AUD-VOICEOVER
 MUSICSYNC_03                                 02 AUD-PREVIEWSYNC
 EditorPreviewLayers                          02 AUD-PREVIEWSYNC
 MusicBedPreviewPlayer                        02 AUD-PREVIEWSYNC
@@ -2125,7 +2176,11 @@ LOCALVOICE_01                                10 SYS-LOCALVOICE   [EnglishG2P, Ko
 VOICEPROMPT_01                               10 SYS-LOCALVOICE | 01 TL-CAPTIONS   [AiCommentaryPrompts.SchemaFor, CommentaryRequest.ForVoice]
 ORTINT64_01                                  10 SYS-LOCALVOICE   [OrtTensorInput, OrtSession.Run]
 LOCALVOICEPACK_01                            10 SYS-LOCALVOICE | 09 DIST-LOCALAIPACK | 05 SYS-STORAGE-TABLE   [LocalVoicePack, LocalVoicePackService]
-VOICENAN_01                                  10 SYS-LOCALVOICE   [KokoroSynthesizer.NonFiniteTag]
+VOICENAN_01                                  10 SYS-LOCALVOICE   [KokoroSynthesizer.NonFiniteTag, KokoroSynthesizer.Retries]
+VOICEDELIVERY_01                             10 SYS-LOCALVOICE | 02 AUD-VOICEOVER   [KokoroSynthesizer.PauseSegments, TrimSilence, DeliveryTag]
+VOICEG2P_02                                  10 SYS-LOCALVOICE | 01 TL-CAPTIONS   [EnglishG2P.Stress, EnglishG2P.RulesTag, PhonemizedText.Stressed]
+VOICEWORDS_01                                10 SYS-LOCALVOICE | 10 SYS-AIEDITORIAL | 04 UI-AICOMMENTARY   [SpokenWords, VoiceLineShortener.MeasuredRate, TooLongToSay]
+VOICEFITORDER_01                             10 SYS-LOCALVOICE | 02 AUD-VOICEOVER   [NarrationFit.Decide, NarrationFit.BreathSec, NarrationFit.WordsFirstTag]
 LOCALAIRUNTIME_01                            10 SYS-LOCALVOICE | 10 SYS-LOCALAI   [LocalAiRuntimeHost]
 NARRATION_01                                 10 SYS-LOCALVOICE | 01 TL-CAPTIONS   [NarrationService, CaptionTrack.Voice]
 NARRATIONFIT_01                              10 SYS-LOCALVOICE   [NarrationFit]
@@ -2142,6 +2197,11 @@ MEMEDUP_01                                   03 FFM-MEMELIB   [MemeDuplicates]
 NARRATIONPREVIEW_01                          10 SYS-LOCALVOICE   [Services.NarrationPreview]
 MERGEVOICE_01                                10 SYS-LOCALVOICE | 04 UI-AICOMMENTARY   [MergerWorker.Narrate, MergeNarrationFilters]
 NARRATIONPREVIEWDIP_01                       10 SYS-LOCALVOICE §10.6 | 02 AUD-PREVIEWSYNC (PREVIEWLAYERS_01)   [deliberate: no game dip in Speed Editor / Merger live previews]
+UISTA_01                                     08 COMP-ROOT | 09 SYS-UPGRADEUX   [Services.StaUiThread.Run, Program.RunUiAsync, UpgradeBrokerHost]
+VIRALCOPY_01                                 04 (AIVIRAL_HONEST_01)   [FinishedDialogWindow.CopyViralTextAsync]
+SHAREUPLOAD_01                               04 (ATTRIBUTION_01)   [FinishedDialogWindow.ShareTarget]
+VIRALCONTINUE_01                             04 (AIVIRAL_HONEST_01)   [FinishedDialogWindow.OfferContinue, OnViralContinueClicked]
+MERGEOFFERROW_01                             04 (NEWVIDEOGUARD_01 bullet) | 05 SYS-RECOVERY (MERGESESSIONVIDEOS_01)   [FinishedDialogWindow.MergerOfferLabel, own row under NEXT STEPS]
 MERGERREADYSHOW_01                           04 UI-MERGERQUEUE | 05 SYS-RECOVERY (MERGESESSIONVIDEOS_01)   [VideoMergerWindow.ShowClipsAddedBeforePreviewReady, EnsureEdlLoaded]
 PARTHANDOVER_01                              04 UI-MUSICWIZARD   [MusicWizardWindow.HandAuditionToVideoWhenHeard]
 MERGECANVASTEXT_01                           04 UI-MERGERQUEUE | 03 (merge graph)   [MergerCanvasText, MergerWorker.ReplacementCanvasText, VideoMergerWindow.CanvasText.cs]
@@ -2162,6 +2222,55 @@ AIPCTRACK_01                                 10 SYS-AIINTEG
 AICOMMBIGPARTS_01                            10 SYS-AIINTEG
 CHATGPTAPPROVAL_01                           10 SYS-AIINTEG
 AICLAUDEPLAN_01                              10 SYS-AIINTEG
+AISUBPLAN_01                                 10 SYS-AISUBPLAN | 04 UI-AIEASE
+AICLIBRIDGE_01                               10 SYS-AISUBPLAN
+AIFALLBACK_01                                10 SYS-AISUBPLAN
+AISWITCH_01                                  10 SYS-AISUBPLAN | 04 UI-AIEASE
+AICHOOSER_02                                 04 UI-AIEASE   [AiConnectWindows.cs]
+AICLIPATH_01                                 10 SYS-AISUBPLAN   [AiCliBridge.cs]
+AICLIPICTURES_01                             10 SYS-AISUBPLAN   [AiCliBridge.cs, AiSubscriptionBridgeTests.cs]
+AICLISIGNIN_01                               10 SYS-AISUBPLAN | 04 UI-AIEASE   [AiCliBridge.cs, AiConnectWindows.cs]
+AIPREFLIGHTBUSY_01                           10 SYS-AISUBPLAN   [AiPreflight.cs]
+AIAUDIT_12                                   10 SYS-AIPROGRESS | 04 UI-AIPROGRESS
+AIPROGRESSBAR_01                             10 SYS-AIPROGRESS | 04 UI-AIPROGRESS   [AiProgress.cs, AiProgressPanel.cs]
+AIAUDIT_13                                   10 SYS-AIAUDIT13 | 04 UI-AIAUDIT13   [AiConnectWindows.cs, AiSetupWizardWindow.axaml.cs, AiModeWindow.cs, SettingsWindow.AiTracking.cs, AiUsageMeter.cs, AiCostEstimator.cs]
+AICHOOSER_03 / AIFIRSTKEY_01 / AICONNECTTRUE_01 / AINOMODEGATE_01 / AIPLANTEXT_01   10 SYS-AIAUDIT13 | 04 UI-AIEASE
+SETAIONEROW_01 / AISESSIONLINE_01 / AIGOOGLEFREECOST_01 / AIMERGERETRY_01 / AICAPTIONINTRO_01 / AIREWRITENOTICE_01 / AIZOOMWHAT_01 / AISTORYREUSE_01   10 SYS-AIAUDIT13 | 04 UI-AIAUDIT13
+AICOMMREUSE_01 / AICOMMBENCH_01              10 SYS-AICOMMREUSE | 05 SYS-STORAGE-TABLE | 03 FFM-LIBAVFRAME | 04 UI-AICOMMENTARY | 01 TL-CAPTIONS   [CommentaryEvidence.cs, CommentaryService.cs, GranularSpeedEditorWindow.AiCommentary.cs (LastCommentaryKey), CommentaryReuseTests.cs, CommentaryBenchmarkTests.cs]
+AISTORYWHOLE_01                              10 SYS-AICOMMWHOLE | 01 TL-CAPTIONS | 04 UI-AICOMMENTARY   [CommentaryStory.cs, CommentaryService.cs, GranularSpeedEditorWindow.AiCommentary.cs]
+AICOMMPROFILE_01                             10 SYS-AICOMMWHOLE | 01 TL-CAPTIONS | 04 UI-AICOMMENTARY | 06 PROJ-SCHEMA   [CaptionModel.cs, CaptionTrackJson.cs, AiCommentaryOptionsViewModel.cs]
+AICAPTIONREVIEW_01 / AIREVIEWPRON_01         04 UI-AICOMMENTARY | 10 SYS-AICOMMWHOLE | 07 UNDO-MIGRATION   [AiCaptionReviewWindow.cs, CaptionReviewEdits.cs, VoicePronunciationHints.cs]
+AIICON_01                                    04 UI-AIPROGRESS   [AvaloniaApp.axaml]
+AICHOOSERMOVE_01                             04 UI-AIPROGRESS   [AiChooserButton.cs, AiZoomStartWindow.cs, AiCommentaryDialogWindow.axaml]
+AITIMEFMT_01                                 10 SYS-AIPROGRESS   [AiHttpHelper.cs]
+AITRACE_04                                   10 SYS-AIPROGRESS   [AiDiagnostics.cs, AiCliBridge.cs]
+AIPLANCOST_01                                10 SYS-AIPROGRESS   [AiCostEstimator.cs, AiUsageMeter.cs]
+AIPLANCHECK_01                               10 SYS-AIPROGRESS   [AiCliBridge.cs, AiPreflight.cs]
+AIFALLBACKJOB_01                             10 SYS-AIPROGRESS   [AiFallback.cs#JobState]
+AICAPFALLOVER_01 / AICAPWATCH_01 / AICAPLEDGER_01 / AIACCOUNTS_01 / AIRANK_01 / AICLAUDEACCOUNTS_01 / AIREADYCHECK_01 / AIREADYPROBE_01 / AIJOBSTEPS_01   10 SYS-AICAPFALLOVER | 04 UI-AIEASE | 05 SYS-STORAGE-TABLE   [AiLimits.cs, AiConnections.cs, AiReadiness.cs, AiJobSteps.cs, AiFallback.cs, AiCliBridge.cs, AiAccountsWindow.cs, SettingsWindow.AiStatus.cs]
+AISETUPONE_01                                10 SYS-AIPROGRESS | 04 UI-AIEASE   [AiConnectWindows.cs, AiSetupWizardWindow.axaml.cs, AiProviderSwitch.cs]
+AIMERGESETUP_01                              04 UI-MERGER-KILLS | 10 SYS-AIPROGRESS   [VideoMergerWindow.Effects.cs]
+WANDPLANTIME_01                              10 SYS-AIPROGRESS   [GeminiHudDetectionService.cs]
+WANDREASON_01                                10 SYS-AIPROGRESS   [HudDetectionCoordinator.cs]
+WANDCACHE_01                                 10 SYS-AIPROGRESS   [GeminiHudDetectionService.cs, AiHudResultCache.cs, CropToolWindow.MagicWand.cs]
+AIMUSICCHOICE_01                             10 SYS-AIPROGRESS   [MusicWizardWindow.AiAutoFit.cs]
+AIVIRALCACHE_01                              10 SYS-AIPROGRESS   [AiViralPostService.cs, ViralPostViewModel.cs]
+AISTORY_01                                   10 SYS-AIINTEG | 04 UI-AICOMMENTARY   [CommentaryStory.cs]
+AIPACING_01                                  10 SYS-AIINTEG (selection superseded by SYS-AIEDITORIAL)   [CommentaryPacing.cs, CommentaryEditorial.cs]
+VOICEGAP_01                                  10 SYS-LOCALVOICE | 01 TL-CAPTIONS | 02 AUD-VOICEOVER | 06 PROJ-SCHEMA [CaptionLine.LimitVoiceToLine, NarrationSlot.BudgetSec, VoiceFitOrderTests, LocalVoiceModelTests]
+AIRECOVERYGAP_01                             10 SYS-AIEDITORIAL | 01 TL-CAPTIONS | 02 AUD-VOICEOVER | 04 UI-AICOMMENTARY [CommentaryEditorial.FindSlot, CommentaryTimingTests]
+AIEDITORIAL_01                               10 SYS-AIEDITORIAL | 01 TL-CAPTIONS | 04 UI-AICOMMENTARY | 02   [CommentaryEditorial.cs (SetupLinkReachSec), CommentaryService.cs, CommentaryStory.cs StoryHighlight.Explains]
+AIQUIET_01                                   10 SYS-AIEDITORIAL | 04 UI-AICOMMENTARY   [CommentaryEditorial.UneventfulOutSecBefore]
+AISTYLEPICK_01                               10 SYS-AIEDITORIAL | 01 TL-CAPTIONS | 04 UI-AICOMMENTARY   [CommentaryEditorial.Affinity, DescribeFocus]
+AISOUNDGAP_01                                10 SYS-AIEDITORIAL | 02 | 03 FFM-LIBAVPROBE   [CommentarySound.cs (Detect, Classify, UnknownSoundNote), CommentaryService.TryParseCandidates]
+AIREWRITEPICK_01                             10 SYS-AIEDITORIAL | 01 TL-CAPTIONS | 04 UI-AICOMMENTARY   [CommentaryEditorial.PickRewrite, GranularSpeedEditorWindow.CaptionsLane.cs]
+AIPLANSPEED_01                               10 SYS-AIINTEG   [CommentaryService.cs]
+VOICEVOLUME_01                               02 | 04 UI-AICOMMENTARY   [CaptionModel.cs, NarrationBuilder.cs, GranularSpeedEditorWindow.VoiceVolume.cs]
+AIMERGEWHOLE_01                              04 UI-AICOMMENTARY   [GranularSpeedEditorWindow.AiCommentary.cs]
+MERGECAPWIPE_01                              04 UI-MERGERQUEUE   [VideoMergerWindow.CaptionGuard.cs]
+MERGENOHUD_01                                04 UI-GRANULAR (FINALLAYOUT_01)   [GranularSpeedEditorWindow.axaml.cs]
+AICLICONSENT_01                              10 SYS-AISUBPLAN
+AITOOLUPDATE_01                              10 SYS-AISUBPLAN
 AICLOUDGATE_01                               10 SYS-AIINTEG
 AIBUSYFALLBACK_01                            10 SYS-AIINTEG
 AIPREFLIGHTSESSION_01                        10 SYS-AIINTEG

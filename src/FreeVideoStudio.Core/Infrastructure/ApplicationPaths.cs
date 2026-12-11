@@ -65,11 +65,19 @@ public sealed class ApplicationPaths
 
     public string VoiceCacheDirectory => Path.Combine(IsProductionDefault ? TempDirectory : PreferencesDirectory, "cache", "voice");
 
+    public string HudScanCacheDirectory => Path.Combine(IsProductionDefault ? TempDirectory : PreferencesDirectory, "cache", "hud");
+
     public string LocalAiDirectory => Path.Combine(ProgramDataRoot, "LocalAi");
 
     public string InstallerReportFile => Path.Combine(TempDirectory, "FreeVideoStudio_Install_Report.txt");
 
     public string UiStateDirectory => Path.Combine(PreferencesDirectory, "uistate");
+
+    public string AiAccountsDirectory => Path.Combine(PreferencesDirectory, "ai-accounts");
+
+    public string AiJobStepsDirectory => Path.Combine(PreferencesDirectory, "ai-jobs");
+
+    public string AiLimitsFile => Path.Combine(PreferencesDirectory, "ai-limits.txt");
 
     public static string LegacyRoamingUiStateDirectory => Path.Combine(
         AppDataPaths.AppDataDir, "Settings");

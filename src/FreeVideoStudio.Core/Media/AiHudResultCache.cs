@@ -37,6 +37,22 @@ public sealed class AiHudResultCache
         lock (_gate) return _entries.TryGetValue(key, out result);
     }
 
+    public int RemoveSource(string sourceFingerprint)
+    {
+        lock (_gate)
+        {
+            var gone = new List<AiHudCacheKey>();
+            foreach (AiHudCacheKey key in _entries.Keys)
+                if (string.Equals(key.SourceFingerprint, sourceFingerprint, StringComparison.Ordinal)) gone.Add(key);
+            foreach (AiHudCacheKey key in gone)
+            {
+                _entries.Remove(key);
+                _order.Remove(key);
+            }
+            return gone.Count;
+        }
+    }
+
     public void Store(AiHudCacheKey key, AiHudDetectionResult result)
     {
         ArgumentNullException.ThrowIfNull(result);

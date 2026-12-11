@@ -1,5 +1,8 @@
 ﻿using FreeVideoStudio.App.Infrastructure;
+using FreeVideoStudio.App;
+using FreeVideoStudio.App.Services;
 using FreeVideoStudio.Core.Editing;
+using FreeVideoStudio.Core.Infrastructure;
 using FreeVideoStudio.Core.Media;
 using Xunit;
 using MemePlacement = FreeVideoStudio.Core.Media.MemePlacement;
@@ -10,24 +13,6 @@ namespace FreeVideoStudio.AvRegression.Tests;
 public sealed class S15_S20_SpeedEditorAndMemeTests
 {
     private const double Trim = 2.0;
-
-    private static async Task DriveSpeedAsync(PlayerRig p, GranularEditSession s, int ms, List<(double Pos, double Speed)> log)
-    {
-        double current = -1;
-        var until = DateTime.UtcNow.AddMilliseconds(ms);
-        while (DateTime.UtcNow < until)
-        {
-            double rel = (p.Ipc.CurrentTime - Trim) * 1000;
-            double want = s.SpeedAt(rel);
-            if (Math.Abs(want - current) > 1e-6)
-            {
-                _ = p.Ipc.SetPropertyAsync("speed", Math.Max(0.01, want).ToString("0.0###", System.Globalization.CultureInfo.InvariantCulture));
-                current = want;
-                log.Add((p.Ipc.CurrentTime, want));
-            }
-            await Task.Delay(16);
-        }
-    }
 
     [Fact, Trait("Tier", "Quick")]
     public async Task S15_PlayAcrossSlowFastNormalBlocks_PreviewAndExport()
@@ -42,19 +27,40 @@ public sealed class S15_S20_SpeedEditorAndMemeTests
         await using (var p = PlayerRig.Create())
         {
             await p.LoadAsync(clip.Path, Trim + 1.0);
+            using var governor = new PreviewSpeedGovernor();
+            governor.UseSchedule(s.Segments, s.BaseSpeed, s.TrimStartMs);
+            governor.Follow(p.Ipc);
+            var timeline = GranularSpeedEditorWindow.EditorPreviewTimeline(s, (s.TrimEndMs - s.TrimStartMs) / 1000, new EditorTimelineCache());
+            var outputAt = GranularSpeedEditorWindow.EditorPreviewTimeMapper(timeline, s.TrimStartMs);
             await p.PlayAsync();
-            var log = new List<(double, double)>();
             double from = p.Probe.NowMs;
-            await DriveSpeedAsync(p, s, 3600, log);
-            p.Probe.Check("play across speed blocks", from, p.Probe.NowMs, speed: double.NaN);
-            Av.True("speed changed at every block boundary", log.Count >= 4, $"{log.Count} speed changes");
-            var samples = p.Probe.Samples(from, p.Probe.NowMs).Where(x => !x.Paused).ToArray();
-            foreach (var seg in s.Segments.Select(x => (Start: Trim + x.StartMs / 1000, End: Trim + x.EndMs / 1000, x.Speed)).Append((Start: Trim + 3.5, End: Trim + 5.0, Speed: s.BaseSpeed)))
+            double finalBoundary = Trim + s.Segments[^1].EndMs / 1000;
+            var ticks = new List<string>();
+            while (p.Probe.NowMs - from < 3600 || (p.Ipc.CurrentTime < finalBoundary + 1 && p.Probe.NowMs - from < 10000))
+            {
+                double pos = p.Ipc.CurrentTime;
+                _ = governor.ApplyAt(p.Ipc, pos, !p.Ipc.IsPaused && !p.Ipc.IsSeeking, outputAt(pos));
+                ticks.Add($"tick {p.Probe.NowMs - from:0.0}ms source={pos:0.000} output={outputAt(pos):0.000} scheduled={governor.SpeedAtAbsoluteMs(pos * 1000):0.0#} sent={governor.LastSent:0.0###} servo={governor.ServoFactor:0.00} drift={governor.PictureDriftSec * 1000:+0;-0}ms dropped={p.Ipc.GetPropertyString("frame-drop-count")} avsync={p.Ipc.GetPropertyString("avsync")}");
+                await Task.Delay(50);
+            }
+            double end = p.Probe.NowMs;
+            string? backend = p.Ipc.GetPropertyString("current-ao");
+            var samples = p.Probe.Samples(from, end).Where(x => !x.Paused).ToArray();
+            string trace = Path.Combine(Repo.WorkDir("S15"), "speed-blocks.txt");
+            BoundedLogFile.WriteLines(trace, samples.Select(x => $"{x.WallMs - from:0.0}ms source={x.Pos:0.000} output={outputAt(x.Pos):0.000}")
+                .Prepend($"requested={PlayerRig.SelectedAudioOutput} picture={backend}").Concat(ticks));
+            Av.True("picture uses the selected audio output", PlayerRig.SelectedAudioOutput.Split(',').Contains(backend), $"current-ao={backend}");
+            p.Probe.Check("play across speed blocks", from, end, speed: double.NaN);
+            foreach (var seg in s.Segments.Select(x => (Start: Trim + x.StartMs / 1000, End: Trim + x.EndMs / 1000, x.Speed))
+                .Append((Start: Trim + 3.5, End: Trim + 5.0, Speed: s.BaseSpeed))
+                .Append((Start: finalBoundary, End: finalBoundary + 1, Speed: s.BaseSpeed)))
             {
                 var inside = samples.Where(x => x.Pos > seg.Start + 0.15 && x.Pos < seg.End - 0.15).ToArray();
-                if (inside.Length < 10) continue;
+                Av.True($"playback crossed the {seg.Speed:0.0#}x block at {seg.Start:0.0}s", inside.Length >= 10, $"{inside.Length} samples");
                 double rate = (inside[^1].Pos - inside[0].Pos) / ((inside[^1].WallMs - inside[0].WallMs) / 1000);
-                Av.Near($"playhead speed inside the {seg.Speed:0.0#}x block at {seg.Start:0.0}s", seg.Speed, rate, seg.Speed * Budget.RateTolerance);
+                Av.True($"playhead speed inside the {seg.Speed:0.0#}x block at {seg.Start:0.0}s",
+                    Math.Abs(rate - seg.Speed) <= seg.Speed * Budget.RateTolerance,
+                    $"measured {rate:0.000}x, tolerance ±{Budget.RateTolerance:P0} — trace {ExportRig.Rel(trace)}");
             }
         }
 

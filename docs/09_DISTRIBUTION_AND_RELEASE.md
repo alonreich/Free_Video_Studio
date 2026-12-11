@@ -419,6 +419,7 @@ installer, upgrade path, signing story.
   workflow (a hosted runner has no prior install, UAC is off there): read the logs once.
 
 ## 3h. The Optional Local AI Pack  {#DIST-LOCALAIPACK}
+The SmolVLM2 commentary trial in 10 SYS-AICOMMREUSE §16.6 uses a separate temporary developer runtime. Its weights and binaries have no pack manifest, installer payload or user download. The existing Local AI and AI Voice real-model gates retain their own pack checks.
 * **`LOCALAIPACK_01`.** The Local AI pack (`10` SYS-LOCALAI) is NOT part of the installer, the smart update or the program: North Star #1 and NODROPPER_01 stand. The user downloads it on purpose (Smart Zoom asks when the free PC choice needs it, or Settings › AI), and only on a PC with a dedicated graphics card (`10` SYS-LOCALAIGPU). **Status:** published 2026-11-30 as the pre-release `localai-v1` (4 files, 113,210,571 bytes); `Released = true`.
 * **Where it is published:** the GitHub release `localai-v1` of this repository, created as a **pre-release** so `/releases/latest` (the app's update channel, SETNOBETA_01) can never pick it up. A new pack = a new tag (`localai-v2`) and `LocalAiPackManifest.PackVersion` / `ReleaseTag` bumped together; old packs stay downloadable for older app versions.
 * **Pinning:** the program carries every file's URL, byte length and SHA-256 (`LocalAiPackFiles.cs`, generated). A file whose bytes differ is deleted and nothing is installed; the installed copy is re-checked before each use. Replacing an asset on the release therefore breaks the pin on purpose — publish a new tag instead.
@@ -803,6 +804,8 @@ had no starter memes or songs:
 * Tests: `AvFriendlyBehaviourTests.CfaSafe01_*`.
 
 ### No silent moment during install or update  {#SYS-UPGRADEUX}
+
+* The update window host starts its Avalonia lifetime through `StaUiThread.Run` like the main app (08 COMP-ROOT UISTA_01).
 
 Every bullet below is display-only. None of them changes the protocol, the journals, the order of
 steps, the gates, or whether a failure rolls back.

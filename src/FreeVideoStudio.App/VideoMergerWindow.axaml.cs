@@ -406,6 +406,7 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
         ScheduleTimelineRebuild();
 
         PublishQueueToProject();
+        GuardCaptionsAfterQueueChange();
     }
 
     private void PublishQueueToProject()
