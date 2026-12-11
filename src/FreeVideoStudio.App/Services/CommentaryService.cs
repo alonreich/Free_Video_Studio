@@ -45,7 +45,7 @@ public sealed record CommentaryRequest(
     public CaptionTone EffectiveTone => Personality?.Normalized().DominantTone ?? Tone;
 }
 
-public sealed record CommentaryResult(CaptionTrack Track, int FailedChunks, int TotalChunks, string? ContextNote = null);
+public sealed record CommentaryResult(CaptionTrack Track, int FailedChunks, int TotalChunks, string? ContextNote = null, CommentaryOutcome? Outcome = null);
 
 public sealed class CommentaryCancelledException : OperationCanceledException
 {
@@ -211,6 +211,7 @@ public static class CommentaryService
         var rawLines = new List<CaptionLine>();
         var rawCandidates = new List<MomentCandidate>();
         var partSound = new SoundEvidence?[chunks.Count];
+        var partUnsure = new int[chunks.Count];
         int lineIdCounter = 1;
         int failed = 0;
         string vendorName = request.Vendor switch { AiVendor.Anthropic => "Claude", AiVendor.OpenAI => "OpenAI", _ => "Gemini" };
@@ -231,6 +232,10 @@ public static class CommentaryService
                 ? CommentaryEditorial.Decide(candidates, context, personality.Chattiness)
                 : CommentaryEditorial.PickRewrite(candidates, context);
             LogDecision(decision, context, meta, consoleLog);
+            int fitsWithoutVoice = request.RewriteOf == null && request.ForVoice && decision.Kept.Count == 0 && candidates.Count > 0
+                ? CommentaryEditorial.Decide(candidates, context with { ForVoice = false }, personality.Chattiness).Kept.Count
+                : 0;
+            var outcome = new CommentaryOutcome(rawLines.Count + partUnsure.Sum(), partUnsure.Sum(), decision.LeftOut.Select(l => l.Reason).ToList(), fitsWithoutVoice, request.ForVoice);
             foreach (var merged in rawLines.Where(l => candidates.All(c => c.Line.Id != l.Id)))
                 consoleLog?.Invoke(FormattableString.Invariant($"Commentary: left out \"{merged.Text}\" (proposed {merged.SourceStartSec:0.00}-{merged.SourceEndSec:0.00} s source): it overlaps another suggested line the AI was at least as sure about."));
             string? note = contextNote;
@@ -249,7 +254,8 @@ public static class CommentaryService
                 new CaptionTrack(request.Style, request.Position, request.EffectiveTone, request.Language, finalLines, request.Look, request.Size, Profile: request.Profile),
                 failed,
                 chunks.Count,
-                note);
+                note,
+                outcome);
         }
 
         var partLines = new List<CaptionLine>?[chunks.Count];
@@ -338,6 +344,12 @@ public static class CommentaryService
                         var measured = CommentarySound.Shift(await SoundAsync(plannedParts[i].Path, plannedParts[i].SourceStartSec, chunkDurSec, ct).ConfigureAwait(false), chunkStartSec);
                         partSound[i] = measured;
                         soundNotes = CommentarySound.DescribeForPrompt(measured, chunkStartSec, chunkEndSec);
+                        if (request.RewriteOf == null && CommentaryEditorial.DescribeWindows(
+                                EditorialContextFor(request, personality, story, examine.StartSec, measured), chunkStartSec, chunkEndSec) is { } windows)
+                        {
+                            soundNotes += " " + windows;
+                            consoleLog?.Invoke($"Commentary: part {i + 1}, told the AI: {windows} ({CommentaryEditorial.WindowTag})");
+                        }
                         consoleLog?.Invoke($"Commentary: part {i + 1} sound check on this PC: {measured.Source}, {measured.Protected.Count} stretch(es) of talking or sound to keep clear ({CommentarySound.Tag}).");
                     }
 
@@ -413,6 +425,7 @@ public static class CommentaryService
                     {
                         int before = chunkLines.Count;
                         chunkLines = chunkLines.Where(l => l.Line.Confidence >= TacticalMinConfidence).ToList();
+                        partUnsure[i] = before - chunkLines.Count;
                         if (chunkLines.Count < before)
                             consoleLog?.Invoke($"Commentary: part {i + 1}: {before - chunkLines.Count} unsure line(s) left out (TACTICAL_01).");
                     }

@@ -36,7 +36,7 @@ What people who use Free Video Studio read: plain-English notes about what chang
 
 - **Your Own Title On Merged Videos:** The Video Merger has a new NEW CANVAS TEXT switch. Turn it on to remove the old text at the top of every tall video, and type your own text to put there instead, or leave it empty for a clean top.
 
-- **AI Captions Tell The Story:** AI COMMENTARY sees the whole edit, including joined clips. It can wait for a quiet gap during a Fortnite escape or decision. Pick Fortnite, Other game or Everyday, change the style and review each line. On a Claude plan, lines now match the picture and arrive sooner.
+- **AI Captions Tell The Story:** AI COMMENTARY sees the whole edit, including joined clips. It can wait for a quiet gap during a Fortnite escape or decision. Pick a video type and style, then review each line. The AI now knows where a line can fit. If none fits, the app says why and what to try.
 
 - **Captions That Talk:** Choose a Female or Male English voice that runs on your graphics card. Set its volume in previews and exports. It pauses at … and can stress a highlighted word. New spoken captions stay within their chosen gap. If fewer words still won’t fit, the line stays on screen silently.
 

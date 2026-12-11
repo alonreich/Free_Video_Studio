@@ -8,7 +8,7 @@ namespace FreeVideoStudio.App.Services;
 
 internal static class AiHttpHelper
 {
-    private static readonly TimeSpan HeartbeatInterval = TimeSpan.FromSeconds(5);
+    internal static TimeSpan HeartbeatInterval { get; set; } = TimeSpan.FromSeconds(5);
 
     public static TimeSpan? ParseRetryAfter(HttpResponseMessage response)
     {
@@ -53,11 +53,7 @@ internal static class AiHttpHelper
         finally
         {
             try { stopHeartbeat.Cancel(); } catch (Exception ex) { CoreLogger.Swallowed(ex); }
-            if (heartbeat != null)
-            {
-                try { await heartbeat.ConfigureAwait(false); }
-                catch (OperationCanceledException) { }
-            }
+            if (heartbeat != null) await heartbeat.ConfigureAwait(false);
         }
     }
 
@@ -77,11 +73,7 @@ internal static class AiHttpHelper
         finally
         {
             try { stopHeartbeat.Cancel(); } catch (Exception ex) { CoreLogger.Swallowed(ex); }
-            if (heartbeat != null)
-            {
-                try { await heartbeat.ConfigureAwait(false); }
-                catch (OperationCanceledException ex) { CoreLogger.Swallowed(ex); }
-            }
+            if (heartbeat != null) await heartbeat.ConfigureAwait(false);
         }
     }
 
@@ -94,7 +86,7 @@ internal static class AiHttpHelper
     {
         while (!ct.IsCancellationRequested)
         {
-            await Task.Delay(HeartbeatInterval, ct).ConfigureAwait(false);
+            await Task.Delay(HeartbeatInterval, ct).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             if (!ct.IsCancellationRequested)
                 userLog($"{vendorDisplay} is still working on its answer… {sw.Elapsed.TotalSeconds:0}s so far (nothing is stuck; the AI company is thinking).");
         }

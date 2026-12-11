@@ -1846,7 +1846,7 @@ public partial class GranularSpeedEditorWindow
                     var (u, a) = EmitUsage();
                     await ErrorReporter.ShowAsync(this, "Could Not Follow the Target",
                         $"Could not follow the chosen target through this block.\n\n" +
-                        $"Try a block where the target is clearer, draw a tighter zoom box, or switch AI mode.\n\n{usage.PlainSummary()}", $"{u}\n{a}");
+                        $"Try a block where the target is clearer, draw a tighter zoom box, or switch AI mode.\n\n{usage.PlainSummary()}", usageDetail: $"{u}\n{a}");
                 }
                 break;
             }
@@ -1869,7 +1869,7 @@ public partial class GranularSpeedEditorWindow
             if (AiAccountFix.KindFor(ex.Kind) != AiFixKind.None)
                 retryAfterFix = await AiAccountFix.OfferAsync(this, ex, AiUsage.SubjectDiscovery);
             else
-                await ErrorReporter.ShowAsync(this, AiProviderErrorTitle(ex.Vendor, ex.Kind), $"{ex.Message}\n\n{usage.PlainSummary()}" + usage.ReferenceSuffix, $"{safeDetail}\n{u}\n{a}");
+                await ErrorReporter.ShowAsync(this, AiProviderErrorTitle(ex.Vendor, ex.Kind), $"{ex.Message}\n\n{usage.PlainSummary()}" + usage.ReferenceSuffix, safeDetail, $"{u}\n{a}");
         }
         catch (FreeVideoStudio.Core.LocalAi.OrtException ex)
         {
@@ -1892,7 +1892,7 @@ public partial class GranularSpeedEditorWindow
             if (overlay != null) overlay.IsVisible = false;
             var (u, a) = EmitUsage();
             await ErrorReporter.ShowAsync(this, "AI Zoom Error",
-                $"AI Zoom stopped:\n{trackingSession.Redact(discoverySession.Redact(ex.Message))}\n\n{usage.PlainSummary()}" + usage.ReferenceSuffix, $"{err}\n{u}\n{a}");
+                $"AI Zoom stopped:\n{trackingSession.Redact(discoverySession.Redact(ex.Message))}\n\n{usage.PlainSummary()}" + usage.ReferenceSuffix, err, $"{u}\n{a}");
         }
         finally
         {

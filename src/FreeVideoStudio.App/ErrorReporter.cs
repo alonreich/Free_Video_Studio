@@ -73,7 +73,16 @@ public static class ErrorReporter
             "The Gemini API key is invalid or unauthorized. Please verify your API key in Settings > AI Tracking."),
     };
 
-    public static async Task ShowAsync(Window? owner, string title, string message, string? rawDetail = null)
+    public static async Task ShowNoticeAsync(Window? owner, string title, string message, string? usageDetail = null)
+    {
+        RuntimeLog.Info(title.ToUpperInvariant(), message);
+        if (Dispatcher.UIThread.CheckAccess())
+            await ShowCoreAsync(owner, title, message, null, usageDetail, notice: true);
+        else
+            await Dispatcher.UIThread.InvokeAsync(() => ShowCoreAsync(owner, title, message, null, usageDetail, notice: true));
+    }
+
+    public static async Task ShowAsync(Window? owner, string title, string message, string? rawDetail = null, string? usageDetail = null)
     {
         string rootCause = ExtractRootCause(rawDetail);
         string explanation = TranslateCause(rawDetail, rootCause);
@@ -90,12 +99,12 @@ public static class ErrorReporter
 
         if (Dispatcher.UIThread.CheckAccess())
         {
-            await ShowCoreAsync(owner, title, fullMessage, rootCause);
+            await ShowCoreAsync(owner, title, fullMessage, rootCause, usageDetail);
         }
         else
         {
             await Dispatcher.UIThread.InvokeAsync(
-                () => ShowCoreAsync(owner, title, fullMessage, rootCause));
+                () => ShowCoreAsync(owner, title, fullMessage, rootCause, usageDetail));
         }
     }
 
@@ -145,7 +154,7 @@ public static class ErrorReporter
         ShowAsync(owner, title, message, rawDetail).Forget();
     }
 
-    private static async Task ShowCoreAsync(Window? owner, string title, string message, string? rootCause)
+    private static async Task ShowCoreAsync(Window? owner, string title, string message, string? rootCause, string? usageDetail = null, bool notice = false)
     {
         if (_dialogOpen)
         {
@@ -160,6 +169,8 @@ public static class ErrorReporter
             dlg.SetTitle(title);
             dlg.SetMessage(message);
             dlg.SetDetail(rootCause);
+            dlg.SetUsage(usageDetail);
+            if (notice) dlg.ShowAsNotice();
             dlg.SetLogPath(RuntimeLog.LogPath);
 
             if (owner != null && owner.IsVisible)

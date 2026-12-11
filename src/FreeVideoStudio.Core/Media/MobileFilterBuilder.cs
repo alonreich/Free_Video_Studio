@@ -1,4 +1,5 @@
-﻿using System.Text;
+﻿using FreeVideoStudio.Core.Editing;
+using System.Text;
 using System.Text.Json.Nodes;
 
 using FreeVideoStudio.Core.Infrastructure;
@@ -210,26 +211,15 @@ internal static class MobileFilterBuilderExtensions
         JsonNode? scaleNode = scalesObj != null ? LookupHelper(scalesObj, confKey) : null;
         if (scaleNode != null)
         {
-            double parsed;
-            try { parsed = (double)scaleNode!; }
-            catch (System.Exception swallowed)
-            {
-                try { parsed = Frac.FromString(scaleNode!.ToString()).ToDouble(); }
-                catch (System.Exception swallowed2)
-                {
-                parsed = double.NaN;
-                global::FreeVideoStudio.Core.Infrastructure.CoreLogger.Swallowed(swallowed2);
-                }
-                global::FreeVideoStudio.Core.Infrastructure.CoreLogger.Swallowed(swallowed);
-            }
+            bool readable = CropConfigJson.TryReadNumber(scaleNode, out double parsed);
 
-            if (double.IsFinite(parsed) && parsed > 0.0)
+            if (readable && parsed > 0.0)
             {
                 scale = parsed;
             }
             else
             {
-                CoreLogger.Info("EXPORT", $"Layer '{confKey}' has a non-positive or unreadable scale ('{scaleNode}'); using 1/1.");
+                CoreLogger.Warn("EXPORT", $"Layer '{confKey}' has a non-positive or unreadable scale ('{scaleNode}'); using 1/1.");
             }
         }
 
@@ -237,27 +227,26 @@ internal static class MobileFilterBuilderExtensions
         double posX = 0, posY = CoordinateConstants.UIPaddingTop;
         if (overlaysObj != null && LookupHelper(overlaysObj, ovKey) is JsonObject ov)
         {
-            try { posX = (double)ov["x"]!; } catch { try { posX = double.Parse(ov["x"]!.ToString()); } catch (System.Exception ex) { CoreLogger.Swallowed(ex); } }
-            try { posY = (double)ov["y"]!; } catch { try { posY = double.Parse(ov["y"]!.ToString()); } catch (System.Exception ex) { CoreLogger.Swallowed(ex); } }
+            posX = ReadNumberHelper(ov["x"], posX, confKey, "x position");
+            posY = ReadNumberHelper(ov["y"], posY, confKey, "y position");
         }
 
         var zOrdersObj = coords["z_orders"]?.AsObject();
         int z = 50;
         JsonNode? zNode = zOrdersObj != null ? LookupHelper(zOrdersObj, ovKey) : null;
-        if (zNode != null)
-        {
-            try { z = zNode.GetValue<int>(); }
-            catch
-            {
-                try { z = (int)System.Math.Round(double.Parse(zNode.ToString(), System.Globalization.CultureInfo.InvariantCulture)); }
-                catch (System.Exception ex) { CoreLogger.Swallowed(ex); }
-            }
-        }
+        if (zNode != null) z = (int)System.Math.Round(ReadNumberHelper(zNode, z, confKey, "layer order"));
 
         if (rect.Length >= 4 && rect[0] >= 1 && rect[1] >= 1)
         {
             list.Add(new MobileFilterBuilder.LayerSpec(name, confKey, rect, scale, (posX, posY), z));
         }
+    }
+
+    private static double ReadNumberHelper(JsonNode? node, double fallback, string confKey, string what)
+    {
+        if (CropConfigJson.TryReadNumber(node, out double value)) return value;
+        CoreLogger.Warn("EXPORT", $"Layer '{confKey}' has an unreadable {what} ('{node}'); using {fallback.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
+        return fallback;
     }
 
     private static JsonNode? LookupHelper(JsonObject section, string key)
@@ -278,7 +267,19 @@ internal static class MobileFilterBuilderExtensions
         if (sectionObj == null) return [0, 0, 0, 0];
         var node = LookupHelper(sectionObj, key);
         if (node is JsonArray arr && arr.Count >= 4)
-            return [arr[0]!.GetValue<int>(), arr[1]!.GetValue<int>(), arr[2]!.GetValue<int>(), arr[3]!.GetValue<int>()];
+        {
+            var rect = new int[4];
+            for (int i = 0; i < 4; i++)
+            {
+                if (!CropConfigJson.TryReadNumber(arr[i], out double value) || System.Math.Abs(value) > int.MaxValue)
+                {
+                    CoreLogger.Warn("EXPORT", $"Layer '{key}' has an unreadable crop ('{arr.ToJsonString()}'); leaving the layer out.");
+                    return [0, 0, 0, 0];
+                }
+                rect[i] = (int)System.Math.Round(value);
+            }
+            return rect;
+        }
         return [0, 0, 0, 0];
     }
 }

@@ -83,7 +83,7 @@ public static class CommentarySound
                 return here.Count == 0
                     ? "The sound check on this computer (you cannot hear it) found no distinct sound above the background. Quiet speech can be masked by steady noise."
                     : "A sound check on this computer (you cannot hear it) found talking or sounds that may matter at: " + string.Join(", ", here)
-                      + ". It cannot tell speech from noise, so treat these as likely talking: put lines in the gaps when you can.";
+                      + ". It cannot tell speech from noise, so treat these as likely talking and keep every line out of them.";
             default:
                 return null;
         }

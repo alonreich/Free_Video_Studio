@@ -506,7 +506,7 @@ public partial class GranularSpeedEditorWindow
             var generatedTrack = result.Track;
             _aiCommentaryRunning = false;
             RuntimeLog.Info("AiCommentary",
-                $"Run finished: {generatedTrack.Lines?.Count ?? 0} caption line(s), {result.FailedChunks} of {result.TotalChunks} part(s) failed. Waiting for ACCEPT & APPLY.");
+                $"Run finished: {generatedTrack.Lines?.Count ?? 0} caption line(s), {result.FailedChunks} of {result.TotalChunks} part(s) failed. {(generatedTrack.Lines is { Count: > 0 } ? "Waiting for ACCEPT & APPLY." : $"The AI suggested {result.Outcome?.Suggested ?? 0}; nothing to review ({CommentaryOutcome.Tag}).")}");
 
             if (overlay != null) overlay.IsVisible = false;
             if (AiCommentaryBtnCtl is { } btnAfter) btnAfter.IsEnabled = true;
@@ -514,12 +514,8 @@ public partial class GranularSpeedEditorWindow
             var usageLines = ReportAiUsage(usage, consoleLog, estimatedUsage);
             if (generatedTrack.Lines == null || generatedTrack.Lines.Count == 0)
             {
-                await ErrorReporter.ShowAsync(
-                    this,
-                    "No Captions Written",
-                    "The AI wrote no captions for this part of the video. Try a part with more action, or change your hints.\n\n" +
-                    usage.PlainSummary(),
-                    $"{usageLines.Usage}\n{usageLines.Allowance}");
+                var (noneTitle, noneMessage) = CommentaryOutcome.DescribeNoCaptions(result, segmentOnly, _edit.CaptionTrack?.Lines is { Count: > 0 });
+                await ErrorReporter.ShowNoticeAsync(this, noneTitle, $"{noneMessage}\n\n{usage.PlainSummary()}", $"{usageLines.Usage}\n{usageLines.Allowance}");
                 return;
             }
 
@@ -570,7 +566,7 @@ public partial class GranularSpeedEditorWindow
         {
             if (overlay != null) overlay.IsVisible = false;
             if (AiCommentaryBtnCtl is { } btnAfter) btnAfter.IsEnabled = true;
-            RuntimeLog.Fail("AiCommentary", $"AI Commentary generation error: {ex.Message}");
+            RuntimeLog.Fail("AiCommentary", $"AI Commentary generation error: {FreeVideoStudio.Core.Diagnostics.SecretRedactor.RedactSecrets(ex is AiProviderException { Detail.Length: > 0 } provider ? $"{ex.Message} {provider.Detail}" : ex.Message)}");
             var (u, a) = ReportAiUsage(usage, consoleLog, estimatedUsage);
             if (AiAccountFix.Find(ex) is { } account)
                 retryAfterFix = await AiAccountFix.OfferAsync(this, account, AiUsage.Commentary);
@@ -579,7 +575,7 @@ public partial class GranularSpeedEditorWindow
                     this,
                     "AI Commentary Stopped",
                     $"AI Commentary could not finish:\n\n{ex.Message}\n\n{usage.PlainSummary()}" + usage.ReferenceSuffix,
-                    $"{u}\n{a}");
+                    usageDetail: $"{u}\n{a}");
         }
         finally
         {

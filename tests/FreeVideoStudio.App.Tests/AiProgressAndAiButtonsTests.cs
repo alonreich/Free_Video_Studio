@@ -104,6 +104,57 @@ public sealed class AiProgressAndAiButtonsTests
         Assert.Equal("Claude answered in 121.4s.", AiHttpHelper.AnsweredLine("Claude", TimeSpan.FromSeconds(121.4)));
     }
 
+    [Theory]
+    [InlineData("success")]
+    [InlineData("cancelled")]
+    [InlineData("timeout")]
+    public async Task WaitingMessages_StopQuietly_AndTheRealOutcomeStillReachesTheCaller(string outcome)
+    {
+        TimeSpan interval = AiHttpHelper.HeartbeatInterval;
+        var stops = new System.Collections.Concurrent.ConcurrentQueue<Exception>();
+        void Count(object? _, System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs e)
+        {
+            if (e.Exception is OperationCanceledException) stops.Enqueue(e.Exception);
+        }
+        using var user = new CancellationTokenSource();
+        using var limit = new CancellationTokenSource();
+        var messages = new List<string>();
+        var waited = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Log(string m) { lock (messages) messages.Add(m); waited.TrySetResult(); }
+        async Task<string> Work()
+        {
+            await waited.Task.WaitAsync(TimeSpan.FromSeconds(20));
+            if (outcome == "cancelled") user.Cancel();
+            if (outcome == "timeout") limit.Cancel();
+            user.Token.ThrowIfCancellationRequested();
+            limit.Token.ThrowIfCancellationRequested();
+            return "answer";
+        }
+        try
+        {
+            AiHttpHelper.HeartbeatInterval = TimeSpan.FromMilliseconds(20);
+            AppDomain.CurrentDomain.FirstChanceException += Count;
+            var run = AiHttpHelper.WithHeartbeatAsync("Claude Code", System.Diagnostics.Stopwatch.StartNew(), Log, Work, user.Token);
+            if (outcome == "success") Assert.Equal("answer", await run);
+            else
+            {
+                var stopped = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+                Assert.Equal(outcome == "cancelled" ? user.Token : limit.Token, stopped.CancellationToken);
+                Assert.Equal(outcome == "cancelled", user.IsCancellationRequested);
+            }
+            Assert.Contains(messages, m => m.StartsWith("Claude Code is still working", StringComparison.Ordinal));
+            int said = messages.Count;
+            await Task.Delay(80);
+            Assert.Equal(said, messages.Count);
+            Assert.DoesNotContain(stops, x => x.StackTrace?.Contains("RunHeartbeatAsync", StringComparison.Ordinal) == true);
+        }
+        finally
+        {
+            AppDomain.CurrentDomain.FirstChanceException -= Count;
+            AiHttpHelper.HeartbeatInterval = interval;
+        }
+    }
+
     [Fact]
     public void RequestTiming_StartsFromDefaults_ThenUsesWhatThisSessionMeasured()
     {

@@ -34,6 +34,8 @@ public class MpvIpcClient : IDisposable
     private ulong _fpsObsId;
     private ulong _channelsObsId;
     private ulong _outChannelsObsId;
+    private ulong _widthObsId;
+    private ulong _heightObsId;
     private int _sourceChannels;
     private int _outputChannels;
     private string _appAudioFilter = "";
@@ -98,7 +100,10 @@ public class MpvIpcClient : IDisposable
     private long _seekStartedAt, _commandStartedAt;
     private ulong _commandId;
     private long _session;
-    private bool _mediaReady;
+    private volatile bool _mediaReady;
+    private bool _mediaLoading, _loadStarted;
+    private long _loadAcceptedAt;
+    internal const string SeekHoldTag = "SEEKHOLD_01";
     private ulong _pauseRequestId;
     private bool _observedPause;
     private volatile bool _requiresReload;
@@ -109,6 +114,8 @@ public class MpvIpcClient : IDisposable
     public event Action<string>? PlaybackFaulted;
 
     public bool IsSeeking => _seekInProgress;
+    public bool IsMediaReady => _mediaReady || IsSimulatedForTesting;
+    private bool HoldsSeeksForLoad => _mediaLoading && Stopwatch.GetElapsedTime(_loadAcceptedAt) < NativeWorkTimeout;
     public bool IsPaused { get => _isPaused; private set => _isPaused = value; }
     public bool IsEof { get => _isEof; private set => _isEof = value; }
 
@@ -222,6 +229,8 @@ public class MpvIpcClient : IDisposable
         _fpsObsId     = MpvWrapper.ObserveProperty(_mpvHandle, "container-fps", MpvWrapper.MpvFormat.Double);
         _channelsObsId = MpvWrapper.ObserveProperty(_mpvHandle, "audio-params/channel-count", MpvWrapper.MpvFormat.Double);
         _outChannelsObsId = MpvWrapper.ObserveProperty(_mpvHandle, "audio-out-params/channel-count", MpvWrapper.MpvFormat.Double);
+        _widthObsId = MpvWrapper.ObserveProperty(_mpvHandle, "width", MpvWrapper.MpvFormat.Double);
+        _heightObsId = MpvWrapper.ObserveProperty(_mpvHandle, "height", MpvWrapper.MpvFormat.Double);
         MpvWrapper.mpv_hook_add(_mpvHandle, 0, PreloadedHook, 0);
 
         _eventLoopThread = new Thread(EventLoopWorker)
@@ -236,7 +245,6 @@ public class MpvIpcClient : IDisposable
     private void EventLoopWorker(object? obj)
     {
         var token = (CancellationToken)obj!;
-        int widthCounter = 0;
 
         try
         {
@@ -282,13 +290,16 @@ public class MpvIpcClient : IDisposable
 
                         case MpvWrapper.MpvEventId.StartFile:
                             _mediaReady = false;
+                            _loadStarted = true;
                             break;
                         case MpvWrapper.MpvEventId.FileLoaded:
                             _mediaReady = true;
+                            _mediaLoading = false;
                             break;
                         case MpvWrapper.MpvEventId.EndFile:
                             if (_mediaReady) CompleteSeek(cancelled: true);
                             _mediaReady = false;
+                            if (_loadStarted) _mediaLoading = false;
                             break;
 
                         case MpvWrapper.MpvEventId.Shutdown:
@@ -296,11 +307,6 @@ public class MpvIpcClient : IDisposable
                     }
 
                     ProbeSeekCompletion();
-                    if (++widthCounter >= 100)
-                    {
-                        widthCounter = 0;
-                        PollDimensionsAsync().Forget();
-                    }
                 }
                 catch (Exception swallowed2)
                 {
@@ -322,7 +328,7 @@ public class MpvIpcClient : IDisposable
         lock (_seekGate)
         {
             if (_disposed || _requiresReload) return;
-            request = _commands.Take(_activeSeekId != 0);
+            request = _commands.Take(_activeSeekId != 0 || HoldsSeeksForLoad);
             if (request == null) return;
             _commandId = request.Id;
             _commandStartedAt = Stopwatch.GetTimestamp();
@@ -415,14 +421,45 @@ public class MpvIpcClient : IDisposable
             {
                 cancelSeek = true;
                 _mediaReady = false;
+                _mediaLoading = request.Arguments[0] == "loadfile";
+                _loadStarted = false;
+                _loadAcceptedAt = Stopwatch.GetTimestamp();
                 if (request.Arguments[0] == "stop") Duration = 0;
             }
             if (_activeSeekId == 0) _seekInProgress = _commands.HasSeeks;
         }
         if (cancelSeek) CompleteSeek(cancelled: true);
         if (result.Status is MpvCommandStatus.Rejected or MpvCommandStatus.QueueFull)
-            CoreLogger.Warn("MPV", $"{request.Arguments[0]}: {result.Status} ({result.NativeError}).");
+        {
+            string detail = DescribeFailure(request.Arguments, result, _ownsHandle, _mediaReady, _mediaLoading);
+            if (IsUnavailableRead(request.ReadProperty, result, _mediaReady)) CoreLogger.Debug("MPV", detail);
+            else CoreLogger.Warn("MPV", detail);
+        }
         UpdatePlaybackContribution();
+    }
+
+    internal static bool IsUnavailableRead(string? readProperty, MpvCommandResult result, bool mediaReady)
+        => readProperty != null && !mediaReady && result.Status == MpvCommandStatus.Rejected && result.NativeError == PropertyUnavailable;
+
+    private const int PropertyUnavailable = -10;
+    private const int CommandFailed = -12;
+
+    internal static string DescribeFailure(IReadOnlyList<string> arguments, MpvCommandResult result, bool soundOnly, bool mediaReady, bool mediaLoading)
+    {
+        string what = arguments[0] switch
+        {
+            "get" or "set" when arguments.Count > 1 => $"{arguments[0]} {arguments[1]}",
+            "seek" => string.Join(' ', arguments),
+            _ => arguments[0],
+        };
+        string why = result.NativeError switch
+        {
+            PropertyUnavailable => ", value not available",
+            CommandFailed => ", command failed",
+            _ => string.Empty,
+        };
+        string state = mediaReady ? "file open" : mediaLoading ? "file still opening" : "no file open";
+        return $"{what}: {result.Status} ({result.NativeError}{why}); {(soundOnly ? "sound" : "video")} player, {state}.";
     }
 
     private void CheckNativeWorkTimeout()
@@ -503,6 +540,14 @@ public class MpvIpcClient : IDisposable
                 if (value > 1.0 && value < 1000.0) VideoFps = value;
                 break;
 
+            case "width":
+                if (value >= 1) VideoWidth = (int)Math.Round(value);
+                break;
+
+            case "height":
+                if (value >= 1) VideoHeight = (int)Math.Round(value);
+                break;
+
             case "audio-params/channel-count":
                 OnSourceChannels((int)Math.Round(value));
                 break;
@@ -511,15 +556,6 @@ public class MpvIpcClient : IDisposable
                 OnOutputChannels((int)Math.Round(value));
                 break;
         }
-    }
-
-    private async Task PollDimensionsAsync()
-    {
-        if (_disposed || _requiresReload) return;
-        var width = await GetPropertyStringAsync("width").ConfigureAwait(false);
-        var height = await GetPropertyStringAsync("height").ConfigureAwait(false);
-        if (int.TryParse(width.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int w)) VideoWidth = w;
-        if (int.TryParse(height.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int h)) VideoHeight = h;
     }
 
     public string? GetPropertyString(string name)
@@ -806,6 +842,8 @@ public class MpvIpcClient : IDisposable
             MpvWrapper.UnobserveProperty(_mpvHandle, _fpsObsId);
             MpvWrapper.UnobserveProperty(_mpvHandle, _channelsObsId);
             MpvWrapper.UnobserveProperty(_mpvHandle, _outChannelsObsId);
+            MpvWrapper.UnobserveProperty(_mpvHandle, _widthObsId);
+            MpvWrapper.UnobserveProperty(_mpvHandle, _heightObsId);
         }
 
         lock (_nativeReadGate)

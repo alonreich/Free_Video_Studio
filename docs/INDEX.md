@@ -128,6 +128,8 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
 ⚠ CommentaryEditorial.cs                     10 SYS-AIEDITORIAL (AIEDITORIAL_01, AIQUIET_01, AISTYLEPICK_01, AIREWRITEPICK_01) | 01 TL-CAPTIONS | 04 UI-AICOMMENTARY | 02 AUD-VOICEOVER
 ⚠ CommentarySound.cs                         10 SYS-AIEDITORIAL (AISOUNDGAP_01) | 02 AUD-VOICEOVER | 03 FFM-LIBAVPROBE
   CommentaryServiceTests.cs                  10 SYS-AIEDITORIAL (AIEDITORIAL_01, AISOUNDGAP_01, AIREWRITEPICK_01) | 01 TL-CAPTIONS
+  CommentaryOutcome.cs                       04 UI-AICOMMENTARY (AIOUTCOME_01) | 10 SYS-AIEDITORIAL
+  CommentaryNoRoomTests.cs                   10 SYS-AIEDITORIAL (AISPEAKWINDOW_01) | 04 UI-AICOMMENTARY (AIOUTCOME_01)
   CommentaryStoryTests.cs                    10 SYS-AIINTEG (AISTORY_01) | 10 SYS-AIEDITORIAL (AIQUIET_01) | 04 UI-AICOMMENTARY (AIMERGEWHOLE_01, MERGECAPWIPE_01)
   FvsBuild/Program.cs                        05 09
   SecretProtector.cs                         10
@@ -444,6 +446,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   VideoLoudnessCache.cs                      02 AUD-FREEZESFX (FREEZELEVEL_01)
   S44_S45_FreezeSoundAndMusicDipTests.cs     README GOV-AVGATE | 02 AUD-FREEZESFX
   SpeedEditorSmokeApp.cs                     README GOV-AVGATE | 02 AUD-PREVIEWSYNC | 04 UI-GPUPRESENT2 (PREVIEWSPEED_02, live zoom and play/pause)
+  AiCaptionsSmokeApp.cs                      README GOV-AVGATE | 04 UI-AICOMMENTARY (AIOUTCOME_01)
   SettingsWindow.Help.cs                     04 UI-SETTINGS-ABOUT (SETHELP_01)
   SettingsMusicFolderTests.cs                04 UI-SETTINGS-ABOUT | 05 SYS-IPCLIFETIME
   SettingsWindow.Output.cs                   04 UI-SETTINGS-ABOUT | 03 FFM-OUTNAME
@@ -1119,6 +1122,7 @@ MinWidth                                     04 UI-DPI | 05 SYS-WINSTATE
 MixFader                                     04 UI-THEME
 MobileFilterBuilder                          01 TL-PORTRAIT | 03 (mini-map only)
 MPVEOF_01                                    02 AUD-IPCSTATE
+SEEKHOLD_01                                  02 AUD-IPCSTATE   [MpvIpcClient.IsMediaReady]
 SEEKSETTLE_01                                02 AUD-IPCSTATE
 IsSeeking                                   02 AUD-IPCSTATE
 MPVSHUTDOWN_01                               05 SYS-WINSTATE
@@ -1478,6 +1482,8 @@ FASTINSTALL_01                               09 SYS-UPGRADE   (build the new fol
 ONEBACKUP_01                                 09 SYS-UPGRADE   (keep one backup)
 NOSYSTEMTASK_01                              09 SYS-UPGRADE | 05 SYS-AVCLEAN   (no SYSTEM scheduled task)
 NOPOWERSHELL_01                              05 SYS-AVCLEAN   (shortcuts via IShellLinkW, ShellLinkWriter)
+CRASHOWNER_01                                05 SYS-AVCLEAN   [CrashLogDigest.IsOwnProgram]
+CROPNUMBER_01                                04 UI-GRANULAR (FINALLAYOUT_01) | 03   [CropConfigJson.TryReadNumber, MobileFilterBuilder]
 NOHIDDENTOOLS_01                             05 SYS-AVCLEAN   (no hidden event/task/force-kill tools; Event Log API, LegacyScheduledTask)
 NOLOGONHOOK_01                               05 SYS-AVCLEAN   (no Active Setup StubPath; old entry removed)
 CFASAFE_01                                   09 SYS-CFASAFE   (Controlled folder access: ControlledFolderAccess, ProtectedFolderGate, own Media folder)
@@ -2260,6 +2266,8 @@ AIPACING_01                                  10 SYS-AIINTEG (selection supersede
 VOICEGAP_01                                  10 SYS-LOCALVOICE | 01 TL-CAPTIONS | 02 AUD-VOICEOVER | 06 PROJ-SCHEMA [CaptionLine.LimitVoiceToLine, NarrationSlot.BudgetSec, VoiceFitOrderTests, LocalVoiceModelTests]
 AIRECOVERYGAP_01                             10 SYS-AIEDITORIAL | 01 TL-CAPTIONS | 02 AUD-VOICEOVER | 04 UI-AICOMMENTARY [CommentaryEditorial.FindSlot, CommentaryTimingTests]
 AIEDITORIAL_01                               10 SYS-AIEDITORIAL | 01 TL-CAPTIONS | 04 UI-AICOMMENTARY | 02   [CommentaryEditorial.cs (SetupLinkReachSec), CommentaryService.cs, CommentaryStory.cs StoryHighlight.Explains]
+AISPEAKWINDOW_01                             10 SYS-AIEDITORIAL   [CommentaryEditorial.SpeakingWindows, DescribeWindows]
+AIOUTCOME_01                                 04 UI-AICOMMENTARY | 10 SYS-AIEDITORIAL   [CommentaryOutcome.cs, ErrorReporter.ShowNoticeAsync]
 AIQUIET_01                                   10 SYS-AIEDITORIAL | 04 UI-AICOMMENTARY   [CommentaryEditorial.UneventfulOutSecBefore]
 AISTYLEPICK_01                               10 SYS-AIEDITORIAL | 01 TL-CAPTIONS | 04 UI-AICOMMENTARY   [CommentaryEditorial.Affinity, DescribeFocus]
 AISOUNDGAP_01                                10 SYS-AIEDITORIAL | 02 | 03 FFM-LIBAVPROBE   [CommentarySound.cs (Detect, Classify, UnknownSoundNote), CommentaryService.TryParseCandidates]
