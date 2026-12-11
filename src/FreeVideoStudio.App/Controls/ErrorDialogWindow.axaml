@@ -42,11 +42,9 @@
                 </Border>
 
                 <Border Grid.Row="2" Name="DetailContainer" Padding="25,0,25,18" IsVisible="False">
-                    <StackPanel Spacing="6">
-                        <TextBlock Text="ROOT CAUSE"
-                                   FontSize="{DynamicResource AppFontSize10}"
-                                   FontWeight="Bold"
-                                   Foreground="{DynamicResource AppTextMutedBrush}" />
+                    <Expander Name="DetailExpander" Header="Details" IsExpanded="False" HorizontalAlignment="Stretch"
+                              AutomationProperties.Name="Technical details"
+                              ToolTip.Tip="The technical text behind this message, for a bug report. You do not need it to fix the problem.">
                         <Border Background="{DynamicResource AppPanelBrush}"
                                 BorderBrush="{DynamicResource AppBorderBrush}"
                                 BorderThickness="1" CornerRadius="3" Padding="10,8">
@@ -59,7 +57,7 @@
                                                      TextWrapping="Wrap" MaxWidth="700" />
                             </ScrollViewer>
                         </Border>
-                    </StackPanel>
+                    </Expander>
                 </Border>
 
                 <Border Grid.Row="3" Name="UsageContainer" Padding="25,0,25,18"

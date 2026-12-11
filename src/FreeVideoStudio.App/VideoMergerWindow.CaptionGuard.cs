@@ -40,7 +40,7 @@ public partial class VideoMergerWindow
                 _nextHistoryLabel = "wipe captions";
                 CaptureEdlNow(flush: false);
                 RuntimeLog.Info("MERGER", $"{CaptionWipeTag}: the clip list changed; captions and AI Voice were wiped for a fresh start.");
-                Controls.FloatingNotice.Show(this, "Captions and AI Voice wiped. Run AI Commentary again in Granular Edit for a fresh story.", Controls.NoticeKind.Info);
+                Controls.FloatingNotice.Show(this, "Captions and AI Voice wiped. Run AI Commentary again in the Speed Editor for a fresh story.", Controls.NoticeKind.Info);
             }
             else
             {

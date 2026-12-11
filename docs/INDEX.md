@@ -118,6 +118,8 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   PopupRegionTests.cs                        01 TL-AITRACKING (AIKILLCROP_01) | 10 SYS-AIAUDIT6
   UxAuditTests.cs                            04 UI-SAFEGUARDS | 04 UI-THEME (EXPORTCLOSE_01, CROPSAVEERR_01, SEGROWTHEME_01)
   UxAudit3Tests.cs                           04 UI-SAFEGUARDS | 04 UI-THEME (HWSTATUS_01, RAILCONTRAST_01, SHEETFOCUS_01, EXPORTCANCEL_02, MAINWORDING_01)
+  UxAudit4Tests.cs                           04 UI-SAFEGUARDS (UIWORDS_03, ERRDETAILS_01, MERGERCLEARUNDO_01, NOMASKGUARD_01, TOOLSWITCHNOASK_01, KILLREADABLE_01, OPENKEYS_01, SETAITOP_01, SETSAVEDNOW_01, TIMELINETAB_01, RDPBADGE_01)
+  UxAudit5Tests.cs                           04 UI-SAFEGUARDS | 04 UI-GRANULAR (NOTICESOLID_01, NOTICEKINDS_01, ZOOMSTYLEPREVIEW_01, ZOOMGLIDEWARN_01)
   AiFrameSequenceExtractor.cs                10 SYS-AISETTINGS
   CommentaryService.cs                       10 SYS-AISETTINGS | 10 SYS-AIEDITORIAL (Finish, EditorialContextFor, TryParseCandidates) | 10 SYS-AICOMMREUSE (StoryFactKey, StoryStillAsync, PartMediaAsync, PrefetchPartAsync)
   CommentaryStory.cs                         10 SYS-AIINTEG (AISTORY_01) | 04 UI-AICOMMENTARY
@@ -177,6 +179,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   GranularSpeedBuilder.cs                    03
 ⚠ GranularSpeedEditorWindow.axaml.cs         01 04 05 07
 ⚠ GranularSpeedEditorWindow.AiZoom.cs        01 04 07
+  GranularSpeedEditorWindow.ZoomStyleHints.cs 04 UI-GRANULAR (ZOOMSTYLEPREVIEW_01, ZOOMGLIDEWARN_01)
 ⚠ GranularSpeedEditorWindow.AiCommentary.cs  01 04 07
   GranularSpeedEditorWindow.VoiceVolume.cs   04 UI-AICOMMENTARY | 02 (VOICEVOLUME_01)
 ⚠ GranularSpeedEditorWindow.CaptionsLane.cs  01 04 07
@@ -2535,7 +2538,7 @@ MPVFINALIZER_01 — 05 MPVSHUTDOWN_01 · GPUINTEROPGEN_01 — 04 UI-GPUPRESENT2 
 | File, symbol or tag | Specification |
 | :--- | :--- |
 | `tests/TestHarness.ps1`, `TestHarness.Tests.ps1`, `run-av-tests.ps1`, `run-all-tests.cmd`, `TESTGATE_01`, `TESTCLEAN_01` | `README.md` GOV-AVGATE; `08` COMP-ARCHTEST; `05` SYS-STORAGE-TABLE |
-| `tests/run-qa-tests.cmd`, `run-qa-tests.ps1`, `logs\Qa_Results`, `FVS_QA_RUN_KNOWN_DEFECTS`, `FVS_QA_ARTIFACTS`, `QAAUDIT_04` | `README.md` GOV-TESTOUT (one result per QA test file) |
+| `tests/run-qa-tests.cmd`, `run-qa-tests.ps1`, `logs\<TestFile>.log`, `FVS_QA_RUN_KNOWN_DEFECTS`, `FVS_QA_ARTIFACTS`, `QAAUDIT_04` | `README.md` GOV-TESTOUT (one result per QA test file) |
 | `MERGERPROBE_01` (`VideoMergerWindow.axaml.cs` `_ffprobePath`, `MergerSmokeApp.cs`) | `03` FFM-BINPATH; `04` UI-MERGERQUEUE |
 | `tests/TestArtifactDirectory.cs`, `TESTCLEAN_02` | `05` SYS-STORAGE-TABLE; `08` COMP-ARCHTEST |
 | `TESTOUT_01`, `logs\<Suite>_Results`, `TestOutputSuite.cs`, `Enter-SuiteOutput`, `SuiteWork`, `VSTestResultsDirectory` | `README.md` GOV-TESTOUT (the ONLY test-output folder); `05` SYS-STORAGE-TABLE |

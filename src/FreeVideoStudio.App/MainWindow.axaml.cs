@@ -519,7 +519,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
             }
         }
 
-        ShowTacticalFeedback("Drop an MP4, MKV, AVI, or MOV file.");
+        ShowTacticalFeedback("Drop an MP4, MKV, AVI or MOV file.", Controls.NoticeKind.Warning);
         UiSoundEffect.PlayWarning();
     }
 
@@ -647,7 +647,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
     {
         if (!IsSupportedVideoPath(path) || !File.Exists(path))
         {
-            ShowTacticalFeedback("Choose an MP4, MKV, AVI, or MOV file.");
+            ShowTacticalFeedback("Choose an MP4, MKV, AVI or MOV file.", Controls.NoticeKind.Warning);
             UiSoundEffect.PlayWarning();
             return;
         }
@@ -656,14 +656,14 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
 
         RuntimeLog.Info("UI", $"User {source} video: {Path.GetFileName(path)}");
         RuntimeLog.Debug("UI", $"Full path: {path}");
-        ShowTacticalFeedback("Loading video...");
+        ShowTacticalFeedback("Loading video…");
 
         ClearLiveZoomCrop();
 
         var videoHost = _videoHost;
         if (videoHost?.IpcClient == null)
         {
-            ShowTacticalFeedback("Video player is still starting.");
+            ShowTacticalFeedback("The video player is still starting. Try again in a moment.", Controls.NoticeKind.Warning);
             UiSoundEffect.PlayWarning();
             return;
         }
@@ -681,7 +681,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
 
         if (!await WaitForVideoMetadataAsync(previousDuration))
         {
-            ShowTacticalFeedback("Video preview failed to load.");
+            ShowTacticalFeedback("The video preview could not load.", Controls.NoticeKind.Error);
             UiSoundEffect.PlayWarning();
             return;
         }
@@ -1138,8 +1138,10 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
             KeyboardShortcutService.BuildShortcutSheetRows(rows, this);
         }
     }
-    private void ShowTacticalFeedback(string text)
-        => Controls.FloatingNotice.Show(this, text);
+    internal const string NoticeKindsTag = "NOTICEKINDS_01";
+
+    private void ShowTacticalFeedback(string text, Controls.NoticeKind kind = Controls.NoticeKind.Info)
+        => Controls.FloatingNotice.Show(this, text, kind);
 
     private void ShowTacticalError(string text)
         => Controls.FloatingNotice.Error(this, text);
@@ -1526,12 +1528,12 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
             bool success = await _viewModel.Export.AutoFixRdpGpuPolicyAsync();
             if (success)
             {
-                ShowTacticalFeedback("RDP policy updated! Please re-connect or reboot.");
+                ShowTacticalFeedback("Remote Desktop fixed. Reconnect to use it.", Controls.NoticeKind.Success);
                 await InitializeHardwareScanAsync();
             }
             else
             {
-                ShowTacticalFeedback("Failed to update RDP policy.");
+                ShowTacticalFeedback("Remote Desktop could not be fixed. Try the steps by hand.", Controls.NoticeKind.Error);
             }
         }
         catch (Exception ex)
@@ -1937,8 +1939,8 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
             btn.Classes.Remove("Danger");
             btn.Classes.Remove("Success");
             if (!btn.Classes.Contains("Primary")) btn.Classes.Add("Primary");
-            btn.Content = "GRANULAR SPEED";
-            ToolTip.SetTip(btn, "Adjust granular speed settings");
+            btn.Content = "SPEED EDITOR";
+            ToolTip.SetTip(btn, "Change the speed of parts of your video, freeze frames, zoom in and cut parts out.");
         }
 
         var mainSpeedSlider = MainSpeedSliderCtl;
@@ -1948,7 +1950,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
             mainSpeedSlider.IsEnabled = !active;
             mainSpeedSlider.Opacity = active ? 0.45 : 1.0;
             ToolTip.SetTip(mainSpeedSlider, active
-                ? "Granular speed edits are active. Reopen EDIT SPEEDS to adjust speeds or remove granular segments."
+                ? "You have speed changes. Press EDIT SPEEDS to change or remove them."
                 : "Slide left to make the video slow motion, or right to speed it up.");
         }
         if (presetsPanel != null)
@@ -1956,7 +1958,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
             presetsPanel.IsEnabled = !active;
             presetsPanel.Opacity = active ? 0.45 : 1.0;
             ToolTip.SetTip(presetsPanel, active
-                ? "Granular speed edits are active. Reopen EDIT SPEEDS to adjust speeds or remove granular segments."
+                ? "You have speed changes. Press EDIT SPEEDS to change or remove them."
                 : null);
         }
 
@@ -2151,34 +2153,18 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
         _recoveryDebounceTimer.Start();
     }
 
-    private async Task<bool> ConfirmToolSwitchAsync(string toolDisplayName)
+    internal const string ToolSwitchNoAskTag = "TOOLSWITCHNOASK_01";
+
+    private Task<bool> ConfirmToolSwitchAsync(string toolDisplayName)
     {
-        if (!FreeVideoStudio.App.Infrastructure.SettingsManager.Instance.ConfirmMainAppSwitchTool)
-        {
-            return true;
-        }
-
-        if (_exportedCleanSinceLastEdit || !HasUnsavedWork())
-        {
-            RuntimeLog.Info("UI", $"{toolDisplayName} switch: {(_exportedCleanSinceLastEdit ? "the video is already processed" : "nothing to lose")}, no prompt shown ({DoneCleanTag}).");
-            return true;
-        }
-
-        bool go = await Controls.ConfirmDialogWindow.AskAsync(
-            this,
-            $"{toolDisplayName} opens in place of this window, so the editor closes while you are in it.\n\n" +
-            "Your edits are saved first and will be waiting when you come back.\n\n" +
-            $"Open {toolDisplayName} now?",
-            "Leaving the editor",
-            yesText: "OPEN " + toolDisplayName.ToUpperInvariant(),
-            noText: "STAY HERE");
-
-        if (!go) RuntimeLog.Info("UI", $"{toolDisplayName} switch cancelled by the user.");
-        return go;
+        string why = _exportedCleanSinceLastEdit ? "the video is already processed" : HasUnsavedWork() ? "the edits are saved first and come back on return" : "nothing to lose";
+        RuntimeLog.Info("UI", $"{toolDisplayName} switch: {why}, no prompt shown ({ToolSwitchNoAskTag}, {DoneCleanTag}).");
+        return Task.FromResult(true);
     }
 
     private async Task SwitchToCompanionAppAsync(string argument, string toolDisplayName, IReadOnlyList<string>? mergerClips = null)
     {
+        if (argument.Equals("--crop-tool", StringComparison.OrdinalIgnoreCase) && BlockCropToolsForNoMaskProfile()) return;
         if (!await ConfirmToolSwitchAsync(toolDisplayName)) return;
 
         ShowCompanionHandoffOverlay(toolDisplayName);
@@ -2273,6 +2259,8 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
 
     private bool HasUnsavedWork() => _recoveryService.HasUnsavedWork(_viewModel, _viewModel.Timeline, _viewModel.Export);
 
+    internal const string NoMaskGuardTag = "NOMASKGUARD_01";
+
     private bool BlockCropToolsForNoMaskProfile()
     {
         if (!FreeVideoStudio.App.Infrastructure.MaskOverlayManager.IsNoMask(
@@ -2281,12 +2269,11 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
             return false;
         }
 
-        RuntimeLog.Info("UI", "Crop Tools blocked: the reserved No Mask Profile is active.");
-        NativeDialog.ShowError(
+        RuntimeLog.Info("UI", $"{NoMaskGuardTag}: Crop Tool blocked: the reserved No Mask Profile is active.");
+        ErrorReporter.ShowNoticeAsync(this, "Nothing to edit",
             "\"" + FreeVideoStudio.App.Infrastructure.MaskOverlayManager.NoMaskProfileName + "\" has no overlay elements to edit.\n\n" +
             "It converts your video to portrait with the text strip and nothing else, on purpose.\n\n" +
-            "To edit overlay positions, pick a different profile first: Settings \u2192 Mask Overlay.",
-            "Nothing to Edit");
+            "To edit overlay positions, pick a different profile first: Settings \u203A Editing \u203A Mask profile.").Forget();
         return true;
     }
 
@@ -2337,7 +2324,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
 
         if (_musicWizardResult != null && _cuts.Count > 0)
         {
-            ShowTacticalFeedback("♪ Video length changed — re-run ADD MUSIC to re-align the beat drop.");
+            ShowTacticalFeedback("The video length changed. Open ADD MUSIC again to line up the beat drop.", Controls.NoticeKind.Warning);
         }
 
         await SkipPlayheadOutOfCutAsync();
@@ -2352,7 +2339,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
             RuntimeLog.Info("MEME", $"Trim change removed {dropped.Count} meme(s) now outside MARK START–MARK END: {string.Join(", ", dropped)}.");
             ShowTacticalFeedback(dropped.Count == 1
                 ? $"Meme '{dropped[0]}' was outside the new START–END, so it was removed"
-                : $"{dropped.Count} memes were outside the new START–END, so they were removed");
+                : $"{dropped.Count} memes were outside the new START–END, so they were removed", Controls.NoticeKind.Warning);
         }
     }
 
@@ -2361,7 +2348,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
         var dropped = _viewModel.Timeline.DropMemesInsideCuts();
         if (dropped.Count > 0)
         {
-            ShowTacticalFeedback($"Deleted parts removed {dropped.Count} meme placement(s)");
+            ShowTacticalFeedback(dropped.Count == 1 ? "A meme in a deleted part was removed." : $"{dropped.Count} memes in deleted parts were removed.", Controls.NoticeKind.Warning);
         }
     }
 

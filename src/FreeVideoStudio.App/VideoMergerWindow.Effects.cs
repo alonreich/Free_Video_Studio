@@ -35,15 +35,15 @@ public partial class VideoMergerWindow
             btn.Classes.Remove("Danger");
             if (!btn.Classes.Contains("Success")) btn.Classes.Add("Success");
             btn.Content = "EDIT SPEEDS";
-            ToolTip.SetTip(btn, $"You have granular edits on {effects} clip(s). Click to reopen the Speed Editor and change them, or to remove them all.");
+            ToolTip.SetTip(btn, $"You have Speed Editor changes on {effects} clip(s). Click to reopen the Speed Editor and change them, or to remove them all.");
         }
         else
         {
             btn.Classes.Remove("Danger");
             btn.Classes.Remove("Success");
             if (!btn.Classes.Contains("Primary")) btn.Classes.Add("Primary");
-            btn.Content = "GRANULAR SPEED";
-            ToolTip.SetTip(btn, "Open the Granular Speed Editor on the whole merge: speed ramps, freeze frames, zoom, delete parts and memes. Effects stay inside the clip they are placed on.");
+            btn.Content = "SPEED EDITOR";
+            ToolTip.SetTip(btn, "Open the Speed Editor on the whole merge: speed ramps, freeze frames, zoom, delete parts and memes. Effects stay inside the clip they are placed on.");
         }
     }
 
@@ -66,7 +66,7 @@ public partial class VideoMergerWindow
         if (_granularOpen) return;
         if (_activeMergerWorker != null)
         {
-            Controls.FloatingNotice.Show(this, "The merge is running. Granular edit is available when it finishes.", Controls.NoticeKind.Info);
+            Controls.FloatingNotice.Show(this, "The merge is running. The Speed Editor is available when it finishes.", Controls.NoticeKind.Info);
             return;
         }
         _granularOpen = true;
@@ -138,14 +138,14 @@ public partial class VideoMergerWindow
 
             int effects = CurrentEdl.Clips.Count(c => !c.Effects.IsEmpty);
             RuntimeLog.Info("MERGER", $"Granular edit applied: effects on {effects} clip(s), base speed {CurrentEdl.BaseSpeed:0.##}x.");
-            Controls.FloatingNotice.Show(this, effects > 0 ? $"Granular edits applied to {effects} clip(s)." : "Granular edits cleared.", Controls.NoticeKind.Info);
+            Controls.FloatingNotice.Show(this, effects > 0 ? $"Speed Editor changes applied to {effects} clip(s)." : "Speed Editor changes cleared.", Controls.NoticeKind.Info);
             InvalidateMergedTimelineDrawing();
             UpdateEstimatedSize();
         }
         catch (Exception ex)
         {
             RuntimeLog.Fail("MERGER", $"Granular edit failed: {ex.Message}");
-            Controls.FloatingNotice.Show(this, "The Granular Speed Editor could not open on this merge.", Controls.NoticeKind.Error);
+            Controls.FloatingNotice.Show(this, "The Speed Editor could not open on this merge.", Controls.NoticeKind.Error);
         }
         finally
         {

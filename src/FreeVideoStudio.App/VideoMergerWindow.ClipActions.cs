@@ -189,7 +189,6 @@ public partial class VideoMergerWindow
         var down = new MenuItem { Header = "Move later" };
         down.Click += (_, _) => MoveQueueClips(ids, 1);
         var remove = new MenuItem { Header = "Remove from list   (Delete)" };
-        remove.Classes.Add("Danger");
         remove.Click += (_, _) => RequestRemoveClipsAsync(ids).Forget();
         var menu = new ContextMenu { ItemsSource = new object[] { up, down, new Separator(), remove } };
         menu.Open(target);
@@ -235,6 +234,27 @@ public partial class VideoMergerWindow
         RedrawTimelineSelection();
     }
 
+    private bool ClearQueue()
+    {
+        if (VideoQueue.Count == 0) return false;
+        if (_activeMergerWorker != null)
+        {
+            Controls.FloatingNotice.Show(this, "The merge is running. The list can be cleared when it finishes.", Controls.NoticeKind.Info);
+            return false;
+        }
+        CaptureEdlNow(flush: false);
+        int count = VideoQueue.Count;
+        _nextHistoryLabel = "clear list";
+        VideoQueue.Clear();
+        CaptureEdlNow(flush: false);
+        RuntimeLog.Info("MERGER", $"{ClearUndoTag}: cleared {count} clip(s) from the queue as one undo step.");
+        Controls.FloatingNotice.Show(this, "List cleared. Press Ctrl+Z to undo.", Controls.NoticeKind.Info);
+        return true;
+    }
+
+    internal const string ClearUndoTag = "MERGERCLEARUNDO_01";
+    internal bool ClearQueueForTesting() => ClearQueue();
+    internal Task StepHistoryForTesting(bool undo) => StepHistoryAsync(undo);
     internal void MoveVideoForTesting(int direction) => MoveVideo(direction);
     internal void ExecuteRemoveSelectedForTesting() => ExecuteRemoveSelected();
     internal IReadOnlyList<Guid> CurrentQueueClipIds => CurrentClipIds();

@@ -107,8 +107,8 @@
                         </Popup>
                         <Border Name="ZoomStylePanel" IsVisible="False" ZIndex="65"
                                 HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,14"
-                                Background="{DynamicResource AppOverlayBrush}" BorderBrush="{DynamicResource AppZoomBrush}"
-                                BorderThickness="2" CornerRadius="8" Padding="14,10">
+                                Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppZoomBrush}"
+                                BorderThickness="2" CornerRadius="10" Padding="16,12">
                             <Border.Styles>
                                 <Style Selector="RadioButton">
                                     <Setter Property="Cursor" Value="Hand" />
@@ -158,33 +158,38 @@
                                     <Setter Property="IsVisible" Value="True" />
                                 </Style>
                             </Border.Styles>
-                            <StackPanel Spacing="8">
-                                <TextBlock Text="HOW SHOULD THE ZOOM ARRIVE?" FontSize="{DynamicResource AppFontSize10}" FontWeight="Bold"
-                                           Foreground="{DynamicResource AppZoomBrush}" HorizontalAlignment="Center"/>
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="ZOOM STYLE" FontSize="{DynamicResource AppFontSize13}" FontWeight="Bold"
+                                           Foreground="{DynamicResource AppTextPrimaryBrush}" HorizontalAlignment="Center"/>
                                 <StackPanel Orientation="Horizontal" Spacing="14" HorizontalAlignment="Center">
                                     <RadioButton Name="InstantZoomCheck" GroupName="ZoomRamp" IsChecked="True"
                                                  MinHeight="{DynamicResource AppButtonMinHeight}" VerticalContentAlignment="Center"
-                                                 ToolTip.Tip="The picture cuts straight to the zoomed view with no movement.">
+                                                 ToolTip.Tip="Snap: the picture jumps straight to the zoomed view. Point here to see it in the preview.">
                                         <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                             <Path Data="M 0,16 L 12,16 L 12,2 L 26,2" Stroke="{DynamicResource AppZoomBrush}" StrokeThickness="2.5" VerticalAlignment="Center"/>
                                             <StackPanel>
-                                                <TextBlock Text="Instant Zoom-In Effect" FontSize="{DynamicResource AppFontSize11}" FontWeight="Bold" Foreground="{DynamicResource AppOnOverlayTextBrush}"/>
-                                                <TextBlock Text="Jumps instantly" FontSize="{DynamicResource AppFontSize9}" Foreground="{DynamicResource AppOnOverlayMutedTextBrush}"/>
+                                                <TextBlock Text="Snap" FontSize="{DynamicResource AppFontSize14}" FontWeight="Bold" Foreground="{DynamicResource AppTextPrimaryBrush}"/>
+                                                <TextBlock Text="Jumps straight in" FontSize="{DynamicResource AppFontSize11}" Foreground="{DynamicResource AppTextMutedBrush}"/>
                                             </StackPanel>
                                         </StackPanel>
                                     </RadioButton>
                                     <RadioButton Name="SlowZoomCheck" GroupName="ZoomRamp"
                                                  MinHeight="{DynamicResource AppButtonMinHeight}" VerticalContentAlignment="Center"
-                                                 ToolTip.Tip="The camera glides into the zoom over half a second, then glides back out. Needs at least half a second of spare video on that side, otherwise that side snaps.">
+                                                 ToolTip.Tip="Glide: the camera moves into the zoom over half a second, then back out. Point here to see it in the preview.">
                                         <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                             <Path Data="M 0,16 L 6,16 C 14,16 12,2 26,2" Stroke="{DynamicResource AppZoomBrush}" StrokeThickness="2.5" VerticalAlignment="Center"/>
                                             <StackPanel>
-                                                <TextBlock Text="Slow Zoom-In Effect" FontSize="{DynamicResource AppFontSize11}" FontWeight="Bold" Foreground="{DynamicResource AppOnOverlayTextBrush}"/>
-                                                <TextBlock Text="Glides in over half a second" FontSize="{DynamicResource AppFontSize9}" Foreground="{DynamicResource AppOnOverlayMutedTextBrush}"/>
+                                                <TextBlock Text="Glide" FontSize="{DynamicResource AppFontSize14}" FontWeight="Bold" Foreground="{DynamicResource AppTextPrimaryBrush}"/>
+                                                <TextBlock Text="Moves in smoothly (½ s)" FontSize="{DynamicResource AppFontSize11}" Foreground="{DynamicResource AppTextMutedBrush}"/>
                                             </StackPanel>
                                         </StackPanel>
                                     </RadioButton>
                                 </StackPanel>
+                                <TextBlock Name="ZoomGlideWarningText" IsVisible="False" TextWrapping="Wrap" MaxWidth="420"
+                                           HorizontalAlignment="Center" TextAlignment="Center"
+                                           FontSize="{DynamicResource AppFontSize11}" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource AppWarningBrush}"
+                                           AutomationProperties.LiveSetting="Polite"/>
                             </StackPanel>
                         </Border>
 
@@ -200,7 +205,6 @@
                                 <TextBlock Text="&#x1F921;" FontSize="{DynamicResource AppFontSize36}" HorizontalAlignment="Center"/>
                                 <ProgressBar IsIndeterminate="True" MinWidth="180" MinHeight="6" Foreground="{DynamicResource AppMemeBrush}" Background="{DynamicResource AppPanelBrush}"/>
                                 <TextBlock Name="MemeSwapOverlayText" Text="Loading the meme..." Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="{DynamicResource AppFontSize16}" FontWeight="Bold" HorizontalAlignment="Center"/>
-                                <TextBlock Text="Please wait a moment." Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize12}" HorizontalAlignment="Center"/>
                             </StackPanel>
                         </Border>
                     </Grid>
@@ -569,7 +573,7 @@
             </Border>
         </Border>
 
-        <Border Name="ResizeGrip" MinWidth="24" MinHeight="24" HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="Transparent" Cursor="BottomRightCorner" ToolTip.Tip="Drag to resize the Granular Speed Editor" AutomationProperties.Name="Resize Granular Speed Editor">
+        <Border Name="ResizeGrip" MinWidth="24" MinHeight="24" HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="Transparent" Cursor="BottomRightCorner" ToolTip.Tip="Drag to resize the Speed Editor" AutomationProperties.Name="Resize Speed Editor">
             <Path Stroke="{DynamicResource AppBorderBrush}" StrokeThickness="1.5" StrokeLineCap="Round" Data="M 8,20 L 20,8 M 13,20 L 20,13 M 18,20 L 20,18" />
         </Border>
     </Grid>

@@ -35,6 +35,70 @@ public sealed class QaPersistenceChaosTests
     private const int BriefLockMs = 500;
 
     private const int LongLockMs = 3000;
+    [QaKnownDefectFact(1, "Autosave loses unreadable Speed Editor edits")]
+    public async Task MainAutosavePreservesGranularEditsWhenLockLiftsDuringReplacement()
+    {
+        var paths = new ApplicationPaths(Work("locked-granular"));
+        var recovery = new RecoveryManager(paths);
+        recovery.UpdateGranularSession(new JsonObject { ["open"] = true, ["base_speed"] = 2 });
+        await WhileLockedAsync(paths.RecoveryStateFile, LongLockMs, () =>
+        {
+            recovery.SaveState(new JsonObject { ["playheadSec"] = 4 });
+            return Task.FromResult<JsonObject?>(null);
+        });
+        Assert.Equal(2, recovery.LoadState()?["granular_session"]?["base_speed"]?.GetValue<int>());
+    }
+    [QaKnownDefectFact(2, "A newer project opens its older backup")]
+    public void NewerProjectWithTextVersionRefusesToOpenOlderBackup()
+    {
+        string path = Path.Combine(Work("future-project"), "edit.fvsproj");
+        Assert.True(ProjectStore.Save(Doc("older"), path).Success);
+        Assert.True(ProjectStore.Save(Doc("latest"), path).Success);
+        var newer = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        newer["schema_version"] = (ProjectDocument.SchemaVersion + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        File.WriteAllText(path, newer.ToJsonString());
+        Assert.Null(ProjectSerializer.Read(newer, out string? expectedError));
+        Assert.Contains("newer", expectedError);
+        Assert.Null(ProjectStore.Load(path, out string? error, out bool fromBackup));
+        Assert.False(fromBackup);
+        Assert.Equal(expectedError, error);
+    }
+    [QaKnownDefectFact(3, "A recycled process ID hides a crashed restore")]
+    public void PreviousRestoreWithRecycledPidOffersRecovery()
+    {
+        var paths = new ApplicationPaths(Work("recycled-pid"));
+        var recovery = new RecoveryManager(paths);
+        recovery.SaveState(new JsonObject { ["edit"] = "saved" });
+        using var current = Process.GetCurrentProcess();
+        long previousStart = current.StartTime.AddMinutes(-1).Ticks;
+        File.WriteAllText(paths.SafeModeSentinelFile, $"{current.Id}:{previousStart}:1");
+        Assert.True(recovery.CheckFault());
+        Assert.Equal(1, recovery.CrashedRestoreAttempts);
+        Assert.Equal("saved", recovery.LoadState()?["edit"]?.GetValue<string>());
+    }
+    [QaKnownDefectFact(4, "Restore starts without its crash marker")]
+    public void RestoreRequiresWritableCrashMarker()
+    {
+        var paths = new ApplicationPaths(Work("blocked-marker"));
+        var recovery = new RecoveryManager(paths);
+        recovery.SaveState(new JsonObject { ["edit"] = "saved" });
+        Directory.CreateDirectory(paths.SafeModeSentinelFile);
+        Assert.False(recovery.ActivateSafeMode());
+        Assert.Equal("saved", recovery.LoadState()?["edit"]?.GetValue<string>());
+    }
+    [Fact]
+    public void QuarantineCanBeRetriedAfterSnapshotLockIsReleased()
+    {
+        var paths = new ApplicationPaths(Work("locked-quarantine"));
+        var recovery = new RecoveryManager(paths);
+        recovery.SaveState(new JsonObject { ["edit"] = "saved" });
+        byte[] before = File.ReadAllBytes(paths.RecoveryStateFile);
+        using (var held = new FileStream(paths.RecoveryStateFile, FileMode.Open, FileAccess.Read, FileShare.Read))
+            Assert.False(recovery.QuarantineSnapshot());
+        Assert.Equal(before, File.ReadAllBytes(paths.RecoveryStateFile));
+        Assert.True(recovery.QuarantineSnapshot());
+        Assert.Equal(before, File.ReadAllBytes(recovery.QuarantinedSnapshotFile!));
+    }
     [Fact]
     public void WrongFormatLiveFile_RecoverySaveKeepsTheLastReadableBackup()
     {

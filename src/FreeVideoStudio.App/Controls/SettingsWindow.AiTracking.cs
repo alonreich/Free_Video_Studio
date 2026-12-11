@@ -107,6 +107,7 @@ public partial class SettingsWindow : Window
                 return;
             }
             _showAiModeRow?.Invoke();
+            NoteSavedAtOnce($"{VendorLabel(vendor)} key saved.");
             SetStatusText(status, check.Success
                 ? $"{VendorLabel(vendor)} key saved. {check.Message}"
                 : $"{VendorLabel(vendor)} key saved, but it could not be checked now ({check.Message}). Press Test later.",
@@ -139,6 +140,7 @@ public partial class SettingsWindow : Window
                 BuildSavedKeyRows(scope);
                 _showAiModeRow?.Invoke();
                 SetStatusText(status, result.Message + " AI features now use your ChatGPT plan.", StatusTone.Success);
+                NoteSavedAtOnce("ChatGPT sign-in saved.");
             };
         }
         box.AddHandler(Avalonia.Input.InputElement.KeyDownEvent, (object? _, Avalonia.Input.KeyEventArgs e) =>
@@ -169,7 +171,9 @@ public partial class SettingsWindow : Window
         {
             change.Click += async (_, _) =>
             {
+                AiMode before = Vm.Services.Store.Current.AiMode;
                 await AiModeWindow.RunAsync(this);
+                if (Vm.Services.Store.Current.AiMode != before) NoteSavedAtOnce("AI mode saved.");
                 Vm.AdoptStoredAi(Vm.Services.Store.Current);
                 BuildSavedKeyRows(scope);
                 ShowMode();
@@ -234,6 +238,7 @@ public partial class SettingsWindow : Window
                 Vm.RemoveKey(v);
                 bool saved = Vm.SaveKeysNow();
                 _showAiModeRow?.Invoke();
+                if (saved) NoteSavedAtOnce($"{label} key removed.");
                 SetStatusText(scope.Find("AiAddKeyStatusText") as TextBlock,
                     saved ? $"The {label} key was removed." : $"The {label} key could not be removed. Try again.",
                     saved ? StatusTone.Muted : StatusTone.Danger);
@@ -303,6 +308,16 @@ public partial class SettingsWindow : Window
 
     private bool _showingRow;
 
+    internal const string SavedAtOnceTag = "SETSAVEDNOW_01";
+
+    internal static string SavedAtOnceText(string done) => $"{done} CANCEL does not undo this.";
+
+    private void NoteSavedAtOnce(string done)
+    {
+        RuntimeLog.Info("Settings", $"{SavedAtOnceTag}: {done}");
+        FloatingNotice.Success(this, SavedAtOnceText(done));
+    }
+
     internal const string InUseRowTag = "SETAIONEROW_01";
 
     internal static string InUseText(AppSettings s, bool onlineOff)
@@ -316,7 +331,10 @@ public partial class SettingsWindow : Window
 
     private void ShowAiInUse(INameScope scope)
     {
-        if (scope.Find("AiInUseText") is TextBlock t) t.Text = InUseText(Vm.Services.Store.Current, Vm.OnlineAiOff);
+        if (scope.Find("AiInUseText") is not TextBlock t) return;
+        AppSettings s = Vm.Services.Store.Current;
+        t.Text = InUseText(s, Vm.OnlineAiOff);
+        t.IsVisible = Vm.OnlineAiOff || s.AiMode == AiMode.LocalOnly || s.HasAiCredential(AiProviderSwitch.VendorInUse(s));
     }
 
     private void WireAiInUseRow(INameScope scope)

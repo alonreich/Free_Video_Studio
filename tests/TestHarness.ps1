@@ -3,7 +3,7 @@ function Get-TestSuiteRoot([string]$RepositoryRoot, [string]$Suite) {
     [IO.Path]::GetFullPath((Join-Path $RepositoryRoot "logs\${Suite}_Results"))
 }
 
-function Assert-TestOutputPath([string]$RepositoryRoot, [string]$Path) {
+function Assert-TestOutputPath([string]$RepositoryRoot, [string]$Path, [string]$QaTestFile) {
     $repo = [IO.Path]::GetFullPath($RepositoryRoot).TrimEnd('\', '/')
     if (-not (Test-Path -LiteralPath (Join-Path $repo 'FreeVideoStudio.sln') -PathType Leaf)) {
         throw 'Cleanup requires a verified repository root.'
@@ -12,7 +12,11 @@ function Assert-TestOutputPath([string]$RepositoryRoot, [string]$Path) {
     $full = [IO.Path]::GetFullPath($Path).TrimEnd('\', '/')
     $logs = [regex]::Escape((Join-Path $repo 'logs'))
     $allowed = @($full | Where-Object { $_ -imatch "^$logs\\[A-Za-z]+_Results(\\.+)?$" })
-    if ($allowed.Count -eq 0) { throw "Not a test-output directory: $full" }
+    if ($QaTestFile) {
+        if ($QaTestFile -cnotmatch '^[A-Za-z0-9_]+Tests$' -or $full -ine (Join-Path $repo "logs\$QaTestFile")) {
+            throw "Not the selected QA test directory: $full"
+        }
+    } elseif ($allowed.Count -eq 0) { throw "Not a test-output directory: $full" }
     $parent = [IO.DirectoryInfo]::new($full)
     while ($null -ne $parent) {
         if ($parent.Exists -and ($parent.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
@@ -23,8 +27,8 @@ function Assert-TestOutputPath([string]$RepositoryRoot, [string]$Path) {
     return $full
 }
 
-function Remove-TestOutput([string]$RepositoryRoot, [string]$Path) {
-    $full = Assert-TestOutputPath $RepositoryRoot $Path
+function Remove-TestOutput([string]$RepositoryRoot, [string]$Path, [string]$QaTestFile) {
+    $full = Assert-TestOutputPath $RepositoryRoot $Path $QaTestFile
     if (-not (Test-Path -LiteralPath $full)) { return }
     function Remove-OwnedTree([IO.DirectoryInfo]$Directory) {
         foreach ($entry in $Directory.GetFileSystemInfos()) {

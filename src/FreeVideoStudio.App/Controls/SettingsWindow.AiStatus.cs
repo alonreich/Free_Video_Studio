@@ -73,6 +73,7 @@ public partial class SettingsWindow
             Vm.AdoptStoredAi(Vm.Services.Store.Current);
             BuildSavedKeyRows(scope);
             _showAiModeRow?.Invoke();
+            ShowAiInUse(scope);
             Show();
         }
 
@@ -81,6 +82,7 @@ public partial class SettingsWindow
             AiStatusLine status = CurrentAiStatus();
             RuntimeLog.Info("Settings", $"{AiStatusLines.Tag}: status button '{status.ButtonText}' ({status.Action}).");
             fix.IsEnabled = false;
+            string usingBefore = InUseText(Vm.Services.Store.Current, Vm.OnlineAiOff);
             try
             {
                 switch (status.Action)
@@ -103,6 +105,7 @@ public partial class SettingsWindow
             {
                 fix.IsEnabled = true;
                 ReloadFromStore();
+                if (InUseText(Vm.Services.Store.Current, Vm.OnlineAiOff) != usingBefore) NoteSavedAtOnce("AI choice saved.");
             }
         };
 

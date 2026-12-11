@@ -1,4 +1,4 @@
-﻿# FREE VIDEO STUDIO: ARCHITECTURAL SPECIFICATIONS — START HERE
+# FREE VIDEO STUDIO: ARCHITECTURAL SPECIFICATIONS — START HERE
 
 > **This file is the ONE entry point for every developer and AI agent** (ONBOARD_01). `project_structure.txt`
 > at the repository root only points here; `AGENTS.md` is the owner's own short rule list for agents, and this
@@ -34,8 +34,8 @@
 * **Storage inventory (STORAGEPATHS_01):** every new/changed storage category (including API keys) must update the production/development table and retention rules in [05 SYS-STORAGE-TABLE](05_SYSTEM_LIFECYCLE_STORAGE.md#SYS-STORAGE-TABLE), with path/lifecycle tests.
 * **Never commit secrets:** no keys, `.pfx`, `*.key.pem` or `*.password.txt` (`05` SECRETSCAN_01).
 * **Secrets live OUTSIDE the project folder, on purpose (SECRETSDIR_01, owner decision 2026-12-01):** the signing keys and passwords are kept in `C:\Software_Development\Projects_Sensitive_Data\FreeVideoStudio\` (signing files in its `ssl-certificate\` sub-folder; override with `FVS_SECRETS_DIR`), never in `C:\FreeVideoStudio\`. A copy or clone of the repository therefore never carries them. Never copy them back into the repo; back the secrets folder up separately (losing the root key breaks future updates). Details: `09` SECRETSDIR_01.
-* **Test output lives ONLY in `logs\<Suite>_Results\` (TESTOUT_01, §0.3b):** no test, script, runner or CI
-  step may write results, fixtures, media or logs anywhere else in the repository.
+* **Test output stays under `logs\` (TESTOUT_01, §0.3b).** Suites use `<Suite>_Results\`. The QA runner uses
+  `<TestFile>.log` for the result and `<TestFile>\` for that file's TRX, fixtures and generated media.
 
 ### 0.2 Reading order (the agent route)
 
@@ -98,7 +98,7 @@ exclusive test-run lock and a checked directory allowlist (`TESTGATE_01`, `TESTC
 
 > **Every test result, from every suite, however it is started (`run-av-tests.cmd`, `run-all-tests.cmd`,
 > `dotnet test`, Visual Studio, `python -m unittest`, a `.ps1` test, CI) goes into `.\logs\<Suite>_Results\`
-> and NOWHERE else.** `TestResults\`, `artifacts\`, `tests\AvRegression\`, `tests\MediaPipelineChecks\artifacts\`,
+> except the per-file QA run described below.** `TestResults\`, `artifacts\`, `tests\AvRegression\`, `tests\MediaPipelineChecks\artifacts\`,
 > and per-project `TestResults\` are retired; a new one is a defect. `%TEMP%` may hold only scratch the test
 > deletes before it ends, never a result.
 
@@ -109,10 +109,10 @@ logs\
     console.log                       Python, DevSandbox, Harness, DesktopPreview, MergerDesktop,
     <Suite>.trx                       MergerSilentDesktop, MergerMusicDesktop, AiCaptionsDesktop, Media, DecoderSoak, NativeSmoke
     work\                             everything the suite generates (media, app state, exports, fixtures)
-  Qa_Results\<TestFile>.log           tests\run-qa-tests.cmd: one latest result per QA test file; <TestFile>\ holds its TRX and work\
+  <TestFile>.log           tests\run-qa-tests.cmd: one latest result per QA test file; <TestFile>\ holds its TRX and work\
 ```
 
-* **Local QA audit (QAAUDIT_05).** With the .NET test projects already restored, run `tests\run-qa-tests.cmd -NoRestore` to reproduce the ranked project defects. Add `-SkipKnownDefects` to verify the ordinary xUnit skips. Add `-EditingWorkflows` to exercise the editor models, music wizard, settings transactions, mocked AI responses and the A/V scenario files. The A/V scenarios use the bundled FFmpeg and libmpv. Set `FVS_AV_AUDIO=null` for the simulated audio clock. Each source file has a replacement log, TRX and working directory under `logs\Qa_Results\`. The full regression gate remains the command in §0.3a.
+* **Local QA audit (QAAUDIT_05).** With the .NET test projects already restored, run `tests\run-qa-tests.cmd -NoRestore` to reproduce the ranked project defects. Add `-SkipKnownDefects` to verify the ordinary xUnit skips. Add `-EditingWorkflows` to exercise the editor models, music wizard, settings transactions, mocked AI responses and the A/V scenario files. The A/V scenarios use the bundled FFmpeg and libmpv. Set `FVS_AV_AUDIO=null` for the simulated audio clock. Each source file has a replacement log, TRX and working directory under `logs\`. The full regression gate remains the command in §0.3a.
   To rerun one file in the selected set, pass its name without the extension, for example `-EditingWorkflows -TestFile S15_S20_SpeedEditorAndMemeTests`.
 * **One latest result per suite, no junk.** Running a suite replaces ITS folder (and only its folder) before
   it starts; other suites keep their last result. Running suite A twice leaves one A result; running B

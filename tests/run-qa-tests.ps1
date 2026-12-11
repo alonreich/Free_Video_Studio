@@ -25,7 +25,7 @@ if ($TestFile) {
     $testFiles = @($testFiles | Where-Object { [IO.Path]::GetFileNameWithoutExtension($_.File) -eq $TestFile })
     if ($testFiles.Count -ne 1) { throw "Unknown QA test file in the selected workflows: $TestFile" }
 }
-$suiteDir = Get-TestSuiteRoot $root 'Qa'
+$suiteDir = Join-Path $root 'logs'
 $saved = @{}
 foreach ($name in @('FVS_QA_RUN_KNOWN_DEFECTS', 'FVS_QA_ARTIFACTS', 'FVS_PROGRAMDATA_ROOT', 'FVS_DEV_LOG_DIR',
         'DOTNET_CLI_TELEMETRY_OPTOUT', 'DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE')) {
@@ -46,7 +46,7 @@ try {
         $stem = [IO.Path]::GetFileNameWithoutExtension($entry.File)
         $artifacts = Join-Path $suiteDir $stem
         $log = Join-Path $suiteDir "$stem.log"
-        Remove-TestOutput $root $artifacts
+        Remove-TestOutput $root $artifacts $stem
         $null = New-Item -ItemType Directory -Force -Path (Join-Path $artifacts 'work')
         $env:FVS_QA_ARTIFACTS = Join-Path $artifacts 'work'
         $env:FVS_PROGRAMDATA_ROOT = Join-Path $env:FVS_QA_ARTIFACTS 'state'
@@ -81,7 +81,7 @@ try {
         if ($rows.Count -eq 0) { $summary += '  NOT RUN: no test results were produced; see the dotnet output below.' }
         Set-Content -Encoding UTF8 -LiteralPath $log -Value ($summary + @('', '--- dotnet test output ---') + $output)
         $summary | Select-Object -First 2 | Write-Output
-        "  log: logs\Qa_Results\$stem.log" | Write-Output
+        "  log: logs\$stem.log" | Write-Output
         if ($code -ne 0 -or $fail -gt 0 -or $rows.Count -eq 0) { $exit = 1 }
     }
 } catch {

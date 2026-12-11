@@ -553,7 +553,7 @@ public partial class MainWindow
                 var markStartBtn = this.FindControl<Avalonia.Controls.Button>("MarkStartButton");
                 if (markStartBtn != null) markStartBtn.Content = "START: " + FormatTime(TimeSpan.FromMilliseconds(_trimStartMs));
                 UiSoundEffect.PlayMark();
-                ShowTacticalFeedback("🏁 " + TimeSpan.FromMilliseconds(_trimStartMs).ToString("mm\\:ss\\.ff"));
+                ShowTacticalFeedback("Start set at " + TimeSpan.FromMilliseconds(_trimStartMs).ToString("m\\:ss\\.ff"));
                 ShowTimelineGlow(_trimStartMs, Avalonia.Media.Brushes.SeaGreen);
                 if (redraw) UpdateTimelineMarkers();
                 UpdateEstimatedQuality();
@@ -658,7 +658,7 @@ public partial class MainWindow
                 var markEndBtn = this.FindControl<Avalonia.Controls.Button>("MarkEndButton");
                 if (markEndBtn != null) markEndBtn.Content = "END: " + FormatTime(TimeSpan.FromMilliseconds(_trimEndMs));
                 UiSoundEffect.PlayMark();
-                ShowTacticalFeedback("🏁 " + TimeSpan.FromMilliseconds(_trimEndMs).ToString("mm\\:ss\\.ff"));
+                ShowTacticalFeedback("End set at " + TimeSpan.FromMilliseconds(_trimEndMs).ToString("m\\:ss\\.ff"));
                 ShowTimelineGlow(_trimEndMs, Avalonia.Media.Brushes.SeaGreen);
                 if (redraw) UpdateTimelineMarkers();
                 UpdateEstimatedQuality();
@@ -1579,7 +1579,7 @@ public partial class MainWindow
         SetMusicButtonActive(false);
         UpdateTimelineMarkers();
         SaveRecoveryState(label: "remove music");
-        ShowTacticalFeedback("Music removed");
+        ShowTacticalFeedback("Music removed.", Controls.NoticeKind.Success);
         RuntimeLog.Info("UI", $"User removed background music ({how}).");
     }
 }

@@ -79,7 +79,9 @@ public static class KeyboardShortcutService
         Row("Ctrl + Z", "Undo your last change");
         Row("Ctrl + Y", "Redo it");
         Row("Ctrl + S", "Save the project");
-        Row("Ctrl + O", "Open a project");
+        Row("Ctrl + O", "Open a video");
+        Row("Ctrl + E", "Export the video");
+        Row("Ctrl + Shift + O", "Open a project");
 
         Section("Volume");
         Row(PrettyKey(kb.VolumeUp), "Louder");

@@ -92,7 +92,7 @@ public partial class MainWindow
                         btn.IsEnabled = false;
                         btn.Content = "CANCELLING...";
                     }
-                    ShowTacticalFeedback("Cancelling — stopping the encoder");
+                    ShowTacticalFeedback("Stopping the export…");
                     PlayUiSound();
                 }
             };
@@ -153,7 +153,7 @@ public partial class MainWindow
 
         var menuCropSettings = this.FindControl<MenuItem>("MenuCropSettings");
         if (menuCropSettings != null) menuCropSettings.Click += async (s, e) =>
-            await SwitchToCompanionAppAsync("--crop-tool", "Crop Tools");
+            await SwitchToCompanionAppAsync("--crop-tool", "Crop Tool");
 
         var menuVideoMerger = this.FindControl<MenuItem>("MenuVideoMerger");
         if (menuVideoMerger != null) menuVideoMerger.Click += async (s, e) =>
@@ -298,7 +298,7 @@ public partial class MainWindow
                         ForcePreviewSpeed();
                         InvalidateVoiceOverRecordingForTimingChange();
                         UpdateEstimatedQuality();
-                        ShowTacticalFeedback("Speed segments removed");
+                        ShowTacticalFeedback("Speed changes removed.", Controls.NoticeKind.Success);
                         UpdateTimelineMarkers();
                         SaveRecoveryState(label: "remove speed segments");
                         RuntimeLog.Info("UI", "User removed all granular speed segments via the EDIT/REMOVE prompt.");
@@ -310,7 +310,7 @@ public partial class MainWindow
 
                 if (string.IsNullOrWhiteSpace(_loadedVideoPath))
                 {
-                    ShowTacticalFeedback("Load a video first!");
+                    ShowTacticalFeedback("Open a video first.", Controls.NoticeKind.Warning);
                     UiSoundEffect.PlayWarning();
                     return;
                 }
@@ -396,8 +396,8 @@ public partial class MainWindow
                     SetGranularButtonActive(hasGranularEdits);
 
                     ShowTacticalFeedback(hasGranularEdits
-                        ? "Granular settings applied"
-                        : "Granular segments cleared");
+                        ? "Speed changes applied."
+                        : "Speed changes cleared.", Controls.NoticeKind.Success);
 
                     InvalidateVoiceOverRecordingForTimingChange();
                     UpdateEstimatedQuality();
@@ -432,8 +432,7 @@ public partial class MainWindow
         {
             cropSettingsButton.Click += async (s, e) =>
             {
-                if (BlockCropToolsForNoMaskProfile()) return;
-                await SwitchToCompanionAppAsync("--crop-tool", "Crop Tools");
+                await SwitchToCompanionAppAsync("--crop-tool", "Crop Tool");
             };
         }
 
@@ -450,7 +449,7 @@ public partial class MainWindow
                     _thumbnailPosMs = 0;
                     _isThumbnailMarkerSelected = false;
                     _isDraggingThumbnailMarker = false;
-                    ShowTacticalFeedback("Thumbnail removed");
+                    ShowTacticalFeedback("Cover picture removed.", Controls.NoticeKind.Success);
                 }
                 else
                 {
@@ -460,7 +459,7 @@ public partial class MainWindow
                     _isThumbnailMarkerSelected = true;
 
                     PlayUiSound();
-                    ShowTacticalFeedback($"📸 {(moved ? "Moved to " : "")}{TimeSpan.FromSeconds(time):mm\\:ss\\.ff}");
+                    ShowTacticalFeedback($"Cover picture {(moved ? "moved to" : "set at")} {TimeSpan.FromSeconds(time):m\\:ss\\.ff}", Controls.NoticeKind.Success);
                     ShowTimelineGlow(_thumbnailPosMs, Avalonia.Media.Brushes.DeepSkyBlue);
                 }
 
@@ -493,7 +492,7 @@ public partial class MainWindow
                     if (choice == ConfirmDialogWindow.EditOrRemoveChoice.Remove)
                     {
                         ApplyVoiceOverState(null);
-                        ShowTacticalFeedback("Voice Over Removed");
+                        ShowTacticalFeedback("Voice over removed.", Controls.NoticeKind.Success);
                         return;
                     }
                 }
@@ -531,7 +530,7 @@ public partial class MainWindow
                     if (HasVoiceOverEffect(dialog.Result))
                     {
                         ApplyVoiceOverState(dialog.Result);
-                        ShowTacticalFeedback(HasVoiceOverWav(dialog.Result) ? "Voice Over Applied" : "Voice Effects Applied");
+                        ShowTacticalFeedback(HasVoiceOverWav(dialog.Result) ? "Voice over added." : "Voice effects added.", Controls.NoticeKind.Success);
                     }
                 }
                 finally
@@ -675,7 +674,7 @@ public partial class MainWindow
                         _musicWizardResult = null;
                         SetMusicButtonActive(false);
                         UpdateEstimatedQuality();
-                        ShowTacticalFeedback("Music removed");
+                        ShowTacticalFeedback("Music removed.", Controls.NoticeKind.Success);
                         UpdateTimelineMarkers();
                         SaveRecoveryState(label: "remove music");
                         RuntimeLog.Info("UI", "User removed background music via the EDIT/REMOVE prompt.");

@@ -208,21 +208,19 @@ public sealed partial class SettingsViewModel : ViewModelBase
         : "On this computer: " + FoundChipsText + ".";
 
     public static bool AsksWhenOn(string confirmSetting) => confirmSetting is
-        nameof(AppSettings.ConfirmMainAppCancel) or nameof(AppSettings.ConfirmMainAppSwitchTool)
-        or nameof(AppSettings.ConfirmVideoMergerClearAll) or nameof(AppSettings.ConfirmCropToolReset)
+        nameof(AppSettings.ConfirmMainAppCancel) or nameof(AppSettings.ConfirmCropToolReset)
         or nameof(AppSettings.ConfirmVoiceOverDeleteTake);
 
     private static bool AnyRiskyAsk(AppSettings s) =>
-        s.ConfirmMainAppCancel || s.ConfirmMainAppSwitchTool || s.ConfirmVideoMergerClearAll
-        || s.ConfirmCropToolReset || s.ConfirmVoiceOverDeleteTake;
+        s.ConfirmMainAppCancel || s.ConfirmCropToolReset || s.ConfirmVoiceOverDeleteTake;
 
     private static void WriteRiskyAsk(AppSettings to, bool on)
     {
         to.ConfirmMainAppCancel = on;
-        to.ConfirmMainAppSwitchTool = on;
-        to.ConfirmVideoMergerClearAll = on;
         to.ConfirmCropToolReset = on;
         to.ConfirmVoiceOverDeleteTake = on;
+        to.ConfirmMainAppSwitchTool = false;
+        to.ConfirmVideoMergerClearAll = false;
         to.ConfirmGranularDeleteSegment = false;
         to.ConfirmGranularClearAll = false;
         to.ConfirmMainAppCut = false;

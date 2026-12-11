@@ -30,8 +30,9 @@ public sealed class AiOnboardingTests
         Assert.True(overlay > 0 && toggle > overlay && toggle < overlayEnd);
         Assert.Equal("AI Kill Tracker: ON", MainWindow.KillToggleText(true));
         Assert.Equal("AI Kill Tracker: OFF", MainWindow.KillToggleText(false));
-        Assert.InRange(MainWindow.KillToggleOffOpacity, 0.4, 0.8);
         string code = Read("FreeVideoStudio.App", "MainWindow.QuickStart.cs");
+        Assert.Contains("toggle.Opacity = 1.0;", code);
+        Assert.DoesNotContain("CloudOffOpacity", code);
         Assert.Contains("EnsureApiKeyConfiguredAsync(this, vendor, AiUsage.EliminationTracker)", code);
         Assert.Contains("s.AiEliminationTrackerEnabled = turnOn", code);
         Assert.Contains("SettingsManager.Committed += onCommit", code);

@@ -38,7 +38,7 @@ internal static class TestArtifactDirectory
             if (Environment.GetEnvironmentVariable("FVS_QA_ARTIFACTS") is { Length: > 0 } qaWork)
             {
                 string relative = Path.GetRelativePath(repository, qaWork).Replace('\\', '/');
-                if (!Regex.IsMatch(relative, @"^logs/Qa_Results/[A-Za-z0-9_]+/work$") || !Directory.Exists(qaWork))
+                if (!Regex.IsMatch(relative, @"^logs/(Qa_Results/)?[A-Za-z0-9_]+Tests/work$") || !Directory.Exists(qaWork))
                     throw new InvalidOperationException("Expected an existing per-file QA work directory.");
                 return Path.GetFullPath(qaWork);
             }

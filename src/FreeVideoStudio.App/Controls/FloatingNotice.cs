@@ -34,8 +34,8 @@ public static class FloatingNotice
         {
             NoticeKind.Error => 6000,
             NoticeKind.Warning => 4500,
-            NoticeKind.Success => 1800,
-            _ => 1500
+            NoticeKind.Success => CalmFloorMs,
+            _ => CalmFloorMs
         };
         int reading = 1200 + 60 * Math.Max(0, (text ?? string.Empty).Length);
         return Math.Clamp(Math.Max(floor, reading), HoldMs, 15000);
@@ -46,7 +46,13 @@ public static class FloatingNotice
             ? Avalonia.Automation.AutomationLiveSetting.Assertive
             : Avalonia.Automation.AutomationLiveSetting.Polite;
 
-    private const int FadeFrames = 45;
+    private const int FadeFrames = 25;
+
+    internal const int CalmFloorMs = 3000;
+
+    internal const string SolidNoticeTag = "NOTICESOLID_01";
+
+    internal static readonly TimeSpan StickyErrorCap = TimeSpan.FromSeconds(60);
 
     private const int MaxConcurrent = 3;
 
@@ -60,16 +66,17 @@ public static class FloatingNotice
 
     internal const double CentredFontSize = 16;
 
-    internal const double BottomShare = 0.86;
+    internal const double TopOffset = 56;
 
     internal const double StackGap = 8;
 
-    internal const double FadeRise = 30;
+    internal const double FadeRise = 0;
 
     private sealed class NoticeItem
     {
         public required Border Pill;
         public required TextBlock Label;
+        public bool Sticky;
         public NoticeKind Kind;
         public Control? Anchor;
         public DateTime Born;
@@ -84,6 +91,8 @@ public static class FloatingNotice
         public Canvas? Canvas;
         public string LastText = "";
         public DateTime LastShown = DateTime.MinValue;
+        public DateTime LastInput = DateTime.MinValue;
+        public bool InputHooked;
         public readonly List<NoticeItem> Live = new();
     }
 
@@ -179,29 +188,47 @@ public static class FloatingNotice
                 host.Children.Remove(oldest.Pill);
             }
 
-            (IBrush accent, IBrush fill) = Palette(window, kind);
+            HookInput(window, st);
+            (IBrush accent, IBrush fill, IBrush ink) = Palette(window, kind);
+            double size = Infrastructure.ThemeManager.ScaledFontSize(anchor != null ? 12 : CentredFontSize);
 
             var label = new TextBlock
             {
-                Foreground = accent,
-                FontSize = Infrastructure.ThemeManager.ScaledFontSize(anchor != null ? 12 : CentredFontSize),
-                FontWeight = FontWeight.Bold,
+                Foreground = ink,
+                FontSize = size,
+                FontWeight = FontWeight.SemiBold,
                 TextWrapping = TextWrapping.Wrap,
-                TextAlignment = TextAlignment.Center,
-                HorizontalAlignment = HorizontalAlignment.Center
+                TextAlignment = TextAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Center
             };
 
+            var icon = new TextBlock
+            {
+                Text = IconFor(kind),
+                Foreground = accent,
+                FontSize = size + 2,
+                FontWeight = FontWeight.Bold,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 10, 0)
+            };
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+            Grid.SetColumn(label, 1);
+            row.Children.Add(icon);
+            row.Children.Add(label);
+
+            Color shadow = Infrastructure.ThemeResources.Colour(window, "AppPopupShadowColor", Color.FromArgb(0x66, 0, 0, 0));
             var pill = new Border
             {
                 Background = fill,
                 BorderBrush = accent,
-                BorderThickness = new Thickness(1),
+                BorderThickness = new Thickness(4, 1, 1, 1),
                 CornerRadius = new CornerRadius(8),
-                Padding = anchor != null ? new Thickness(12, 7) : new Thickness(16, 8),
-                MaxWidth = anchor != null ? 340 : 520,
+                Padding = anchor != null ? new Thickness(12, 7) : new Thickness(14, 10, 18, 10),
+                MaxWidth = anchor != null ? 340 : 560,
+                BoxShadow = new BoxShadows(new BoxShadow { OffsetY = 4, Blur = 14, Color = shadow }),
                 IsHitTestVisible = false,
                 Opacity = 0,
-                Child = label
+                Child = row
             };
 
             Avalonia.Automation.AutomationProperties.SetLiveSetting(label, LiveSettingFor(kind));
@@ -215,6 +242,7 @@ public static class FloatingNotice
                 Anchor = anchor,
                 Born = now,
                 HideAt = now + TimeSpan.FromMilliseconds(hold),
+                Sticky = anchor == null && StaysUntilInput(kind),
             };
             st.Live.Add(item);
             label.Text = text;
@@ -223,7 +251,8 @@ public static class FloatingNotice
             else Restack(st, host);
             pill.Transitions = new Avalonia.Animation.Transitions
             {
-                new Avalonia.Animation.DoubleTransition { Property = Canvas.TopProperty, Duration = TimeSpan.FromMilliseconds(180) }
+                new Avalonia.Animation.DoubleTransition { Property = Canvas.TopProperty, Duration = TimeSpan.FromMilliseconds(180) },
+                new Avalonia.Animation.DoubleTransition { Property = Visual.OpacityProperty, Duration = TimeSpan.FromMilliseconds(160) }
             };
             AnimateAsync(st, host, item).Forget();
         }
@@ -253,12 +282,11 @@ public static class FloatingNotice
     internal static IReadOnlyList<double> StackTops(IReadOnlyList<double> heightsOldestFirst, double hostHeight)
     {
         var tops = new double[heightsOldestFirst.Count];
-        double y = Math.Max(8, hostHeight * BottomShare);
-        for (int i = heightsOldestFirst.Count - 1; i >= 0; i--)
+        double y = Math.Min(TopOffset, Math.Max(8, hostHeight / 4));
+        for (int i = 0; i < heightsOldestFirst.Count; i++)
         {
-            y -= heightsOldestFirst[i];
-            tops[i] = Math.Max(8, y);
-            y -= StackGap;
+            tops[i] = y;
+            y += heightsOldestFirst[i] + StackGap;
         }
         return tops;
     }
@@ -342,6 +370,12 @@ public static class FloatingNotice
                 if (!st.Live.Contains(item)) return;
             }
 
+            while (item.Sticky && st.LastInput <= item.Born && DateTime.UtcNow - item.Born < StickyErrorCap)
+            {
+                await Task.Delay(120);
+                if (!st.Live.Contains(item)) return;
+            }
+
             item.Fading = true;
             item.Pill.Transitions = null;
             for (int i = 1; i <= FadeFrames; i++)
@@ -403,7 +437,25 @@ public static class FloatingNotice
 
     private static void CoverWholeHost(Panel host, Control child) => OverlayHostLayout.CoverWholeHost(host, child);
 
-    private static (IBrush Accent, IBrush Fill) Palette(Control? host, NoticeKind kind)
+    internal static string IconFor(NoticeKind kind) => kind switch
+    {
+        NoticeKind.Success => "\u2713",
+        NoticeKind.Info => "\u2139",
+        NoticeKind.Error => "\u2715",
+        _ => "\u26A0"
+    };
+
+    internal static bool StaysUntilInput(NoticeKind kind) => kind == NoticeKind.Error;
+
+    private static void HookInput(Window window, HostState st)
+    {
+        if (st.InputHooked) return;
+        st.InputHooked = true;
+        window.AddHandler(Avalonia.Input.InputElement.PointerPressedEvent, (_, _) => st.LastInput = DateTime.UtcNow, Avalonia.Interactivity.RoutingStrategies.Tunnel, true);
+        window.AddHandler(Avalonia.Input.InputElement.KeyDownEvent, (_, _) => st.LastInput = DateTime.UtcNow, Avalonia.Interactivity.RoutingStrategies.Tunnel, true);
+    }
+
+    private static (IBrush Accent, IBrush Fill, IBrush Ink) Palette(Control? host, NoticeKind kind)
     {
         string accentKey = kind switch
         {
@@ -414,8 +466,9 @@ public static class FloatingNotice
         };
 
         IBrush accent = Res(host, accentKey, new SolidColorBrush(Color.Parse("#facc15")));
-        IBrush fill = Res(host, "AppOverlayBrush", new SolidColorBrush(Color.Parse("#aa000000")));
-        return (accent, fill);
+        IBrush fill = Res(host, "AppSurfaceBrush", new SolidColorBrush(Color.Parse("#1e293b")));
+        IBrush ink = Res(host, "AppTextPrimaryBrush", Brushes.White);
+        return (accent, fill, ink);
     }
 
     private static IBrush Res(Control? host, string key, IBrush fallback)

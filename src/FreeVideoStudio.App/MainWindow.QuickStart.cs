@@ -17,7 +17,7 @@ public partial class MainWindow
     internal const string DropCardClickTag = "DROPCLICK_01";
     internal const string KillQuickToggleTag = "KILLQUICK_01";
     internal const string AiHintTag = "AIHINT_01";
-    internal const double KillToggleOffOpacity = 0.55;
+    internal const string KillReadableTag = "KILLREADABLE_01";
 
     private bool _killToggleBusy;
     private Button? _killTrackerQuickToggle;
@@ -91,7 +91,7 @@ public partial class MainWindow
         if (_killTrackerQuickToggle is not { } toggle) return;
         bool on = SettingsManager.Instance.AiEliminationTrackerEnabled;
         toggle.Content = KillToggleText(on);
-        toggle.Opacity = on ? 1.0 : KillToggleOffOpacity;
+        toggle.Opacity = 1.0;
         toggle.Effect = on
             ? new DropShadowEffect
             {
@@ -105,7 +105,6 @@ public partial class MainWindow
         AutomationProperties.SetItemStatus(toggle, on ? "On" : "Off");
         if (Controls.AiModeWindow.CloudFeaturesOff(AiSetup.Current()))
         {
-            toggle.Opacity = Controls.AiModeWindow.CloudOffOpacity;
             ToolTip.SetTip(toggle, Controls.AiModeWindow.OnlineNeededTip);
         }
     }

@@ -100,6 +100,31 @@ public partial class MainWindow
         }
     }
 
+    internal const string OpenExportKeysTag = "OPENKEYS_01";
+
+    private bool TryHandleOpenOrExportShortcut(KeyEventArgs e)
+    {
+        bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        if (e.Key == Key.O && !shift)
+        {
+            e.Handled = true;
+            RuntimeLog.Info("UI", $"{OpenExportKeysTag}: Ctrl+O opens a video.");
+            OnUploadVideoClicked(this, new RoutedEventArgs());
+            return true;
+        }
+        if (e.Key == Key.E && !shift)
+        {
+            e.Handled = true;
+            if (ProcessButtonCtl is { IsEffectivelyEnabled: true, IsVisible: true } export)
+            {
+                RuntimeLog.Info("UI", $"{OpenExportKeysTag}: Ctrl+E starts the export.");
+                export.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }
+            return true;
+        }
+        return false;
+    }
+
     private void GlobalKeyDownHandler(object? sender, KeyEventArgs e)
     {
         if (Controls.PhaseOverlayControl.FightInputActive) return;
@@ -108,6 +133,8 @@ public partial class MainWindow
         {
             return;
         }
+
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Control) && TryHandleOpenOrExportShortcut(e)) return;
 
         if (_projectSession != null && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
@@ -119,7 +146,7 @@ public partial class MainWindow
                     RunAfterVoiceTimingAsync(() => saveAs ? _projectSession.SaveAsAsync() : _projectSession.SaveAsync()).Forget();
                     return;
 
-                case Key.O:
+                case Key.O when e.KeyModifiers.HasFlag(KeyModifiers.Shift):
                     e.Handled = true;
                     RunAfterVoiceTimingAsync(() => _projectSession.OpenAsync()).Forget();
                     return;
@@ -316,7 +343,7 @@ public partial class MainWindow
         double time = GetCurrentMpvTime();
         if ((_trimEndSet || _trimEndMs > 0) && time * 1000.0 >= _trimEndMs)
         {
-            ShowTacticalFeedback("⚠ START must be before END");
+            ShowTacticalFeedback("START must be before END.", Controls.NoticeKind.Warning);
             RuntimeLog.Info("UI", $"MARK START blocked: {TimeSpan.FromSeconds(time):hh\\:mm\\:ss\\.ff} is not before END {TimeSpan.FromMilliseconds(_trimEndMs):hh\\:mm\\:ss\\.ff}.");
             return;
         }
@@ -340,7 +367,7 @@ public partial class MainWindow
         }
 
         UiSoundEffect.PlayMark();
-        ShowTacticalFeedback($"🏁 {TimeSpan.FromSeconds(time):mm\\:ss\\.ff}");
+        ShowTacticalFeedback($"Start set at {TimeSpan.FromSeconds(time):m\\:ss\\.ff}");
         ShowTimelineGlow(_trimStartMs, Avalonia.Media.Brushes.SeaGreen);
         UpdateTimelineMarkers();
         UpdateEstimatedQuality();
@@ -357,7 +384,7 @@ public partial class MainWindow
         double time = GetCurrentMpvTime();
         if (time * 1000.0 <= _trimStartMs)
         {
-            ShowTacticalFeedback("⚠ END must be after START");
+            ShowTacticalFeedback("END must be after START.", Controls.NoticeKind.Warning);
             RuntimeLog.Info("UI", $"MARK END blocked: {TimeSpan.FromSeconds(time):hh\\:mm\\:ss\\.ff} is not after START {TimeSpan.FromMilliseconds(_trimStartMs):hh\\:mm\\:ss\\.ff}.");
             return;
         }
@@ -385,7 +412,7 @@ public partial class MainWindow
         }
 
         UiSoundEffect.PlayMark();
-        ShowTacticalFeedback($"🏁 {TimeSpan.FromSeconds(time):mm\\:ss\\.ff}");
+        ShowTacticalFeedback($"End set at {TimeSpan.FromSeconds(time):m\\:ss\\.ff}");
         ShowTimelineGlow(_trimEndMs, Avalonia.Media.Brushes.SeaGreen);
         UpdateTimelineMarkers();
         UpdateEstimatedQuality();

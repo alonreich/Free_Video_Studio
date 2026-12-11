@@ -48,7 +48,7 @@ public partial class MainWindow
         if (completion.Outcome == ExportOutcome.Rejected)
         {
             RuntimeLog.Info("UI", "EXPORT ignored: an export is already running or still stopping.");
-            ShowTacticalFeedback("An export is already running");
+            ShowTacticalFeedback("An export is already running.");
             return;
         }
 
@@ -59,7 +59,7 @@ public partial class MainWindow
             if (completion.Error is OperationCanceledException)
             {
                 RuntimeLog.Info("EXPORT", "Export cancelled.");
-                ShowTacticalFeedback("Export cancelled");
+                ShowTacticalFeedback("Export cancelled.");
             }
             else if (completion.Error != null)
             {
@@ -156,7 +156,7 @@ public partial class MainWindow
 
         if (string.IsNullOrEmpty(_loadedVideoPath) || !System.IO.File.Exists(_loadedVideoPath))
         {
-            ShowTacticalFeedback("No valid video loaded to process!");
+            ShowTacticalFeedback("Open a video first.", Controls.NoticeKind.Warning);
             UiSoundEffect.PlayWarning();
             return (ExportOutcome.Declined, new PostExportUi(MissingVideo: true));
         }
@@ -165,7 +165,7 @@ public partial class MainWindow
             this, Infrastructure.OutputFolderResolver.AppScope.Main);
         if (outputDirectory == null)
         {
-            ShowTacticalFeedback("Export cancelled — no output folder");
+            ShowTacticalFeedback("Export cancelled: no folder was chosen.", Controls.NoticeKind.Warning);
             return (ExportOutcome.Declined, null);
         }
 
@@ -240,7 +240,7 @@ public partial class MainWindow
 
         if (result.Success)
         {
-            ShowTacticalFeedback(result.Warning == null ? "Export complete" : "Export complete — thumbnail failed");
+            ShowTacticalFeedback(result.Warning == null ? "Export complete." : "Export complete, but the cover picture failed.", result.Warning == null ? Controls.NoticeKind.Success : Controls.NoticeKind.Warning);
             PlayUiSound();
 
             ClearOverlayTextForNextVideo("the video finished processing");
@@ -258,7 +258,7 @@ public partial class MainWindow
             return (ExportOutcome.Succeeded, new PostExportUi(Result: result, Attribution: attribution));
         }
 
-        ShowTacticalFeedback("Export failed");
+        ShowTacticalFeedback("Export failed.", Controls.NoticeKind.Error);
         UiSoundEffect.PlayError();
         return (ExportOutcome.Failed, new PostExportUi(Result: result));
     }
@@ -301,7 +301,7 @@ public partial class MainWindow
         if (!dlg.Result)
         {
             RuntimeLog.Info("Process", "User backed out of a high-segment-count export.");
-            ShowTacticalFeedback("Export cancelled");
+            ShowTacticalFeedback("Export cancelled.");
         }
 
         return dlg.Result;

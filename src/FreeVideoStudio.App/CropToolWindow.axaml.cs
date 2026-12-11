@@ -206,7 +206,7 @@ public partial class CropToolWindow : Window, System.ComponentModel.INotifyDataE
 
         InitializeComponent();
 
-        Controls.WindowResizeGrip.Attach(this, "Drag to resize the Crop Tools");
+        Controls.WindowResizeGrip.Attach(this, "Drag to resize the Crop Tool");
         _recovery.AcquireLock();
         FreeVideoStudio.App.WindowBoundsHelper.Track(this, "CropToolBounds", fitDisplayOnFirstRun: true);
         FindControls();
@@ -3358,7 +3358,7 @@ public partial class CropToolWindow : Window, System.ComponentModel.INotifyDataE
 
             if (Services.ToolNavigator.OpenedInProcess)
             {
-                NavigationResult = new Services.ToolNavigationResult("Crop Tools", ReturnedToOwner: true, SelectedClipPath: _videoPath);
+                NavigationResult = new Services.ToolNavigationResult("Crop Tool", ReturnedToOwner: true, SelectedClipPath: _videoPath);
                 RuntimeLog.Info("CROP", "Opened in-process - closing to reveal the editor (TOOLNAV_04).");
                 Close();
                 return;
@@ -4022,7 +4022,7 @@ public partial class CropToolWindow : Window, System.ComponentModel.INotifyDataE
 
         e.Cancel = true;
         if (_closeInProgress || _changingProfile) return;
-        if (!_returningToMainApp && !await ConfirmUnsavedChangesAsync("closing Crop Tools")) return;
+        if (!_returningToMainApp && !await ConfirmUnsavedChangesAsync("closing the Crop Tool")) return;
         _closeInProgress = true;
         FreeVideoStudio.App.WindowBoundsHelper.SaveBoundsOnClose(this, "CropToolBounds");
         Hide();

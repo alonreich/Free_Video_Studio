@@ -70,7 +70,7 @@ public partial class MainWindow
         await videoHost.IpcClient.SetPropertyAsync("pause", "yes");
         if (!await WaitForVideoMetadataAsync(previousDuration))
         {
-            ShowTacticalFeedback("Video preview failed to load. Your project edits are still open.");
+            ShowTacticalFeedback("The video preview could not load. Your project edits are still open.", Controls.NoticeKind.Error);
             return;
         }
         _loadedVideoDurationMs = videoHost.IpcClient.Duration * 1000.0;
