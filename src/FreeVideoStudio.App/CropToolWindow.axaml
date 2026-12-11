@@ -322,7 +322,7 @@
                             </Button>
 
                             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
-                                <Button Name="ReturnButton" Classes="Secondary" Content="RETURN" MinWidth="110" ToolTip.Tip="Close this tool and go back to the main menu." />
+                                <Button Name="ReturnButton" Classes="Secondary" Content="← BACK TO EDITOR" MinWidth="110" ToolTip.Tip="Go back to the editor." />
                             </StackPanel>
                         </Grid>
                     </Border>
@@ -351,9 +351,9 @@
                             <Button Name="SaveButton"
                                     Grid.Column="2"
                                     Classes="Success"
-                                    Content="FINISH &amp; SAVE"
+                                    Content="APPLY"
                                     MinWidth="120"
-                                    ToolTip.Tip="Save all your work permanently to the computer."
+                                    ToolTip.Tip="Save your crop settings and go back to the editor."
                                     IsEnabled="False" />
                         </Grid>
                     </Border>
@@ -580,7 +580,7 @@
                             <TextBlock Text="✓" FontSize="{DynamicResource AppFontSize60}" Foreground="{DynamicResource AppSuccessBrush}" />
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="SUCCESS" FontSize="{DynamicResource AppFontSize28}" FontWeight="ExtraBold" Foreground="{DynamicResource AppTextPrimaryBrush}" />
-                                <TextBlock Text="Configuration deployed safely." FontSize="{DynamicResource AppFontSize16}" Foreground="{DynamicResource AppTextMutedBrush}" />
+                                <TextBlock Text="Crop settings saved." FontSize="{DynamicResource AppFontSize16}" Foreground="{DynamicResource AppTextMutedBrush}" />
                             </StackPanel>
                         </StackPanel>
                         <ScrollViewer MaxHeight="250">
@@ -588,14 +588,14 @@
                         </ScrollViewer>
                         <Button Name="ReturnNowButton"
                                 Classes="Primary"
-                                Content="RETURN TO MAIN APP NOW"
+                                Content="← BACK TO EDITOR NOW"
                                 HorizontalAlignment="Center"
                                 FontWeight="Bold"
                                 FontSize="{DynamicResource AppFontSize14}"
                                 Padding="24,10"
                                 Margin="0,15,0,0"
                                 Cursor="Hand" />
-                        <TextBlock Name="SummaryAutoReturnText" Text="Returning automatically in 1s or click above to return immediately" FontSize="{DynamicResource AppFontSize12}" FontWeight="SemiBold" Foreground="{DynamicResource AppTextMutedBrush}" HorizontalAlignment="Center" Margin="0,5,0,0" />
+                        <TextBlock Name="SummaryAutoReturnText" Text="Going back to the editor in 1 second." FontSize="{DynamicResource AppFontSize12}" FontWeight="SemiBold" Foreground="{DynamicResource AppTextMutedBrush}" HorizontalAlignment="Center" Margin="0,5,0,0" />
                     </StackPanel>
                 </Border>
             </Grid>

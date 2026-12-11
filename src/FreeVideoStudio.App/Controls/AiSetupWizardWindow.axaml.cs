@@ -299,7 +299,7 @@ public partial class AiSetupWizardWindow : Window
                 lines.Children.Add(new TextBlock
                 {
                     Text = note,
-                    FontSize = 11,
+                    FontSize = ThemeManager.ScaledFontSize(11),
                     Opacity = 0.85,
                     HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
                 });

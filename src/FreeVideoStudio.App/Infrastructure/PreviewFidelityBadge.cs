@@ -15,7 +15,7 @@ public sealed class PreviewFidelityBadge
 
     public PreviewFidelityBadge()
     {
-        var text = new TextBlock { Text = "PREVIEW ≈ EXPORT", FontSize = 11, FontWeight = FontWeight.SemiBold };
+        var text = new TextBlock { Text = "PREVIEW ≈ EXPORT", FontSize = ThemeManager.ScaledFontSize(11), FontWeight = FontWeight.SemiBold };
         text.Bind(TextBlock.ForegroundProperty, text.GetResourceObservable("AppWarningBrush"));
         _badge = new Border
         {

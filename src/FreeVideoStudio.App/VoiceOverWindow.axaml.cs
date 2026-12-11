@@ -1943,7 +1943,7 @@ public partial class VoiceOverWindow : Window
             lane.Children.Add(region);
             if (session.NeedsTimingReview)
             {
-                var reviewLabel = new TextBlock { Text = "NEEDS REVIEW", FontSize = 10, IsHitTestVisible = false };
+                var reviewLabel = new TextBlock { Text = "NEEDS REVIEW", FontSize = Infrastructure.ThemeManager.ScaledFontSize(10), IsHitTestVisible = false };
                 reviewLabel[!TextBlock.ForegroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("AppWarningBrush");
                 Canvas.SetLeft(reviewLabel, x1 + 3);
                 Canvas.SetTop(reviewLabel, 2);

@@ -1457,3 +1457,4 @@ AISPEAKWINDOW_01=src/FreeVideoStudio.App/Services/CommentaryEditorial.cs#Speakin
 CROPNUMBER_01=src/FreeVideoStudio.Core/Editing/CropConfigJson.cs#TryReadNumber
 SEEKHOLD_01=src/FreeVideoStudio.Core/Media/MpvIpcClient.cs#IsMediaReady
 CRASHOWNER_01=src/FreeVideoStudio.App/CrashLogDigest.cs#IsOwnProgram
+UIWORDS_02=src/FreeVideoStudio.App/SpeedPresetButtons.cs#WirePresetButtons

@@ -34,10 +34,10 @@ public partial class MainWindow
     {
         if (!await CheckVoiceTimingBeforeExportAsync()) return;
         PostExportUi? postExport = null;
-        var request = new ExportRequest("PROCESS button", new DelegateExportRunner(async token =>
+        var request = new ExportRequest("EXPORT button", new DelegateExportRunner(async token =>
         {
             processButton.IsEnabled = false;
-            processButton.Content = "PROCESSING...";
+            processButton.Content = "EXPORTING...";
             var (outcome, next) = await ProcessVideoCoreAsync(token);
             postExport = next;
             return outcome;
@@ -47,7 +47,7 @@ public partial class MainWindow
 
         if (completion.Outcome == ExportOutcome.Rejected)
         {
-            RuntimeLog.Info("UI", "PROCESS ignored: an export is already running or still stopping.");
+            RuntimeLog.Info("UI", "EXPORT ignored: an export is already running or still stopping.");
             ShowTacticalFeedback("An export is already running");
             return;
         }
@@ -59,7 +59,7 @@ public partial class MainWindow
             if (completion.Error is OperationCanceledException)
             {
                 RuntimeLog.Info("EXPORT", "Export cancelled.");
-                ShowTacticalFeedback("Processing Cancelled");
+                ShowTacticalFeedback("Export cancelled");
             }
             else if (completion.Error != null)
             {
@@ -90,7 +90,7 @@ public partial class MainWindow
         OverlayLayerCtl?.StopOverlay();
         if (ActiveVideoHost != null) ActiveVideoHost.IsVisible = true;
         processButton.IsEnabled = true;
-        processButton.Content = "PROCESS";
+        processButton.Content = "EXPORT";
     }
 
     private async Task RunPostExportUiAsync(PostExportUi post)
@@ -225,7 +225,7 @@ public partial class MainWindow
             (percent) => { Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
                 var btn = ProcessButtonCtl;
-                if (btn != null) btn.Content = $"PROCESSING... {percent}%";
+                if (btn != null) btn.Content = $"EXPORTING... {percent}%";
             }); },
             (phase, title, progress) => {
                 Avalonia.Threading.Dispatcher.UIThread.Post(() =>
@@ -240,7 +240,7 @@ public partial class MainWindow
 
         if (result.Success)
         {
-            ShowTacticalFeedback(result.Warning == null ? "Processing complete" : "Complete — thumbnail failed");
+            ShowTacticalFeedback(result.Warning == null ? "Export complete" : "Export complete — thumbnail failed");
             PlayUiSound();
 
             ClearOverlayTextForNextVideo("the video finished processing");
@@ -258,7 +258,7 @@ public partial class MainWindow
             return (ExportOutcome.Succeeded, new PostExportUi(Result: result, Attribution: attribution));
         }
 
-        ShowTacticalFeedback("Processing failed");
+        ShowTacticalFeedback("Export failed");
         UiSoundEffect.PlayError();
         return (ExportOutcome.Failed, new PostExportUi(Result: result));
     }

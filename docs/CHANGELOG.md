@@ -30,7 +30,7 @@ What people who use Free Video Studio read: plain-English notes about what chang
 
 - **Gentler Quality Dial In The Merger:** OUTPUT QUALITY now lowers the file size step by step (95% really makes a file about 95% the size), and its label tells you how the result compares with your own videos, like "Looks the same" or "Softer".
 
-- **Faster Sharing After Export:** YouTube and TikTok open straight on their upload page with your video selected in its folder. The post helper has a clear CONTINUE button, and its copy buttons, Ctrl+C and right-click Copy work again everywhere in the app.
+- **Clearer Buttons, Faster Sharing:** PROCESS is now EXPORT, and every tool ends with APPLY or BACK TO EDITOR. YouTube and TikTok open on their upload page with your video selected. The post helper has a clear CONTINUE button, and copy works again everywhere in the app.
 
 - **Merger And Music Fixes:** After two or more videos, a green MERGE VIDEOS button with the count sits on its own line. The Merger shows them at once and draws game overlay boxes in the right places. In Add Music, pressing Play before your part of the song no longer freezes the picture.
 

@@ -3260,7 +3260,7 @@ public partial class CropToolWindow : Window, System.ComponentModel.INotifyDataE
         if (button != null)
         {
             button.IsEnabled = true;
-            button.Content = "FINISH & SAVE";
+            button.Content = "APPLY";
         }
         RefreshActionButtons();
     }

@@ -141,7 +141,7 @@ public sealed class VoiceOverApplyTests : IDisposable
             Assert.True(File.Exists(originalWav));
             Assert.False(window.IsApplyingInFlight);
             Assert.True(window.ApplyButtonControl?.IsEnabled);
-            Assert.Equal("APPLY & CLOSE", window.ApplyButtonControl?.Content);
+            Assert.Equal("APPLY", window.ApplyButtonControl?.Content);
         }
         finally
         {
@@ -175,7 +175,7 @@ public sealed class VoiceOverApplyTests : IDisposable
             Assert.True(File.Exists(originalWav));
             Assert.False(window.IsApplyingInFlight);
             Assert.True(window.ApplyButtonControl?.IsEnabled);
-            Assert.Equal("APPLY & CLOSE", window.ApplyButtonControl?.Content);
+            Assert.Equal("APPLY", window.ApplyButtonControl?.Content);
         }
         finally
         {
@@ -408,14 +408,14 @@ public sealed class VoiceOverApplyTests : IDisposable
 
             Assert.Null(window.Result);
             Assert.False(window.IsApplyingInFlight);
-            Assert.Equal("DRAINING...", window.ApplyButtonControl?.Content);
+            Assert.Equal("FINISHING...", window.ApplyButtonControl?.Content);
 
             devices.ReleaseGate.Set();
 
             await session.WhenFinalizationsSettled().WaitAsync(Timeout);
             await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { });
 
-            Assert.Equal("APPLY & CLOSE", window.ApplyButtonControl?.Content);
+            Assert.Equal("APPLY", window.ApplyButtonControl?.Content);
             Assert.True(window.ApplyButtonControl?.IsEnabled);
         }
         finally

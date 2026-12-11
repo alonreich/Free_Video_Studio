@@ -41,9 +41,9 @@
                         </Viewbox>
 
                         <Border Name="GranularPreviewDetachedWatermark" IsVisible="False" ZIndex="65" Background="{DynamicResource AppVideoSurfaceBrush}">
-                            <TextBlock Text="Preview Detached" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize36}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <TextBlock Text="Preview Popped Out" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize36}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <Button Name="GranularDetachPreviewBtn" Classes="Secondary" Content="◳ Detach Monitor"
+                        <Button Name="GranularDetachPreviewBtn" Classes="Secondary" Content="◳ Pop Out Preview"
                                 HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,10,0" Padding="8,4"
                                 FontSize="{DynamicResource AppFontSize12}" FontWeight="Bold"
                                 Background="{DynamicResource AppOverlayBrush}" ZIndex="66"
@@ -94,7 +94,7 @@
                                 <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                                     <Button Name="AiCommentaryEditLinesBtn" Classes="Primary" Content="✏ CHECK &amp; EDIT LINES" MinWidth="150" MinHeight="36" Cursor="Hand" AutomationProperties.Name="Check and edit the caption lines" ToolTip.Tip="Opens a simple list of every caption line. Play, change the words, move, add or delete lines before you keep them."/>
                                     <Button Name="AiCommentaryDiscardBtn" Classes="Danger" Content="DISCARD" MinWidth="90" MinHeight="36" Cursor="Hand" ToolTip.Tip="Discard generated commentary captions and revert"/>
-                                    <Button Name="AiCommentaryAcceptBtn" Classes="Success" Content="ACCEPT &amp; APPLY" MinWidth="130" MinHeight="36" Cursor="Hand" ToolTip.Tip="Accept and lock commentary captions onto the video"/>
+                                    <Button Name="AiCommentaryAcceptBtn" Classes="Success" Content="APPLY CAPTIONS" MinWidth="130" MinHeight="36" Cursor="Hand" ToolTip.Tip="Keep these captions on the video."/>
                                 </StackPanel>
                             </StackPanel>
                         </Border>
@@ -404,9 +404,10 @@
                                     ToolTip.Tip="Discard changes and close">
                                 <Button.Flyout>
                                     <Flyout Placement="Top">
-                                        <StackPanel Spacing="8" Margin="8">
+                                        <StackPanel Spacing="8" Margin="8" MaxWidth="320">
+                                            <TextBlock Text="Discard your speed changes?" Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="{DynamicResource AppFontSize14}" FontWeight="Bold" TextWrapping="Wrap" />
                                             <TextBlock Text="⚠️ Cannot be undone" Foreground="{DynamicResource AppWarningBrush}" FontSize="{DynamicResource AppFontSize12}" FontWeight="Bold" />
-                                            <Button Name="ConfirmCancelGranularBtn" Classes="Danger" Content="CONFIRM CANCEL" HorizontalAlignment="Stretch" ToolTip.Tip="Permanently discard changes and close." />
+                                            <Button Name="ConfirmCancelGranularBtn" Classes="Danger" Content="DISCARD CHANGES" HorizontalAlignment="Stretch" ToolTip.Tip="Throw away the changes made here and close." />
                                         </StackPanel>
                                     </Flyout>
                                 </Button.Flyout>

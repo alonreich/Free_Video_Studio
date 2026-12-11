@@ -1202,7 +1202,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
             controller.SyncButton(DetachOverlayButtonCtl);
 
             var menuTogglePreview = MenuTogglePreviewMonitorCtl;
-            if (menuTogglePreview != null) menuTogglePreview.Header = detached ? "Attach Preview Monitor" : "Detach Preview Monitor";
+            if (menuTogglePreview != null) menuTogglePreview.Header = detached ? "Put Preview Back" : "Pop Out Preview";
 
             if (!detached && _videoHost != null) _videoHost.IsVisible = true;
 

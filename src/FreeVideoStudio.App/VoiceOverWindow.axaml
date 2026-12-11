@@ -30,9 +30,9 @@
                                     <local:MpvVideoView Name="VideoHost" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
 
                                     <Border Name="VoiceOverPreviewDetachedWatermark" IsVisible="False" ZIndex="65" Background="{DynamicResource AppVideoSurfaceBrush}">
-                                        <TextBlock Text="Preview Detached" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize36}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Preview Popped Out" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize36}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Border>
-                                    <Button Name="VoiceOverDetachPreviewBtn" Classes="Secondary" Content="◳ Detach Monitor"
+                                    <Button Name="VoiceOverDetachPreviewBtn" Classes="Secondary" Content="◳ Pop Out Preview"
                                             HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,10,0,0" Padding="8,4"
                                             FontSize="{DynamicResource AppFontSize12}" FontWeight="Bold"
                                             Background="{DynamicResource AppOverlayBrush}" ZIndex="9999"
@@ -222,7 +222,7 @@
                                 <Button Name="DiscardFailedTakesButton" Classes="Danger" Content="DELETE" MinWidth="110" IsVisible="False" ToolTip.Tip="Delete unsaved voice recording" />
                                 <Button Name="VoiceOverHelpButton" Classes="Secondary" Content="?" MinWidth="{DynamicResource AppSpeedPresetMinWidth}" MinHeight="{DynamicResource AppButtonMinHeight}" Padding="0" FontWeight="Bold" AutomationProperties.Name="Show me around the voice over recorder" ToolTip.Tip="New here? Play the short walkthrough that points out what everything on this screen does."/>
                                 <Button Name="CancelButton" Classes="Secondary" Content="CANCEL" MinWidth="100" IsCancel="True" ToolTip.Tip="Close without applying this voiceover session"/>
-                                <Button Name="ApplyButton" Classes="Success" Content="APPLY &amp; CLOSE" MinWidth="140" IsEnabled="False" ToolTip.Tip="Record a take before applying"/>
+                                <Button Name="ApplyButton" Classes="Success" Content="APPLY" MinWidth="140" IsEnabled="False" ToolTip.Tip="Record a take before applying"/>
                             </StackPanel>
                         </Grid>
                     </Border>
