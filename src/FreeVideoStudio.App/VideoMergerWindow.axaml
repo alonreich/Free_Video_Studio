@@ -90,7 +90,7 @@
                         <MenuItem Name="MenuSettings" Header="_Settings" ToolTip.Tip="Open advanced settings for video merging." />
                         <MenuItem Name="MenuAbout" Header="_About" ToolTip.Tip="View application version, system details, and check for updates." />
                         <Separator />
-                        <MenuItem Name="MenuReturnToApp" Header="Return to Main App" ToolTip.Tip="Close the merger and go back to the main editing studio." />
+                        <MenuItem Name="MenuReturnToApp" Header="_Back to Editor" ToolTip.Tip="Close the merger and go back to the editor." />
                         <MenuItem Name="MenuExit" Header="Exit" ToolTip.Tip="Close the application entirely." />
                     </MenuItem>
                     <MenuItem Header="_Edit">
@@ -142,9 +142,9 @@
                                     </Border>
 
                                     <Border Name="MergerPreviewDetachedWatermark" Grid.Row="0" IsVisible="False" ZIndex="65" Background="{DynamicResource AppVideoSurfaceBrush}" CornerRadius="4">
-                                        <TextBlock Text="Preview Detached" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize36}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Preview Popped Out" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize36}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Border>
-                                    <Button Name="MergerDetachPreviewBtn" Grid.Row="0" Classes="Secondary" Content="◳ Detach Monitor"
+                                    <Button Name="MergerDetachPreviewBtn" Grid.Row="0" Classes="Secondary" Content="◳ Pop Out Preview"
                                             IsVisible="{Binding $parent[local:VideoMergerWindow].HasVideos}"
                                             HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,10,0,0" Padding="8,4"
                                             FontSize="{DynamicResource AppFontSize12}" FontWeight="Bold"
@@ -287,7 +287,7 @@
                                         <Button Grid.Row="0" Grid.Column="0" Name="SpeedPreset01" Classes="SpeedPreset" Content="0.1x" ToolTip.Tip="Set speed to 0.1x"/>
                                         <Button Grid.Row="0" Grid.Column="2" Name="SpeedPreset05" Classes="SpeedPreset" Content="0.5x" ToolTip.Tip="Set speed to 0.5x"/>
                                         <Button Grid.Row="0" Grid.Column="4" Name="SpeedPreset10" Classes="SpeedPreset BaseSpeedPreset" Content="1.0x" ToolTip.Tip="Set speed to normal (1.0x)"/>
-                                        <Button Grid.Row="0" Grid.Column="6" Name="SpeedPresetBase" Classes="SpeedPreset" Content="1.1x" ToolTip.Tip="Set speed to the app default 1.1x"/>
+                                        <Button Grid.Row="0" Grid.Column="6" Name="SpeedPresetBase" Classes="SpeedPreset" Content="1.1x" ToolTip.Tip="Set speed to 1.1x, the editor's default. The merger starts at 1.0x."/>
                                         <Button Grid.Row="2" Grid.Column="0" Name="SpeedPreset15" Classes="SpeedPreset" Content="1.5x" ToolTip.Tip="Set speed to 1.5x"/>
                                         <Button Grid.Row="2" Grid.Column="2" Name="SpeedPreset20" Classes="SpeedPreset" Content="2.0x" ToolTip.Tip="Set speed to 2.0x"/>
                                         <Button Grid.Row="2" Grid.Column="4" Name="SpeedPreset30" Classes="SpeedPreset" Content="3.0x" ToolTip.Tip="Set speed to 3.0x"/>
@@ -421,7 +421,7 @@
                                 <TextBlock Name="QueueStatusText" Text="Waiting for videos." Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize11}" TextWrapping="Wrap" TextAlignment="Center"/>
                                 <Separator Background="{DynamicResource AppBorderBrush}" Height="1" Margin="0,4,0,1"/>
                                 <Button Name="MergerHelpButton" Classes="HelpHint" Content="? SHOW ME AROUND" HorizontalAlignment="Stretch" FontSize="{DynamicResource AppFontSize11}" MinHeight="{DynamicResource AppButtonMinHeight}" AutomationProperties.Name="Show me around the video merger" ToolTip.Tip="New here? Play the short walkthrough that points out what everything on this screen does."/>
-                                <Button Name="ReturnToMainAppButton" Classes="Secondary" Content="← RETURN TO MAIN APP" HorizontalAlignment="Stretch" FontSize="{DynamicResource AppFontSize11}" MinHeight="{DynamicResource AppButtonMinHeight}" ToolTip.Tip="Close the merger and go back to the main editing studio."/>
+                                <Button Name="ReturnToMainAppButton" Classes="Secondary" Content="← BACK TO EDITOR" HorizontalAlignment="Stretch" FontSize="{DynamicResource AppFontSize11}" MinHeight="{DynamicResource AppButtonMinHeight}" ToolTip.Tip="Close the merger and go back to the editor."/>
                             </StackPanel>
                         </Grid>
                     </Border>

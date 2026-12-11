@@ -258,49 +258,12 @@ public partial class MainWindow
 
         var slider = TimelineSliderCtl;
 
-        var cancelButton = CancelButtonCtl;
-        if (cancelButton != null)
-        {
-            Infrastructure.ConfirmFlyoutGate.Attach(cancelButton, () => SettingsManager.Instance.ConfirmMainAppCancel);
-            cancelButton.Click += (s, e) =>
-            {
-                if (!SettingsManager.Instance.ConfirmMainAppCancel)
-                {
-                    cancelButton.Flyout?.Hide();
-                    RuntimeLog.Info("UI", "Cancel button pressed with confirmations disabled, closing app.");
-                    Close();
-                }
-            };
-        }
-
-        var keepWorkingButton = this.FindControl<Button>("KeepWorkingButton");
-        if (keepWorkingButton != null)
-        {
-            keepWorkingButton.Click += (s, e) =>
-            {
-                CancelButtonCtl?.Flyout?.Hide();
-                RuntimeLog.Info("UI", "User backed out of the Cancel button and kept working.");
-            };
-        }
-
-        var confirmCancelButton = this.FindControl<Button>("ConfirmCancelButton");
-        if (confirmCancelButton != null)
-        {
-            confirmCancelButton.Click += (s, e) =>
-            {
-                var btn = CancelButtonCtl;
-                btn?.Flyout?.Hide();
-                RuntimeLog.Info("UI", "User confirmed Cancel button, closing app.");
-                Close();
-            };
-        }
-
         var processButton = ProcessButtonCtl;
         if (processButton != null)
         {
             processButton.Click += async (s, e) =>
             {
-                RuntimeLog.Info("UI", "User clicked PROCESS button.");
+                RuntimeLog.Info("UI", "User clicked EXPORT button.");
                 await ProcessVideoAsync(processButton);
             };
         }

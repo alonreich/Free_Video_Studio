@@ -56,7 +56,7 @@ public sealed class PreviewDetachController
     public void SyncButton(Button? btn)
     {
         if (btn == null) return;
-        btn.Content = IsDetached ? "◱ Attach Monitor" : "◳ Detach Monitor";
+        btn.Content = IsDetached ? "◱ Put Preview Back" : "◳ Pop Out Preview";
         bool can = CanDetach;
         btn.IsEnabled = can;
         ToolTip.SetTip(btn, can

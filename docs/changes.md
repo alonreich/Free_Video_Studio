@@ -11,6 +11,7 @@ What ENGINEERS and AI agents read: every change, in technical terms, as it happe
 
 ## Unreleased
 
+- 2026-12-11 · UIWORDS_01 / UIWORDS_02 · UI audit: PROCESS→EXPORT; tool windows APPLY / ← BACK TO EDITOR; Pop Out Preview naming; Granular discard question; dead Main CANCEL (closed the app) removed; overlay text label; ScaledFontSize for code-built labels; freeze pulse theme brushes; base-speed tooltip kept; plain RDP overlay; short tooltips. 04 UI-SAFEGUARDS. (MainWindow*, tool windows, SpeedPresetButtons; UxAudit3Tests)
 - 2026-12-11 · AISPEAKWINDOW_01 / AIOUTCOME_01 · Five suggested captions, none placed: the rules were right, but the AI was not told the free moments and the dialog blamed the allowance. Parts now list usable moments and word limits; a no-caption run gets an honest notice (CommentaryEditorial, CommentaryOutcome, CommentaryNoRoomTests, AiCaptionsSmokeApp; 10 §15, 04 UI-AICOMMENTARY).
 
 - 2026-12-11 · SEEKHOLD_01 · Seeks sent while a file opens wait instead of failing with -12; width/height are observed, not polled (-10); refused commands log their context (MpvIpcClient, MainWindow.PreviewMix, MusicBedPreviewPlayer, MpvSeekCompletionTests; 02 AUD-IPCSTATE).

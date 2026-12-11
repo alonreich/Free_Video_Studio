@@ -51,7 +51,7 @@ internal static class SpeedPresetButtons
             }
 
             double capturedSpeed = speed;
-            ToolTip.SetTip(button, $"Set speed to {FormatSpeed(capturedSpeed)}");
+            if (name != "SpeedPresetBase") ToolTip.SetTip(button, $"Set speed to {FormatSpeed(capturedSpeed)}");
             button.Click += (_, _) => applySpeed(capturedSpeed);
         }
     }

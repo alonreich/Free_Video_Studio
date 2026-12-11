@@ -69,11 +69,11 @@
                         <MenuItem Name="MenuRedo" Header="_Redo" InputGesture="Ctrl+Y" IsEnabled="False" ToolTip.Tip="Bring back the change you just took back." Click="OnMenuRedoClick" />
                     </MenuItem>
                     <MenuItem Header="_Tools">
-                        <MenuItem Name="MenuCropSettings" Header="Crop Settings" ToolTip.Tip="Choose how you want to crop or resize your videos. This opens in place of the editor, so this window closes — your edits are saved first and come straight back." />
-                        <MenuItem Name="MenuVideoMerger" Header="Video Merger" ToolTip.Tip="Open a tool that lets you combine multiple videos into one. This opens in place of the editor, so this window closes — your edits are saved first and come straight back." />
+                        <MenuItem Name="MenuCropSettings" Header="Crop Settings" ToolTip.Tip="Crop or resize. Your edits are kept." />
+                        <MenuItem Name="MenuVideoMerger" Header="Video Merger" ToolTip.Tip="Join videos into one. Your edits are kept." />
                     </MenuItem>
                     <MenuItem Header="_View">
-                        <MenuItem Name="MenuTogglePreviewMonitor" Header="Detach Preview Monitor" ToolTip.Tip="Pop out the video player into its own separate floating window so you can move it around." />
+                        <MenuItem Name="MenuTogglePreviewMonitor" Header="Pop Out Preview" ToolTip.Tip="Pop out the video player into its own separate floating window so you can move it around." />
                     </MenuItem>
                     <MenuItem Name="MenuAiProvider" Header="_AI" Loaded="OnMenuAiProviderLoaded" Click="OnMenuAiProviderClick" ToolTip.Tip="Choose which AI the whole app uses: your Claude, ChatGPT or Google plan, or a key. One choice for every screen.">
                         <MenuItem.Icon>
@@ -107,7 +107,7 @@
                         </Grid>
                     </Viewbox>
 
-                    <TextBlock Name="RdpWarningOverlay" Text="RDP SESSION" Foreground="{DynamicResource AppDangerBrush}" Opacity="0.5" FontSize="{DynamicResource AppFontSize60}" FontWeight="Black" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="20" IsHitTestVisible="False" IsVisible="{Binding Export.IsRdpWarningVisible}" ZIndex="1" />
+                    <TextBlock Name="RdpWarningOverlay" Text="Remote Desktop: slow preview. See the red ⚠ in the right panel." TextWrapping="Wrap" MaxWidth="520" Foreground="{DynamicResource AppDangerBrush}" Opacity="0.7" FontSize="{DynamicResource AppFontSize28}" FontWeight="Black" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="20" IsHitTestVisible="False" IsVisible="{Binding Export.IsRdpWarningVisible}" ZIndex="1" />
 
                     <Border Name="PreviewFallbackBadge" IsVisible="False"
                             HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,10"
@@ -117,7 +117,7 @@
                     </Border>
 
                     <Border Name="PreviewDetachedWatermark" IsVisible="False" Background="{DynamicResource AppVideoSurfaceBrush}" Grid.Row="0">
-                        <TextBlock Text="Preview Detached" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize36}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <TextBlock Text="Preview Popped Out" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize36}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
 
                     <Border Name="MemeSwapOverlay" IsVisible="False" Grid.RowSpan="2" ZIndex="900" Background="{DynamicResource AppScrimBrush}">
@@ -156,7 +156,7 @@
                                         HorizontalAlignment="Center" IsHitTestVisible="False">
                                     <TextBlock Text="⬇" FontSize="{DynamicResource AppFontSize36}" Foreground="{DynamicResource AppAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
-                                <TextBlock Text="Drag &amp; Drop Videos Here:" Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="{DynamicResource AppFontSize18}" FontWeight="SemiBold" HorizontalAlignment="Center" IsHitTestVisible="False" />
+                                <TextBlock Text="Drop a video here" Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="{DynamicResource AppFontSize18}" FontWeight="SemiBold" HorizontalAlignment="Center" IsHitTestVisible="False" />
                                 <TextBlock Text="or" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize12}" HorizontalAlignment="Center" IsHitTestVisible="False" />
                                 <Button Name="CenterUploadButton" Classes="Primary" Content="OPEN VIDEO" HorizontalAlignment="Center" ToolTip.Tip="Pick a video on this PC to start editing. Nothing is uploaded." Padding="20,10" />
                                 <TextBlock Text="MP4 · MKV · AVI · MOV" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize10}" HorizontalAlignment="Center" IsHitTestVisible="False" />
@@ -207,7 +207,7 @@
                     <Button Name="DetachOverlayButton"
                             IsVisible="False"
                             Classes="Secondary"
-                            Content="◳ Detach Monitor"
+                            Content="◳ Pop Out Preview"
                             HorizontalAlignment="Left"
                             VerticalAlignment="Top"
                             Margin="10,10,0,0"
@@ -281,27 +281,7 @@
                         </StackPanel>
 
                         <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" Margin="0,0,20,8">
-                    <Button Name="CancelButton" Classes="Danger" Content="CANCEL" CornerRadius="4" IsVisible="False" ToolTip.Tip="Stop what you are doing right now and cancel it." Padding="20,10">
-                                <Button.Flyout>
-                                    <Flyout Placement="Top" FlyoutPresenterClasses="CustomFlyout">
-                                        <StackPanel Spacing="14" Margin="22" MinWidth="380" MaxWidth="440">
-                                            <StackPanel Orientation="Horizontal" Spacing="12">
-                                                <TextBlock Text="✖" FontSize="{DynamicResource AppFontSize28}" VerticalAlignment="Center" Foreground="{DynamicResource AppDangerBrush}"/>
-                                                <TextBlock Text="Close the app?" FontSize="{DynamicResource AppFontSize18}" FontWeight="Bold" Foreground="{DynamicResource AppTextPrimaryBrush}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                            </StackPanel>
-                                            <TextBlock Text="This stops what you are doing and closes the whole application." FontSize="{DynamicResource AppFontSize13}" Foreground="{DynamicResource AppTextMutedBrush}" TextWrapping="Wrap"/>
-                                            <Border Background="{DynamicResource AppOverlayBrush}" BorderBrush="{DynamicResource AppWarningBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10">
-                                                <TextBlock Text="⚠️ Your edits are saved and restored next time you open the editor — but anything still running right now is stopped." Foreground="{DynamicResource AppWarningBrush}" FontSize="{DynamicResource AppFontSize12}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                            </Border>
-                                            <Grid ColumnDefinitions="*,12,*">
-                                                <Button Grid.Column="0" Name="KeepWorkingButton" Classes="Secondary" Content="KEEP WORKING" MinHeight="48" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="Close this box and carry on."/>
-                                                <Button Grid.Column="2" Name="ConfirmCancelButton" Classes="Danger" Content="CLOSE APP" MinHeight="48" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="Permanently stop what you are doing right now." />
-                                            </Grid>
-                                        </StackPanel>
-                                    </Flyout>
-                                </Button.Flyout>
-                            </Button>
-                            <Button Name="ProcessButton" Classes="Success" Content="PROCESS" CornerRadius="10" IsEnabled="False" ToolTip.Tip="Save and export your final edited video." Padding="20,10"/>
+                            <Button Name="ProcessButton" Classes="Success" Content="EXPORT" CornerRadius="10" IsEnabled="False" ToolTip.Tip="Save and export your final edited video." Padding="20,10"/>
                         </StackPanel>
 
                         <Grid Name="SpeedPanel" IsVisible="False" VerticalAlignment="Center" Margin="0,0,0,8" ColumnDefinitions="Auto,8,Auto">
@@ -370,7 +350,8 @@
                                         <TextBlock Text="Portrait (9:16)" Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="{DynamicResource AppFontSize11}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
                                         <ToggleSwitch Name="PortraitModeCheckbox" IsChecked="{Binding IsPortraitMode, Mode=TwoWay}" IsEnabled="False" OnContent="{x:Null}" OffContent="{x:Null}" MinWidth="36" MinHeight="36" Grid.Column="1" AutomationProperties.Name="Portrait mode (9:16)" ToolTip.Tip="Turn this on to make the video tall for mobile phones like TikTok or YouTube Shorts." />
                                     </Grid>
-                                    <TextBox Name="PortraitTextInput" Text="{Binding OverlayText, Mode=TwoWay}" Watermark="Overlay Text" HorizontalAlignment="Stretch" MinHeight="36" MaxHeight="80" FontSize="{DynamicResource AppFontSize12}" ToolTip.Tip="Type text here to show it at the very top of your mobile-friendly video." TextWrapping="Wrap" AcceptsReturn="True" IsVisible="{Binding #PortraitModeCheckbox.IsChecked}" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+                                    <TextBlock Name="PortraitTextLabel" Text="Overlay text" Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="{DynamicResource AppFontSize11}" FontWeight="SemiBold" Margin="0,6,0,2" IsVisible="{Binding #PortraitModeCheckbox.IsChecked}" />
+                                    <TextBox Name="PortraitTextInput" AutomationProperties.Name="Overlay text" Text="{Binding OverlayText, Mode=TwoWay}" Watermark="Shown at the top of the video" HorizontalAlignment="Stretch" MinHeight="36" MaxHeight="80" FontSize="{DynamicResource AppFontSize12}" ToolTip.Tip="Type text here to show it at the very top of your mobile-friendly video." TextWrapping="Wrap" AcceptsReturn="True" IsVisible="{Binding #PortraitModeCheckbox.IsChecked}" ScrollViewer.VerticalScrollBarVisibility="Auto" />
                                 </StackPanel>
 
                                 <Separator Name="InGameOverlaysSeparator" Background="{DynamicResource AppBorderBrush}" Height="1" Margin="0,6,0,6"/>
@@ -432,8 +413,8 @@
             <StackPanel Grid.Row="1" Spacing="8" VerticalAlignment="Bottom">
                 <Separator Background="{DynamicResource AppBorderBrush}" Height="1" Margin="0,0,0,5"/>
                 <TextBlock Text="ADVANCED TOOLS" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize10}" FontWeight="Bold"/>
-                <Button Name="VideoMergerButton" Classes="Secondary" Content="VIDEO MERGER" HorizontalAlignment="Stretch" ToolTip.Tip="Open a tool that lets you combine multiple videos into one. This opens in place of the editor, so this window closes — your edits are saved first and come straight back."/>
-                <Button Name="CropSettingsButton" Classes="Secondary" Content="CROP SETTINGS" HorizontalAlignment="Stretch" ToolTip.Tip="Choose how you want to crop or resize your videos. This opens in place of the editor, so this window closes — your edits are saved first and come straight back."/>
+                <Button Name="VideoMergerButton" Classes="Secondary" Content="VIDEO MERGER" HorizontalAlignment="Stretch" ToolTip.Tip="Join videos into one. Your edits are kept."/>
+                <Button Name="CropSettingsButton" Classes="Secondary" Content="CROP SETTINGS" HorizontalAlignment="Stretch" ToolTip.Tip="Crop or resize. Your edits are kept."/>
             </StackPanel>
             </Grid>
         </Border>

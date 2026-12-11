@@ -80,7 +80,7 @@ public sealed class UxAudit2Tests
     public void FlyoutConfirmationsDoNotFlashWhenTheyAreSwitchedOff()
     {
         Assert.Contains("ConfirmFlyoutGate.Attach(clearBtn", Src("GranularSpeedEditorWindow.axaml.cs"));
-        Assert.Contains("ConfirmFlyoutGate.Attach(cancelButton", Src("MainWindow.Wireup.cs"));
+        Assert.DoesNotContain("Name=\"CancelButton\"", Src("MainWindow.axaml"));
     }
 
     [Fact]

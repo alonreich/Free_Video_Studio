@@ -444,7 +444,7 @@ public partial class VoiceOverWindow
             _applyButton.IsEnabled = canApply && !_isApplying && !_isCommitted;
             _applyButton.Content = _isApplying
                 ? "SAVING..."
-                : (_capture.HasPendingFinalizations ? "DRAINING..." : "APPLY & CLOSE");
+                : (_capture.HasPendingFinalizations ? "FINISHING..." : "APPLY");
             ToolTip.SetTip(_applyButton, canApply
                 ? "Apply recorded voiceover"
                 : (HasUnresolvedFailedTakes ? "Resolve or discard failed takes before applying" : "Record a take before applying"));

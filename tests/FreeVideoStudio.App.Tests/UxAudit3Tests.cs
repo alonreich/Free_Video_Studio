@@ -201,4 +201,121 @@ public class UxAudit3Tests
         Assert.DoesNotContain("Text=\" SET THUMBNAIL \"", xaml);
         Assert.DoesNotContain("Text=\" ADD MUSIC \"", xaml);
     }
+
+    private static string AppSource(params string[] parts) => File.ReadAllText(RepoRoot.SourcePath(new[] { "src", "FreeVideoStudio.App" }.Concat(parts).ToArray()));
+
+    private static IEnumerable<(string File, string Text)> AppUiSources() =>
+        RepoRoot.SourceFiles(".axaml").Concat(RepoRoot.SourceFiles(".cs"))
+            .Where(f => f.Replace('\\', '/').Contains("/src/FreeVideoStudio.App/"))
+            .Select(f => (RepoRoot.Relative(f), File.ReadAllText(f)));
+
+    [Fact]
+    public void OverlayTextBoxHasAVisibleLabelAndAName()
+    {
+        string xaml = AppSource("MainWindow.axaml");
+        Assert.Contains("Name=\"PortraitTextLabel\" Text=\"Overlay text\"", xaml);
+        Assert.Matches(new System.Text.RegularExpressions.Regex(@"Name=""PortraitTextInput""[^>]*AutomationProperties\.Name=""Overlay text"""), xaml);
+    }
+
+    [Fact]
+    public void ExportIsCalledExportEverywhere()
+    {
+        Assert.Contains("Name=\"ProcessButton\" Classes=\"Success\" Content=\"EXPORT\"", AppSource("MainWindow.axaml"));
+        string export = AppSource("MainWindow.Export.cs");
+        Assert.DoesNotContain("\"PROCESS", export);
+        Assert.DoesNotContain("\"Processing", export);
+        Assert.Contains("\"Export cancelled\"", export);
+    }
+
+    [Fact]
+    public void EditorsFinishWithApplyAndLeaveWithBackToEditor()
+    {
+        string[] old = { "FINISH &amp; SAVE", "FINISH & SAVE", "APPLY &amp; CLOSE", "APPLY & CLOSE", "ACCEPT &amp; APPLY", "RETURN TO MAIN APP", "Content=\"RETURN\"" };
+        foreach (var (file, text) in AppUiSources())
+            foreach (string label in old)
+                Assert.False(text.Contains(label, StringComparison.Ordinal), $"{file} still says {label}");
+        Assert.Contains("Content=\"← BACK TO EDITOR\"", AppSource("VideoMergerWindow.axaml"));
+        Assert.Contains("Content=\"← BACK TO EDITOR\"", AppSource("CropToolWindow.axaml"));
+    }
+
+    [Fact]
+    public void GranularCancelAsksBeforeDiscarding()
+    {
+        string xaml = AppSource("GranularSpeedEditorWindow.axaml");
+        Assert.Contains("Text=\"Discard your speed changes?\"", xaml);
+        Assert.Contains("Name=\"ConfirmCancelGranularBtn\" Classes=\"Danger\" Content=\"DISCARD CHANGES\"", xaml);
+        Assert.DoesNotContain("CONFIRM CANCEL", xaml);
+    }
+
+    [Fact]
+    public void MainWindowHasNoHiddenCancelThatClosesTheApp()
+    {
+        Assert.DoesNotContain("Name=\"CancelButton\"", AppSource("MainWindow.axaml"));
+        Assert.DoesNotContain("Close the app?", AppSource("MainWindow.axaml"));
+        Assert.DoesNotContain("closing app", AppSource("MainWindow.Wireup.cs"));
+    }
+
+    [Fact]
+    public void CodeBuiltLabelsFollowTheTextSizeSetting()
+    {
+        Assert.Contains("FontSize = ThemeManager.ScaledFontSize(11)", AppSource("Controls", "AiSetupWizardWindow.axaml.cs"));
+        Assert.Contains("Text = \"NEEDS REVIEW\", FontSize = Infrastructure.ThemeManager.ScaledFontSize(10)", AppSource("VoiceOverWindow.axaml.cs"));
+        Assert.Contains("FontSize = ThemeManager.ScaledFontSize(11)", AppSource("Infrastructure", "PreviewFidelityBadge.cs"));
+    }
+
+    [AvaloniaFact]
+    public void BaseSpeedButtonKeepsItsOwnTooltip()
+    {
+        var button = new Button { Name = "SpeedPresetBase" };
+        var other = new Button { Name = "SpeedPreset10" };
+        var panel = new StackPanel();
+        var scope = new NameScope();
+        NameScope.SetNameScope(panel, scope);
+        panel.Children.Add(button);
+        panel.Children.Add(other);
+        scope.Register(button.Name, button);
+        scope.Register(other.Name, other);
+        SpeedPresetButtons.ConfigureBaseButton(panel, 1.1, "Set speed to 1.1x, the editor's default. The merger starts at 1.0x.");
+        SpeedPresetButtons.WirePresetButtons(panel, 1.1, _ => { });
+        Assert.Equal("Set speed to 1.1x, the editor's default. The merger starts at 1.0x.", ToolTip.GetTip(button));
+        Assert.Equal("Set speed to 1.0x", ToolTip.GetTip(other));
+        Assert.DoesNotContain("app default 1.1x", AppSource("VideoMergerWindow.axaml"));
+        Assert.DoesNotContain("app default 1.1x", AppSource("VideoMergerWindow.axaml.cs"));
+    }
+
+    [Fact]
+    public void PreviewPopOutHasOneName()
+    {
+        string[] old = { "Detach Monitor", "Detach Preview Monitor", "Preview Detached", "Attach Monitor", "Attach Preview Monitor" };
+        foreach (var (file, text) in AppUiSources())
+            foreach (string label in old)
+                Assert.False(text.Contains(label, StringComparison.Ordinal), $"{file} still says {label}");
+        Assert.Contains("\"◳ Pop Out Preview\"", AppSource("PreviewDetachController.cs"));
+    }
+
+    [Fact]
+    public void RemoteDesktopOverlayUsesPlainWords()
+    {
+        string xaml = AppSource("MainWindow.axaml");
+        Assert.DoesNotContain("Text=\"RDP SESSION\"", xaml);
+        Assert.Contains("Text=\"Remote Desktop: slow preview.", xaml);
+    }
+
+    [Fact]
+    public void FreezePresetPulseUsesThemeColours()
+    {
+        string code = AppSource("GranularSpeedEditorWindow.axaml.cs");
+        Assert.DoesNotContain("Color.FromRgb(120, 90, 26)", code);
+        Assert.DoesNotContain("Color.FromRgb(250, 197, 22)", code);
+        Assert.Contains("b.BorderBrush = Infrastructure.ThemeResources.Brush(this, \"AppWarningBrush\"", code);
+    }
+
+    [Fact]
+    public void ToolTooltipsAreOneShortSentence()
+    {
+        string xaml = AppSource("MainWindow.axaml");
+        Assert.DoesNotContain("come straight back", xaml);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(xaml, "ToolTip.Tip=\"Join videos into one. Your edits are kept.\"").Count);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(xaml, "ToolTip.Tip=\"Crop or resize. Your edits are kept.\"").Count);
+    }
 }

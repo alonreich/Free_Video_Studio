@@ -15,7 +15,7 @@ public sealed class AiOnboardingTests
         string xaml = Read("FreeVideoStudio.App", "MainWindow.axaml");
         Assert.Matches(new Regex(@"Name=""UploadOverlay""[^>]*Cursor=""Arrow"""), xaml);
         Assert.Matches(new Regex(@"Name=""UploadDropCard""[^>]*Background=""Transparent""[^>]*Cursor=""Hand"""), xaml);
-        Assert.Contains("Drag &amp; Drop Videos Here:", xaml);
+        Assert.Contains("Drop a video here", xaml);
         Assert.DoesNotContain("gameplay video here", xaml);
         Assert.Contains("WireEmptyStateControls();", Read("FreeVideoStudio.App", "MainWindow.Wireup.cs"));
     }

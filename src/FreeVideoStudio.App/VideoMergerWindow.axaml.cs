@@ -443,7 +443,7 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
             speedSlider.SetLabels(speedLabels);
             speedSlider.Value = 10;
             MainSpeedSliderValue = 10.0;
-            SpeedPresetButtons.ConfigureBaseButton(this, SpeedPresetButtons.NativeDefaultSpeed, "Set speed to the app default 1.1x");
+            SpeedPresetButtons.ConfigureBaseButton(this, SpeedPresetButtons.NativeDefaultSpeed, "Set speed to 1.1x, the editor's default. The merger starts at 1.0x.");
             SpeedPresetButtons.WirePresetButtons(this, SpeedPresetButtons.NativeDefaultSpeed, ApplySpeedPreset);
             speedSlider.ValueChanged += (s, v) =>
             {

@@ -75,7 +75,7 @@
 * **Probe Hierarchy:** `HardwareScanner` test-encodes one black frame with NVIDIA NVENC (`h264_nvenc`), AMD AMF (`h264_amf`) and Intel QSV (`h264_qsv`), in that order, and caches the first working hardware encoder in `HardwareCapability`. At export `EncoderManager` reads `ffmpeg -encoders` and validates codec flags. `GpuCapabilityProbe` does NOT test encoders: it only decides hardware vs CPU software PREVIEW (D3D11 device/feature level, real adapter) and logs RDP sessions. Environment override: `FVS_FORCE_SOFTWARE=1` makes `GpuCapabilityProbe.Probe` report no GPU (software preview) without probing.
 * **Graceful CPU Fallback:** Missing drivers, unaccelerated GPUs, or VM/RDP sessions fall back to software CPU encoding (`libx264`). With a size target it runs two-pass (`TwoPassEncoding`); otherwise CRF 23/20/17 by quality level (presets veryfast/fast/medium).
 * **RDP Detection & Registry Auto-Fix:**
-  * When a Remote Desktop session is detected and `fEnableWddmDriver` is missing or 0 (`ExportViewModel.CheckRdpGpuBlocked`), the UI displays the red `RDP SESSION` watermark, the side-panel warning button (plain-English fix steps and "Fix it for me (needs admin)") and the status line `Remote Desktop: graphics card off` (HWSTATUS_01, `04` UI-SAFEGUARDS).
+  * When a Remote Desktop session is detected and `fEnableWddmDriver` is missing or 0 (`ExportViewModel.CheckRdpGpuBlocked`), the UI displays the red "Remote Desktop: slow preview" watermark, the side-panel warning button (plain-English fix steps and "Fix it for me (needs admin)") and the status line `Remote Desktop: graphics card off` (HWSTATUS_01, `04` UI-SAFEGUARDS).
   * The "Auto-Fix" action (`ExportViewModel.AutoFixRdpGpuPolicyAsync`, NOPOWERSHELL_02) starts the running executable elevated (`runas`, Windows asks the user) with `--apply-rdp-gpu-policy`. `Program` dispatches that argument first to `ExportViewModel.ApplyRdpGpuPolicyElevated`, which refuses to run unelevated (exit 2), writes through the .NET registry API (64-bit view) and exits without a window. No PowerShell (`05` SYS-AVCLEAN). It sets two DWORDs under `HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services`:
     ```text
     fEnableWddmDriver = 1
@@ -316,7 +316,7 @@ With **no video loaded at all**, the size readout shows an em dash, never a zero
 
 ## 8b. Export Is Single-Flight, And Its Child Processes Are Owned  {#FFM-EXPORTLIFETIME}
 * **OUTPUTCOMMIT_01:** `FinalOutputCommit.MoveAsync`, shared by `ProcessWorker` and `MergerWorker`, retries only Windows access/sharing/lock violations (native codes 5/32/33) while saving the finished file, at 100 ms intervals for up to 1.5 seconds. It preserves the caller's overwrite policy and propagates persistent failure. `FinalOutputCommitTests` covers released/persistent locks and preservation of an existing output; tests must not rerun the whole export to hide a failed save.
-* **`EXPORTSESSION_01` — the PROCESS button is not a lock.** Export previously had exactly one mutual
+* **`EXPORTSESSION_01` — the EXPORT button (was PROCESS) is not a lock.** Export previously had exactly one mutual
   exclusion mechanism — `processButton.IsEnabled` — and the overlay's `CancelRequested` handler
   defeated it by re-enabling the button and dismissing the overlay **in the same breath as** signalling
   cancellation, while FFmpeg was still being killed (`ReadExitCodeSafely` alone grants 5 s of grace

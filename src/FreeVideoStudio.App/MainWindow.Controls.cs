@@ -57,8 +57,6 @@ public partial class MainWindow
     private TextBox? PortraitTextInputCtl => _cPortraitTextInput ??= this.FindControl<TextBox>("PortraitTextInput");
     private MenuItem? _cMenuTogglePreviewMonitor;
     private MenuItem? MenuTogglePreviewMonitorCtl => _cMenuTogglePreviewMonitor ??= this.FindControl<MenuItem>("MenuTogglePreviewMonitor");
-    private Button? _cCancelButton;
-    private Button? CancelButtonCtl => _cCancelButton ??= this.FindControl<Button>("CancelButton");
     private Border? _cTimelineOverlay;
     private Border? TimelineOverlayCtl => _cTimelineOverlay ??= this.FindControl<Border>("TimelineOverlay");
     private CheckBox? _cMobileCheckbox;

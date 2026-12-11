@@ -1663,9 +1663,9 @@ public partial class GranularSpeedEditorWindow : Window
 
                 if (j == stepperIndex)
                 {
-                    b.Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromRgb(120, 90, 26));
-                    b.BorderBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromRgb(250, 197, 22));
-                    b.Foreground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromRgb(255, 247, 237));
+                    b.Background = Infrastructure.ThemeResources.Brush(this, "AppSurfaceBrush", Avalonia.Media.Brushes.Black);
+                    b.BorderBrush = Infrastructure.ThemeResources.Brush(this, "AppWarningBrush", Avalonia.Media.Brushes.Goldenrod);
+                    b.Foreground = Infrastructure.ThemeResources.Brush(this, "AppTextPrimaryBrush", Avalonia.Media.Brushes.White);
                 }
                 else
                 {
