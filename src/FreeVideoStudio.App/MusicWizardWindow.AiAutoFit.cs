@@ -51,6 +51,25 @@ public partial class MusicWizardWindow
         }
     }
 
+    internal const string SuggestChoiceTag = "AIMUSICCHOICE_01";
+
+    internal static string SuggestionReplaceNote(int songsInList) => songsInList switch
+    {
+        0 => "Press Listen first to hear it from the suggested start.",
+        1 => "Your list has 1 song. You can replace it or add this one at the end. Press Listen first to hear it from the suggested start.",
+        _ => $"Your list has {songsInList} songs. You can replace them or add this one at the end. Press Listen first to hear it from the suggested start.",
+    };
+
+    private void ListenToSuggestion(MusicTrackItem track, double startSec)
+    {
+        StopPreview();
+        if (!File.Exists(track.FilePath)) return;
+        _rowPreviewTrack = track;
+        track.IsPreviewing = true;
+        _previewCurrentOffset = startSec;
+        StartPreviewInternal(startSec);
+    }
+
     private void SetAiAutoFitStatus(string? text, string brushKey = "AppTextMutedBrush")
     {
         if (_aiAutoFitStatusText is not { } status) return;
@@ -92,7 +111,7 @@ public partial class MusicWizardWindow
         string model = settings.GetEffectiveModel(AiUsage.MusicAutoFit);
         string vendorName = AiVisionProviders.DisplayName(vendor);
 
-        string originalContent = button.Content?.ToString() ?? "✨ AI AUTO-FIT";
+        string originalContent = button.Content?.ToString() ?? "AI AUTO-FIT";
         using var usage = AiUsageMeter.BeginTask("AI Music Auto-Fit", vendor);
         using var cts = new CancellationTokenSource();
         using var aiDeadline = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
@@ -119,6 +138,9 @@ public partial class MusicWizardWindow
             FloatingNotice.Info(this, line);
             return line;
         }
+        var progress = new AiProgressTracker("Finding scenes across your finished video on this PC");
+        var progressPanel = this.FindControl<AiProgressPanel>("AiAutoFitProgressPanel");
+        progressPanel?.Track(progress);
         var ticker = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         ticker.Tick += (_, _) => Refresh();
         ticker.Start();
@@ -136,7 +158,10 @@ public partial class MusicWizardWindow
             estBanner = AiCostEstimator.PlainCostShort(est, vendor, model);
             step = $"Step 1 of 3 — taking {scenes.Count} pictures of your video for {vendorName}…";
             Refresh();
-            var recommendation = await Task.Run(() => AiMusicAutoFitService.AutoFitMusicAsync(
+            var recommendation = await Task.Run(async () =>
+            {
+                using var scope = AiProgress.Use(progress);
+                return await AiMusicAutoFitService.AutoFitMusicAsync(
                 ffmpegPath,
                 scenes,
                 outputDurationSec,
@@ -149,7 +174,10 @@ public partial class MusicWizardWindow
                     RuntimeLog.Info("MUSIC_WIZARD", "AI Auto-Fit: " + status);
                     Dispatcher.UIThread.Post(() => { step = status; Refresh(); });
                 },
-                aiDeadline.Token), aiDeadline.Token);
+                aiDeadline.Token).ConfigureAwait(false);
+            }, aiDeadline.Token);
+            progress.Finish();
+            progressPanel?.Track(null);
             aiDeadline.Token.ThrowIfCancellationRequested();
             aiDeadline.CancelAfter(Timeout.InfiniteTimeSpan);
 
@@ -176,16 +204,39 @@ public partial class MusicWizardWindow
                 listbox.ScrollIntoView(track);
             }
 
-            bool useSong = await ConfirmDialogWindow.AskAsync(this,
-                $"Use '{Path.GetFileNameWithoutExtension(track.FilePath)}'?\n\n{recommendation.Reason}",
-                "Suggested song", "Use song", "Keep my songs");
-            cts.Token.ThrowIfCancellationRequested();
-            if (!useSong) { SetAiAutoFitStatus("Your songs were kept."); return; }
-            _playlist.Clear();
+            bool append = false;
+            int songsBefore = _playlist.Count;
+            string songTitle = Path.GetFileNameWithoutExtension(track.FilePath);
+            while (true)
+            {
+                var choice = await ConfirmDialogWindow.AskThreeWayAsync(this, "Suggested song",
+                    $"Use '{songTitle}'?\n\n{recommendation.Reason}\n\n{SuggestionReplaceNote(songsBefore)}",
+                    "Use song", "▶ Listen first", "Keep my songs");
+                cts.Token.ThrowIfCancellationRequested();
+                if (choice == ConfirmDialogWindow.ConfirmDialogResult.Alt)
+                {
+                    ListenToSuggestion(track, recommendation.InSec);
+                    continue;
+                }
+                StopPreview();
+                if (choice != ConfirmDialogWindow.ConfirmDialogResult.Yes) { SetAiAutoFitStatus("Your songs were kept."); return; }
+                if (songsBefore > 0)
+                {
+                    var how = await ConfirmDialogWindow.AskThreeWayAsync(this, "Replace your songs?",
+                        $"You already have {songsBefore} song{(songsBefore == 1 ? "" : "s")} in your list. Replace {(songsBefore == 1 ? "it" : "them")} with '{songTitle}', or add '{songTitle}' at the end?\n\nCtrl+Z undoes either choice.",
+                        $"Replace my {songsBefore} song{(songsBefore == 1 ? "" : "s")}", "Add at the end", "Cancel");
+                    cts.Token.ThrowIfCancellationRequested();
+                    if (how == ConfirmDialogWindow.ConfirmDialogResult.Alt) append = true;
+                    else if (how != ConfirmDialogWindow.ConfirmDialogResult.Yes) { SetAiAutoFitStatus("Your songs were kept."); return; }
+                }
+                break;
+            }
+            if (!append) _playlist.Clear();
             double full = track.DurationSec > 0 ? track.DurationSec : recommendation.OutSec;
             var entry = new MusicPlaylistEntry(track.FilePath, full, recommendation.InSec, recommendation.OutSec, UserTrimmed: true);
             _playlist.Add(entry);
-            _selectedSongIndex = 0;
+            int newIndex = _playlist.Count - 1;
+            _selectedSongIndex = newIndex;
             _songStartSeconds = recommendation.InSec;
             suggestionApplied = true;
 
@@ -193,8 +244,8 @@ public partial class MusicWizardWindow
 
             await EnsurePlaylistDurationsAsync();
             cts.Token.ThrowIfCancellationRequested();
-            if (_playlist[0].FullSec > 0) _trackDuration = _playlist[0].FullSec;
-            _lastConfiguredTrackPath = _playlist[0].Path;
+            if (_playlist[newIndex].FullSec > 0) _trackDuration = _playlist[newIndex].FullSec;
+            _lastConfiguredTrackPath = _playlist[newIndex].Path;
             QueueSilenceAnalysis();
             EndWizardGesture();
 
@@ -203,7 +254,7 @@ public partial class MusicWizardWindow
             _previewCurrentOffset = _songStartSeconds;
             _currentStep = StepFit;
             _visitedFit = true;
-            _editIndex = 0;
+            _editIndex = newIndex;
             _pendingNewIndex = -1;
             _replaceIndex = -1;
             _addingSong = false;
@@ -263,6 +314,7 @@ public partial class MusicWizardWindow
         finally
         {
             ticker.Stop();
+            progressPanel?.Track(null);
             if (ReferenceEquals(_aiAutoFitCts, cts)) _aiAutoFitCts = null;
             button.Content = originalContent;
             button.IsEnabled = true;

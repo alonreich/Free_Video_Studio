@@ -59,6 +59,7 @@ public sealed class ClaudeProvider : IAiVisionProvider
 
     public async Task<IReadOnlyList<string>> ListModelsAsync(string apiKey, CancellationToken ct = default)
     {
+        if (AiCliBridge.IsMarker(apiKey)) return await AiCliBridge.ListModelsAsync(AiVendor.Anthropic, ct).ConfigureAwait(false);
         string key = apiKey?.Trim() ?? string.Empty;
         if (key.Length == 0)
             throw new AiProviderException(Vendor, AiProviderErrorKind.InvalidKey, "Enter your Anthropic API key first.");
@@ -164,6 +165,7 @@ public sealed class ClaudeProvider : IAiVisionProvider
         Action<string>? userLog = null,
         CancellationToken ct = default)
     {
+        if (AiCliBridge.IsMarker(apiKey)) return await AiCliBridge.GenerateJsonAsync(AiVendor.Anthropic, model, prompt, images, video, jsonSchema, options, userLog, ct).ConfigureAwait(false);
         string key = apiKey?.Trim() ?? string.Empty;
         if (key.Length == 0)
             throw new AiProviderException(Vendor, AiProviderErrorKind.InvalidKey, "No Anthropic API key is configured. Add one in Settings › AI.");

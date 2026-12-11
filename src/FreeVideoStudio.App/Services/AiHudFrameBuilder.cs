@@ -10,7 +10,7 @@ namespace FreeVideoStudio.App.Services;
 
 public static class AiHudFrameBuilder
 {
-    public const int MaxLongEdge = 1600;
+    public const int MaxLongEdge = 1568;
     public const int JpegQuality = 85;
 
     public static AiHudFrame FromSnapshotFile(string snapshotPath, int sourceWidth, int sourceHeight, string videoPath)

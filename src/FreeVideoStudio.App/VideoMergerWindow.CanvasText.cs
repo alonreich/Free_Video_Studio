@@ -32,7 +32,7 @@ public partial class VideoMergerWindow
             QueueCanvasTextRender();
         };
         input.TextChanged += (_, _) => QueueCanvasTextRender();
-        _playbackTimer.Tick += (_, _) => UpdateCanvasTextLayer();
+        if (_playbackTimer != null) _playbackTimer.Tick += (_, _) => UpdateCanvasTextLayer();
     }
 
     private void QueueCanvasTextRender()

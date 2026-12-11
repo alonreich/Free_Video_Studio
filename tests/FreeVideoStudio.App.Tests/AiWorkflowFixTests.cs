@@ -331,11 +331,11 @@ public sealed class AiWorkflowFixTests
         Assert.DoesNotContain(texts, t => t.Contains("🎙️"));
         Assert.DoesNotContain(btnContents, c => c.Contains("🎙️"));
 
-        string silentPrompt = AiCommentaryPrompts.BuildPrompt(CaptionTone.Tactical, AiGameProfile.Fortnite, "English", canHearAudio: false);
+        string silentPrompt = AiCommentaryPrompts.BuildPrompt(CaptionTone.Tactical, CommentaryProfile.Fortnite, "English", canHearAudio: false);
         Assert.Contains("NO sound", silentPrompt);
         Assert.Contains("NEVER claim you heard", silentPrompt);
         Assert.Contains("visible", silentPrompt);
-        string audioPrompt = AiCommentaryPrompts.BuildPrompt(CaptionTone.Tactical, AiGameProfile.Fortnite, "English", canHearAudio: true);
+        string audioPrompt = AiCommentaryPrompts.BuildPrompt(CaptionTone.Tactical, CommentaryProfile.Fortnite, "English", canHearAudio: true);
         Assert.Contains("WITH its game sound", audioPrompt);
     }
 

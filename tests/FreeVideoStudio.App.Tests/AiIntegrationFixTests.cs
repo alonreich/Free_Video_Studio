@@ -38,7 +38,7 @@ public sealed class AiIntegrationFixTests
     public void ClaudeText_SaysPlansCannotBeUsed()
     {
         Assert.Contains("Pro or Max", AiSetupWizardWindow.CostLine(AiVendor.Anthropic));
-        Assert.Contains("pay-as-you-go", AiSetupWizardWindow.CostLine(AiVendor.Anthropic));
+        Assert.Contains("I already pay for Claude", AiSetupWizardWindow.CostLine(AiVendor.Anthropic));
         Assert.Contains("Recommended", AiSetupWizardWindow.CostLine(AiVendor.Google));
     }
 
@@ -64,7 +64,7 @@ public sealed class AiIntegrationFixTests
         Assert.Contains("part 2 of 3", notes);
         Assert.Contains("Pushing left!", notes);
         Assert.Equal(string.Empty, CommentaryService.StoryNotes(0, new[] { (0.0, 8.0) }, 8, earlier));
-        string prompt = AiCommentaryPrompts.BuildPrompt(new CommentaryPersonality(2, 0, 2, 0), AiGameProfile.ThirdPerson, "English", storyNotes: notes);
+        string prompt = AiCommentaryPrompts.BuildPrompt(new CommentaryPersonality(2, 0, 2, 0), CommentaryProfile.OtherGame, "English", storyNotes: notes);
         Assert.Contains("Pushing left!", prompt);
     }
 

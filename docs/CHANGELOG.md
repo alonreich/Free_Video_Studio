@@ -10,39 +10,39 @@ What people who use Free Video Studio read: plain-English notes about what chang
 
 ## Upcoming
 
+- **See How Far The AI Has Got:** Every AI job shows a big progress bar with the current step and the time left. AI buttons carry a small computer icon. Pick the AI inside AI ZOOM and AI CAPTIONS. Plans show no extra charge. Magic Wand, music and post ideas reuse earlier answers and say what to do when they fail.
+
+- **Use Your Own AI Plan:** Pick Claude, ChatGPT or Google for the app, or add another Claude account. When a limit is reached, see when it resets and continue with another AI from the last finished part. You can retry a Merger kill scan. The development app opens again.
+
 - **Projects Keep Everything:** Saved projects now remember your cover frame, your fade choice and the sound track you picked, keep data from newer app versions, and keep your edits safer when closing, undoing, relinking a moved video or when another program has a file open.
 
 - **Sounds Like Any Other Player:** Videos recorded in mono now play and export at their real level instead of 3 dB quieter, surround videos sound the same in the preview and the file, and the Windows Volume Mixer and headset keys can lower the app again.
 
 - **Choose The Sound Track:** If a video has more than one sound track, like game sound and your microphone, the app asks which one to use. The preview, the loudness matching and the export all use your choice, and your project remembers it.
 
-- **Memes Sound Right:** Meme sound in the editor previews is now exactly as loud as in the exported video. In the Video Merger, each meme's Music continues or Music stops choice is kept and followed in both the preview and the file.
+- **Memes Sound Right:** Meme sound in the editor previews is now exactly as loud as in the exported video. In the Video Merger, each meme's Music continues or Music stops choice is kept in the preview and the file. A meme saved twice under different names is listed once.
 
-- **Same Balance Everywhere:** The Speed Editor and Voice-Over Studio now use your Video volume, so game and music sound the same as in the main window. Merger freeze sounds match each clip's loudness, and a muted merger preview stays silent.
+- **Same Balance Everywhere:** The Speed Editor and Voice-Over Studio use your Video volume. Merger freeze sounds match each clip's loudness, and a muted merger preview stays silent. Pressing Apply while recording now waits for the final voice take.
 
-- **Previews Closer To The Export:** Music in the previews now fades and blends between songs like the exported video, the Video Merger's music keeps in step, and the Speed Editor, Voice-Over Studio and Video Merger tell you when the exported sound will differ from what you hear.
+- **Previews Closer To The Export:** Preview music fades and blends between songs like the export, and Video Merger music keeps in step. Switching between slow and fast parts no longer freezes or skips the picture. The Speed Editor, Voice-Over Studio and Video Merger say when the exported sound will differ.
 
 - **New Sound Effects:** Click sounds are evened out and follow the main volume. New sounds for undo, redo, snapping, starting an export, dropping a video and warnings. Pick a style in Settings, Sound & Music, and press play to hear each one. Sounds come back on their own when you plug in a speaker.
 
 - **Gentler Quality Dial In The Merger:** OUTPUT QUALITY now lowers the file size step by step (95% really makes a file about 95% the size), and its label tells you how the result compares with your own videos, like "Looks the same" or "Softer".
 
-- **Merged Videos Show Right Away:** When you send two or more finished videos to the Video Merger, its player now shows them at once instead of the empty "no video" screen.
+- **Faster Sharing After Export:** YouTube and TikTok open straight on their upload page with your video selected in its folder. The post helper has a clear CONTINUE button, and its copy buttons, Ctrl+C and right-click Copy work again everywhere in the app.
 
-- **Music Screen No Longer Freezes:** In Add Music, pressing Play before the part of the song you picked now starts the video as soon as that part begins, instead of leaving a frozen picture while the music plays.
+- **Merger And Music Fixes:** After two or more videos, a green MERGE VIDEOS button with the count sits on its own line. The Merger shows them at once and draws game overlay boxes in the right places. In Add Music, pressing Play before your part of the song no longer freezes the picture.
 
 - **Your Own Title On Merged Videos:** The Video Merger has a new NEW CANVAS TEXT switch. Turn it on to remove the old text at the top of every tall video, and type your own text to put there instead, or leave it empty for a clean top.
 
-- **Hear The AI Voice Everywhere:** The AI voice now plays while you preview in the Speed Editor and the Video Merger, and "Speak it" now works in the Video Merger too: merged videos come out with the voice.
+- **AI Captions Tell The Story:** AI COMMENTARY sees the whole edit, including joined clips. It can wait for a quiet gap during a Fortnite escape or decision. Pick Fortnite, Other game or Everyday, change the style and review each line. On a Claude plan, lines now match the picture and arrive sooner.
 
-- **No Double Memes:** If your meme folder holds the same file twice under different names, the meme list now shows it only once.
-
-- **AI Captions In English:** AI COMMENTARY now writes its captions in English only, so the language choice is gone. Captions you already made in another language stay in your projects and still export.
-
-- **Captions That Talk:** AI COMMENTARY can now say your English captions out loud in a natural Female or Male voice (press ▶ to hear each). Switch on SPEAK IT; the free voice downloads once and runs on your graphics card. The game dips a little while it talks, and the AI shortens lines too long to say in time.
+- **Captions That Talk:** Choose a Female or Male English voice that runs on your graphics card. Set its volume in previews and exports. It pauses at … and can stress a highlighted word. New spoken captions stay within their chosen gap. If fewer words still won’t fit, the line stays on screen silently.
 
 ## v2026.12.01.2207 — 2026-12-01
 
-- **Your Own Overlay Switches:** Every part you keep in Crop Tools gets its own named switch, saved per video, with Always on/off/Remember in Settings. Hover one to light it up in the faded phone preview (off in Settings). Crop Tools adds NEW BLANK profiles, plain names and a game type. Left/Right jump 2 seconds.
+- **Your Own Overlay Switches:** Every Crop Tools part gets its own named switch, saved per video. The teammates switch sets itself: on if the video has teammates, off if solo; your click wins. Hover one to light it up in the preview. Crop Tools adds NEW BLANK profiles and a game type. Left/Right jump 2 seconds.
 
 - **Full Thumbnail in Chats:** Portrait videos now start with your whole thumbnail slightly smaller on a soft blurred border, so WhatsApp and text messages no longer cut off its top.
 

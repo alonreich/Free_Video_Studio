@@ -22,7 +22,7 @@ public partial class MainWindow
     private bool _killToggleBusy;
     private Button? _killTrackerQuickToggle;
 
-    internal static string KillToggleText(bool on) => on ? "🎯 AI Kill Tracker: ON" : "🎯 AI Kill Tracker: OFF";
+    internal static string KillToggleText(bool on) => on ? "AI Kill Tracker: ON" : "AI Kill Tracker: OFF";
 
     private void WireEmptyStateControls()
     {
@@ -33,6 +33,7 @@ public partial class MainWindow
         SettingsManager.Committed += onCommit;
         Closed += (_, _) => SettingsManager.Committed -= onCommit;
         Opened += (_, _) => AiKeyStartupCheck.StartOnce(() => { });
+        WireAiProviderSwitch();
     }
 
     private void OnUploadDropCardPressed(object? sender, PointerPressedEventArgs e)

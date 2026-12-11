@@ -27,6 +27,9 @@ public sealed class DevelopmentEnvironmentTests
             Assert.Equal(Path.Combine(root, "chatgpt_signin.dat"), paths.ChatGptSignInFile);
             Assert.Equal(Path.Combine(root, "logs"), paths.LogsDirectory);
             Assert.Equal(Path.Combine(root, "uistate"), paths.UiStateDirectory);
+            Assert.Equal(Path.Combine(root, "ai-accounts"), paths.AiAccountsDirectory);
+            Assert.Equal(Path.Combine(root, "ai-jobs"), paths.AiJobStepsDirectory);
+            Assert.Equal(Path.Combine(root, "ai-limits.txt"), paths.AiLimitsFile);
             Assert.Equal(Path.Combine(root, "recovery_v2.json"), paths.RecoveryStateFile);
             Assert.Equal(Path.Combine(root, "LocalAi"), paths.LocalAiDirectory);
             Assert.Equal(Path.Combine(temp, "FreeVideoStudio", "voiceovers"), paths.VoiceOverDirectory);

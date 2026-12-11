@@ -189,7 +189,18 @@ public static class AiVisionProviders
         _ => GeminiClient.AiStudioKeyUrl,
     };
 
+    private static readonly Lazy<AiFallbackProvider> GoogleSafe = new(() => new AiFallbackProvider(GoogleLazy.Value));
+    private static readonly Lazy<AiFallbackProvider> ClaudeSafe = new(() => new AiFallbackProvider(ClaudeLazy.Value));
+    private static readonly Lazy<AiFallbackProvider> OpenAiSafe = new(() => new AiFallbackProvider(OpenAiLazy.Value));
+
     public static IAiVisionProvider Get(AiVendor vendor) => vendor switch
+    {
+        AiVendor.Anthropic => ClaudeSafe.Value,
+        AiVendor.OpenAI => OpenAiSafe.Value,
+        _ => GoogleSafe.Value,
+    };
+
+    public static IAiVisionProvider Raw(AiVendor vendor) => vendor switch
     {
         AiVendor.Google => GoogleLazy.Value,
         AiVendor.Anthropic => ClaudeLazy.Value,

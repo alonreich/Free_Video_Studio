@@ -328,6 +328,7 @@ public partial class CropToolWindow : Window, System.ComponentModel.INotifyDataE
         });
 
         ButtonClick("MagicWandButton", async (_, _) => await RunMagicWandAsync());
+        ButtonClick("WandAskAgainButton", async (_, _) => await AskWandAiAgainAsync());
         ButtonClick("WandAddAiButton", async (_, _) =>
         {
             var vendor = Infrastructure.SettingsManager.Instance.GetUsageConfig(Services.AiUsage.MagicWand).Vendor;
@@ -335,14 +336,12 @@ public partial class CropToolWindow : Window, System.ComponentModel.INotifyDataE
                 s_wandCloudDeclinedThisSession = false;
             UpdateMagicWandAvailabilityUi();
         });
-        ButtonClick("CropToolAiSettingsButton", async (_, _) =>
-        {
-            if (await Controls.SettingsWindow.ShowSectionAsync(this, ViewModels.SettingsSection.Ai, Services.SettingsWindowServices.CreateDefault()))
+        if (this.FindControl<Controls.AiChooserButton>("CropToolAiChooserBtn") is { } aiChooser)
+            aiChooser.AiChanged += () =>
             {
                 s_wandCloudDeclinedThisSession = false;
                 UpdateMagicWandAvailabilityUi();
-            }
-        });
+            };
 
         ButtonClick("ZoomFitButton", (_, _) => ApplySnapshotZoom(null));
         ButtonClick("ZoomActualButton", (_, _) => { ApplySnapshotZoom(1.0); RecenterOnSelection(); });
@@ -1336,6 +1335,7 @@ public partial class CropToolWindow : Window, System.ComponentModel.INotifyDataE
         SetVisible("MagicWandButton", false);
         _wandSnapshotShown = false;
         SetVisible("WandAddAiButton", false);
+        SetVisible("WandAskAgainButton", false);
 
         SetVisible("SnapshotButton", true);
         SetVisible("ZoomStrip", false);

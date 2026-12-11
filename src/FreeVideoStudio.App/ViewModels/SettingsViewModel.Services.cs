@@ -130,6 +130,7 @@ public sealed partial class SettingsViewModel : IDisposable
     {
         var status = _keyStatus[vendor];
         string key = PendingKey(vendor);
+        if (Services.Store.Current.UsesSubscription(vendor)) key = AiCliBridge.MarkerFor(vendor);
         if (string.IsNullOrWhiteSpace(key))
         {
             status.Show("Paste a key first.", StatusTone.Warning);

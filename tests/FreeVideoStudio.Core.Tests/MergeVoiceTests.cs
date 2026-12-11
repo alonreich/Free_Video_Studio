@@ -67,6 +67,18 @@ public sealed class MergeVoiceTests
         Assert.Equal(5.0, s.Length / 48000.0, 1);
     }
 
+    internal static double LastNarrationSampleInDialogueMix(string work, string dialogue, VoiceOverTake take)
+    {
+        var (filters, voice, game) = MergerWorker.MergeNarrationFilters(take, 1, "[game]");
+        string graph = "[0:a]adelay=3350,pan=stereo|FL=c0|FR=0*c0,apad=whole_dur=6[game];" + string.Join(";", filters)
+            + $";{game}{voice}amix=inputs=2:duration=first:dropout_transition=0:normalize=0,pan=mono|c0=FR[out]";
+        string raw = Path.Combine(work, Path.GetFileNameWithoutExtension(take.Path) + "-export-right.f32");
+        Run("-i", dialogue, "-i", take.Path, "-filter_complex", graph, "-map", "[out]", "-ar", "48000", "-t", "6", "-f", "f32le", raw);
+        var bytes = File.ReadAllBytes(raw);
+        var pcm = new float[bytes.Length / sizeof(float)];
+        Buffer.BlockCopy(bytes, 0, pcm, 0, bytes.Length);
+        return (Array.FindLastIndex(pcm, x => Math.Abs(x) >= 0.001) + 1) / 48000.0;
+    }
     private static void Run(params string[] args)
     {
         var psi = new ProcessStartInfo(MediaFactAttribute.Ffmpeg!) { RedirectStandardError = true, RedirectStandardOutput = true, UseShellExecute = false };

@@ -14,7 +14,8 @@ public sealed record ViralPostView(
     bool ShowSetup,
     bool ShowCancel,
     string RegenerateLabel,
-    ViralPostResult? Post);
+    ViralPostResult? Post,
+    AiProgressTracker? Progress = null);
 
 public sealed class ViralPostViewModel : IDisposable
 {
@@ -25,6 +26,9 @@ public sealed class ViralPostViewModel : IDisposable
     private readonly CtsSlot _run = new();
     private string? _videoPath;
     private string? _lastReference;
+    private AiProgressTracker? _progress;
+
+    public string? Platform { get; private set; }
 
     public ViralPostViewModel(ISettingsStore store, PostGenerator? generate = null)
     {
@@ -43,9 +47,10 @@ public sealed class ViralPostViewModel : IDisposable
 
     public AiVendor Vendor => _store.Current.GetUsageConfig(AiUsage.ViralPost).Vendor;
 
-    public Task StartAsync(string videoPath)
+    public Task StartAsync(string videoPath, string? platform = null)
     {
         _videoPath = videoPath;
+        Platform = string.IsNullOrWhiteSpace(platform) ? null : platform.Trim();
         return RequestAsync(avoidTitle: null);
     }
 
@@ -64,7 +69,8 @@ public sealed class ViralPostViewModel : IDisposable
         string? videoPath = _videoPath;
         if (string.IsNullOrEmpty(videoPath)) return;
 
-        Show(Writing());
+        _progress = new AiProgressTracker("Getting ready…");
+        Show(Writing() with { Progress = _progress });
         _lastReference = null;
         CancellationToken token = _run.Renew();
         (ViralPostOutcome outcome, string tokenInfo) result;
@@ -83,7 +89,11 @@ public sealed class ViralPostViewModel : IDisposable
             result = (new ViralPostOutcome(ViralPostStatus.Failed, null, "Something went wrong while writing the post. Try again."), "");
         }
         if (token.IsCancellationRequested) return;
-        Show(ToView(result.outcome, result.tokenInfo, _lastReference));
+        _progress?.Finish();
+        var view = ToView(result.outcome, result.tokenInfo, _lastReference);
+        if (Platform != null && view.Post != null)
+            view = view with { Message = $"Written for {Platform}." + (string.IsNullOrWhiteSpace(view.Message) ? "" : " " + view.Message) };
+        Show(view);
     }
 
     public static ViralPostView ToView(ViralPostOutcome outcome, string tokenInfo = "", string? reference = null) => outcome.Status switch
@@ -140,12 +150,15 @@ public sealed class ViralPostViewModel : IDisposable
                 int secs = (int)Math.Max(0, (DateTime.UtcNow - startedUtc).TotalSeconds);
                 string badge = secs >= 1 ? $"WRITING… {secs}s" : "WRITING…";
                 string msg = string.IsNullOrWhiteSpace(apiKey) ? currentStep : $"{currentStep} · {estBanner}";
-                Show(Writing(msg, badge));
+                Show(Writing(msg, badge) with { Progress = _progress });
             }
         }
 
+        AiProgressTracker? progress = _progress;
+        string? platform = Platform;
         return await Task.Run(async () =>
         {
+            using var scope = AiProgress.Use(progress);
             using var usage = AiUsageMeter.BeginTask("Viral Post Helper", config.Vendor);
             _lastReference = usage.Id;
             using var timer = new System.Threading.Timer(_ => EmitProgress(null), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
@@ -160,7 +173,8 @@ public sealed class ViralPostViewModel : IDisposable
                     model,
                     avoidTitle,
                     step => EmitProgress(step),
-                    ct).ConfigureAwait(false);
+                    ct,
+                    platform).ConfigureAwait(false);
 
                 string tokenInfo = "";
                 if (usage.Tally.TotalTokens > 0)

@@ -706,6 +706,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
         SaveRecoveryState();
 
         RunAudioPeakCheckAsync(path).Forget();
+        RunTeammateAutoScanAsync(path).Forget();
         if (Infrastructure.SettingsManager.Instance.AiEliminationTrackerEnabled)
             RunAiEliminationScanAsync(path).Forget();
     }

@@ -49,15 +49,18 @@ public sealed class NarrationTests
     }
 
     [Fact]
-    public void Fit_SpeedsUpALittleThenAsksForShorterWords()
+    public void Fit_AsksForFewerWordsBeforeFasterSpeech_AndKeepsABreath()
     {
         Assert.Equal(new FitDecision(1f, false), NarrationFit.Decide(2.0, 2.5));
+        var hair = NarrationFit.Decide(2.05, 2.0);
+        Assert.Equal(1.03f, hair.Speed);
+        Assert.False(hair.NeedsShorterText);
         var mild = NarrationFit.Decide(2.2, 2.0);
+        Assert.True(mild.NeedsShorterText);
         Assert.InRange(mild.Speed, 1.1f, NarrationFit.MaxSpeedUp);
-        Assert.False(mild.NeedsShorterText);
         Assert.Equal(new FitDecision(NarrationFit.MaxSpeedUp, true), NarrationFit.Decide(4.0, 2.0));
-        Assert.Equal(2.0 + 1.0 - NarrationFit.GuardBeforeNextSec, NarrationFit.Budget(2.0, 1.0), 9);
-        Assert.Equal(2.0, NarrationFit.Budget(2.0, 0.05), 9);
+        Assert.Equal(2.0 + 1.0 - NarrationFit.BreathSec, NarrationFit.Budget(2.0, 1.0), 9);
+        Assert.Equal(2.0, NarrationFit.Budget(2.0, 0.2), 9);
     }
 
     [Fact]
@@ -107,7 +110,7 @@ public sealed class NarrationTests
         string cache = Work("cache");
         var timeline = OutputTimeline.Create(30_000, null, 1.0, 0);
         var calls = new List<(string Text, float Speed)>();
-        SpeakLine speak = (text, _, speed, _) => { calls.Add((text, speed)); return Tone(1.0 / speed); };
+        SpeakLine speak = (text, _, _, speed, _) => { calls.Add((text, speed)); return Tone(1.0 / speed); };
 
         var track = Track(CaptionVoice.Male, "en", (1, 3, "first"), (10, 12, "second"));
         var first = NarrationBuilder.Build(track, timeline, cache, speak, CancellationToken.None)!;
@@ -138,14 +141,14 @@ public sealed class NarrationTests
     {
         string cache = Work("fit");
         var timeline = OutputTimeline.Create(30_000, null, 1.0, 0);
-        SpeakLine speak = (_, _, speed, _) => Tone(3.0 / speed);
+        SpeakLine speak = (_, _, _, speed, _) => Tone(3.0 / speed);
         var track = Track(CaptionVoice.Female, "en", (1, 2, "long words here"), (3, 4, "next"));
         var build = NarrationBuilder.Build(track, timeline, cache, speak, CancellationToken.None)!;
         var line = build.Lines[0];
         Assert.Equal(NarrationFit.MaxSpeedUp, line.Speed);
         Assert.True(line.NeedsShorterText);
         Assert.True(line.Trimmed);
-        Assert.Equal(2.0 - NarrationFit.GuardBeforeNextSec, line.Seconds, 3);
+        Assert.Equal(2.0 - NarrationFit.BreathSec, line.Seconds, 3);
     }
 
     [Fact]
@@ -153,7 +156,7 @@ public sealed class NarrationTests
     {
         string cache = Work("bad");
         var timeline = OutputTimeline.Create(30_000, null, 1.0, 0);
-        SpeakLine speak = (text, _, _, _) => text == "bad" ? throw new VoiceLineException("VOICENAN_01: no sound") : Tone(0.5);
+        SpeakLine speak = (text, _, _, _, _) => text == "bad" ? throw new VoiceLineException("VOICENAN_01: no sound") : Tone(0.5);
         var build = NarrationBuilder.Build(Track(CaptionVoice.Female, "en", (1, 2, "bad"), (5, 6, "good")), timeline, cache, speak, CancellationToken.None)!;
         Assert.Equal(1, build.Spoken);
         Assert.NotNull(build.Lines[0].Problem);
@@ -176,7 +179,7 @@ public sealed class NarrationTests
         Assert.True(NarrationBuilder.LanguageCanSpeak("en-US"));
         Assert.True(NarrationBuilder.LanguageCanSpeak(null));
         var b = NarrationBuilder.Build(Track(CaptionVoice.Female, lang, (1, 2, "x")), OutputTimeline.Create(5000, null), Work("he"),
-            (_, _, _, _) => throw new InvalidOperationException(), CancellationToken.None)!;
+            (_, _, _, _, _) => throw new InvalidOperationException(), CancellationToken.None)!;
         Assert.Null(b.Take);
     }
 
@@ -213,10 +216,10 @@ public sealed class NarrationTests
     [Fact]
     public void Cache_KeyChangesWhenTheVoiceOrSpeedChanges()
     {
-        string a = NarrationBuilder.LineKey("hi", null, NarratorVoice.Male, 1f);
-        Assert.NotEqual(a, NarrationBuilder.LineKey("hi", null, NarratorVoice.Female, 1f));
-        Assert.NotEqual(a, NarrationBuilder.LineKey("hi", null, NarratorVoice.Male, 1.05f));
-        Assert.Equal(a, NarrationBuilder.LineKey("hi", null, NarratorVoice.Male, 1f));
+        string a = NarrationBuilder.LineKey("hi", null, null, NarratorVoice.Male, 1f);
+        Assert.NotEqual(a, NarrationBuilder.LineKey("hi", null, null, NarratorVoice.Female, 1f));
+        Assert.NotEqual(a, NarrationBuilder.LineKey("hi", null, null, NarratorVoice.Male, 1.05f));
+        Assert.Equal(a, NarrationBuilder.LineKey("hi", null, null, NarratorVoice.Male, 1f));
     }
 
     [Fact]

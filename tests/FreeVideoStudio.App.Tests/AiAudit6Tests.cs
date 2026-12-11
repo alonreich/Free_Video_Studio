@@ -167,8 +167,8 @@ public sealed class AiAudit6Tests
     {
         Assert.Equal("12s of up to 30s for Google Gemini", CropToolWindow.AiWaitText(12, 30, "Google Gemini"));
         string src = Src("CropToolWindow.MagicWand.cs");
-        Assert.Contains("(AI suggestions failed. Reference: {usage.Id})", src);
-        Assert.Contains("GeminiHudDetectionService.DefaultTimeout.TotalSeconds", src);
+        Assert.Contains("{result.AiMessage ?? \"AI suggestions failed.\"} (Reference: {usage.Id})", src);
+        Assert.Contains("(int)WandAiTimeout().TotalSeconds", src);
         string merger = Src("VideoMergerWindow.Effects.cs");
         Assert.Contains("usage.PlainSummary()", merger);
         Assert.DoesNotContain("BeginTask(\"AI Kill Tracker (Merger clip)\"", merger);

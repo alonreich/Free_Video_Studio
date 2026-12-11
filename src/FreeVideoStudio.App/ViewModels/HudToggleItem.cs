@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 
 namespace FreeVideoStudio.App.ViewModels;
 
@@ -10,6 +10,7 @@ public sealed class HudToggleItem : ViewModelBase
     private double _rowMinHeight = 36;
     private double _fontSize = 11;
     private bool _isHighlighted;
+    private string _hint = string.Empty;
 
     public HudToggleItem(string key, string label, bool isOn)
     {
@@ -50,4 +51,16 @@ public sealed class HudToggleItem : ViewModelBase
     public double FontSize { get => _fontSize; set => SetProperty(ref _fontSize, value); }
 
     public bool IsHighlighted { get => _isHighlighted; set => SetProperty(ref _isHighlighted, value); }
+
+    public string Hint
+    {
+        get => _hint;
+        set
+        {
+            if (!SetProperty(ref _hint, value ?? string.Empty)) return;
+            OnPropertyChanged(nameof(HasHint));
+        }
+    }
+
+    public bool HasHint => _hint.Length > 0;
 }

@@ -28,8 +28,8 @@ public sealed class AiOnboardingTests
         int toggle = xaml.IndexOf("Name=\"KillTrackerQuickToggle\"", System.StringComparison.Ordinal);
         int overlayEnd = xaml.IndexOf("</Border>", xaml.IndexOf("Name=\"UploadDropCard\"", System.StringComparison.Ordinal), System.StringComparison.Ordinal);
         Assert.True(overlay > 0 && toggle > overlay && toggle < overlayEnd);
-        Assert.Equal("🎯 AI Kill Tracker: ON", MainWindow.KillToggleText(true));
-        Assert.Equal("🎯 AI Kill Tracker: OFF", MainWindow.KillToggleText(false));
+        Assert.Equal("AI Kill Tracker: ON", MainWindow.KillToggleText(true));
+        Assert.Equal("AI Kill Tracker: OFF", MainWindow.KillToggleText(false));
         Assert.InRange(MainWindow.KillToggleOffOpacity, 0.4, 0.8);
         string code = Read("FreeVideoStudio.App", "MainWindow.QuickStart.cs");
         Assert.Contains("EnsureApiKeyConfiguredAsync(this, vendor, AiUsage.EliminationTracker)", code);

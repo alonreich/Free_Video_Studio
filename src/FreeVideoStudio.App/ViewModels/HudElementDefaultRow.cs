@@ -7,6 +7,10 @@ public sealed class HudElementDefaultRow : ViewModelBase
 {
     public static IReadOnlyList<string> BehaviorNames { get; } = new[] { "Always on", "Always off", "Remember my last choice" };
 
+    public static IReadOnlyList<string> TeamBehaviorNames { get; } = new[] { "Always on", "Always off", "Remember my last choice", "Auto: find teammates in each video" };
+
+    public const int AutoIndex = 3;
+
     private readonly DefaultValues _defaults;
 
     public HudElementDefaultRow(DefaultValues defaults, string profile, string key, string label)
@@ -23,9 +27,13 @@ public sealed class HudElementDefaultRow : ViewModelBase
 
     public string Label { get; }
 
-    public string Tip => $"\"{Label}\" in new videos with this profile.\n\nAlways on: starts shown.\nAlways off: starts hidden.\nRemember my last choice: starts the way you last switched it in the main window.";
+    public bool IsTeam => string.Equals(Key, DefaultValues.HudTeamKey, System.StringComparison.OrdinalIgnoreCase);
 
-    public IReadOnlyList<string> Behaviors => BehaviorNames;
+    public string Tip => IsTeam
+        ? $"\"{Label}\" in new videos with this profile.\n\nAlways on: starts shown.\nAlways off: starts hidden.\nRemember my last choice: starts the way you last switched it in the main window.\nAuto: the app looks at the teammates spot in each new video for a moment and turns this on only if teammates are there. If it can't tell, it starts the way it did before you picked Auto."
+        : $"\"{Label}\" in new videos with this profile.\n\nAlways on: starts shown.\nAlways off: starts hidden.\nRemember my last choice: starts the way you last switched it in the main window.";
+
+    public IReadOnlyList<string> Behaviors => IsTeam ? TeamBehaviorNames : BehaviorNames;
 
     public static int ToIndex(CheckboxDefaultBehavior b) => b switch
     {
@@ -43,11 +51,17 @@ public sealed class HudElementDefaultRow : ViewModelBase
 
     public int BehaviorIndex
     {
-        get => ToIndex(_defaults.HudBehavior(Profile, Key));
+        get => IsTeam && _defaults.TeammatesAuto ? AutoIndex : ToIndex(_defaults.HudBehavior(Profile, Key));
         set
         {
-            if (value < 0 || value > 2 || value == BehaviorIndex) return;
-            _defaults.SetHudBehavior(Profile, Key, FromIndex(value));
+            int max = IsTeam ? AutoIndex : 2;
+            if (value < 0 || value > max || value == BehaviorIndex) return;
+            if (value == AutoIndex) _defaults.TeammatesAuto = true;
+            else
+            {
+                if (IsTeam) _defaults.TeammatesAuto = false;
+                _defaults.SetHudBehavior(Profile, Key, FromIndex(value));
+            }
             OnPropertyChanged();
         }
     }

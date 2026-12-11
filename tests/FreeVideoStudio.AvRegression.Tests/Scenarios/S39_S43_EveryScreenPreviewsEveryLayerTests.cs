@@ -174,7 +174,7 @@ public sealed class S39_S43_EveryScreenPreviewsEveryLayerTests
     private static double WorstSmoothed(List<double> errs) =>
         errs.Count == 0 ? double.NaN : Enumerable.Range(0, errs.Count).Max(i => Math.Abs(Smoothed(errs, i)));
 
-    private sealed record FollowResult(int MusicStarts, int MusicCorrections, double WorstMusicErrSec, double WorstJumpSec, int VoiceSeeks, int VoiceStarts, int Samples, string Trace);
+    private sealed record FollowResult(int MusicStarts, int MusicCorrections, double WorstMusicErrSec, double WorstJumpSec, int VoiceSeeks, int VoiceStarts, int Samples, string Trace, string? ProbeDefect);
 
     private static async Task<FollowResult> FollowAsync(Screen screen, MainEdit e, int tickMs, int playMs, string work, bool legacy = false)
     {
@@ -201,7 +201,8 @@ public sealed class S39_S43_EveryScreenPreviewsEveryLayerTests
             var first = gov.Force(p.Ipc, gov.SpeedAtAbsoluteMs(startSrc * 1000));
             if (first != null) await p.Cmd(first, "speed");
         }
-        using var bed = new MusicBedPreviewPlayer { Result = e.Music };
+        var selected = PlayerRig.SelectedAudioOutput;
+        using var bed = new MusicBedPreviewPlayer(() => new MpvIpcClient { AudioOnlyOutput = selected }) { Result = e.Music };
         var takeStart = new VoiceOverTake("vo.wav", e.TrimStartMs / 1000, 0, 60);
         double takeOut = VoiceOverTiming.OutputStart(takeStart, map);
         var voice = new SimulatedVoiceTake(60);
@@ -212,7 +213,9 @@ public sealed class S39_S43_EveryScreenPreviewsEveryLayerTests
         await p.PlayAsync();
         double from = p.Probe.NowMs;
         var sw = Stopwatch.StartNew();
-        double out0 = double.NaN, wall0 = 0;
+        double out0 = double.NaN, wall0 = 0, overSince = double.NaN;
+        var rawAt = new double[] { double.NaN };
+        MpvIpcClient? observed = null;
         while (sw.ElapsedMilliseconds < playMs)
         {
             double t = p.Ipc.CurrentTime;
@@ -220,30 +223,52 @@ public sealed class S39_S43_EveryScreenPreviewsEveryLayerTests
             double outSec = proxy ? t : map(t);
             if (double.IsNaN(out0) && sw.ElapsedMilliseconds > 300) { out0 = outSec; wall0 = sw.Elapsed.TotalSeconds; }
             double pictureDrift = double.IsNaN(out0) ? 0 : outSec - (out0 + sw.Elapsed.TotalSeconds - wall0);
+            if (bed.Client is { } musicClient && !ReferenceEquals(musicClient, observed))
+            {
+                observed = musicClient;
+                musicClient.TimePosChanged += _ => Volatile.Write(ref rawAt[0], sw.Elapsed.TotalSeconds);
+            }
+            int correctionsBefore = bed.Follower.Corrections;
+            double rawBefore = bed.Client?.CurrentTime ?? double.NaN, estimatedBefore = bed.EstimatedPositionSec;
+            bool seekingBefore = bed.Client?.IsSeeking == true;
+            double ageBefore = sw.Elapsed.TotalSeconds - Volatile.Read(ref rawAt[0]);
             bed.Update(new MusicPreviewFrame(e.TrimStartMs, e.EndMs, ms => map(ms / 1000), outSec, !p.Ipc.IsPaused, p.Ipc.IsSeeking, true, false, null));
+            if (bed.Follower.Corrections > correctionsBefore && MusicBedPlan.Locate(bed.CurrentBed.Plan, outSec) is { } seekTo)
+                trace.Add($"{sw.Elapsed.TotalSeconds:0.000} CORRECTION {bed.Follower.Corrections}: picture source {t:0.000} output {outSec:0.000} expected bed {seekTo.PositionSec:0.000} raw audio {rawBefore:0.000} age {ageBefore * 1000:0}ms extrapolated {estimatedBefore:0.000} drift {(estimatedBefore - seekTo.PositionSec) * 1000:+0;-0}ms for {(double.IsNaN(overSince) ? 0 : (sw.Elapsed.TotalSeconds - overSince) * 1000):0}ms speed {gov.LastSent:0.###} servo {gov.ServoFactor:0.00} music seeking before {seekingBefore}");
             voice.Tick(!p.Ipc.IsPaused, outSec - takeOut);
             if (sw.ElapsedMilliseconds > 700 && bed.IsPlaying && bed.Client != null && MusicBedPlan.Locate(bed.CurrentBed.Plan, outSec) is { } want)
             {
                 double pos = bed.EstimatedPositionSec, wall = sw.Elapsed.TotalSeconds;
                 double err = pos - want.PositionSec;
                 if (!gov.InSwitchSettle) errs.Add(err);
+                overSince = Math.Abs(err) <= BedPreviewFollower.DriftToleranceSec ? double.NaN : double.IsNaN(overSince) ? wall : overSince;
                 if (double.IsFinite(lastPos)) worstJump = Math.Max(worstJump, Math.Abs((pos - lastPos) - (wall - lastWall)));
                 lastPos = pos; lastWall = wall; samples++;
                 trace.Add($"{wall:0.000} video {t:0.000} out {outSec:0.000} music {pos:0.000} want {want.PositionSec:0.000} err {err * 1000:+0;-0}ms voice {voice.AudibleSec - (outSec - takeOut):+0.000;-0.000} picture {pictureDrift * 1000:+0;-0}ms speed {gov.LastSent:0.###} servo {gov.ServoFactor:0.00}");
             }
             await Task.Delay(tickMs);
         }
-        p.Probe.Check($"{screen} picture while music and voice follow it", from, p.Probe.NowMs, speed: double.NaN);
+        double end = p.Probe.NowMs;
+        string? pictureAo = p.Ipc.GetPropertyString("current-ao");
+        string? musicAo = bed.Client?.GetPropertyString("current-ao");
+        string clocks = $"requested={selected} picture={pictureAo} music={musicAo}";
+        trace.Insert(0, $"{clocks} musicReSeeks={bed.Follower.Corrections} voiceReSeeks={voice.Seeks} worstDriftMs={WorstSmoothed(errs) * 1000:0}");
         string file = Path.Combine(work, $"follow-{screen}.txt");
         FreeVideoStudio.Core.Infrastructure.BoundedLogFile.WriteLines(file, trace.Concat(voice.Log));
-        return new FollowResult(bed.Follower.Starts, bed.Follower.Corrections, WorstSmoothed(errs), worstJump, voice.Seeks, voice.Starts, samples, ExportRig.Rel(file));
+        Av.True($"{screen}: picture and music use the selected audio output",
+            selected.Split(',').Contains(pictureAo) && pictureAo == musicAo, clocks);
+        string? probeDefect = null;
+        try { p.Probe.Check($"{screen} picture while music and voice follow it", from, end, speed: double.NaN); }
+        catch (AvDefect ex) { probeDefect = ex.Message; }
+        return new FollowResult(bed.Follower.Starts, bed.Follower.Corrections, WorstSmoothed(errs), worstJump, voice.Seeks, voice.Starts, samples, ExportRig.Rel(file), probeDefect);
     }
 
     [Theory, Trait("Tier", "Full")]
-    [InlineData(Screen.MainApp, 100)]
-    [InlineData(Screen.SpeedEditor, 50)]
-    [InlineData(Screen.VoiceOverStudio, 50)]
-    public async Task S42_MusicAndVoiceFollowThePicture_AcrossSpeedBlocks_WithoutStutter(Screen screen, int tickMs)
+    [InlineData(Screen.MainApp, 100, false)]
+    [InlineData(Screen.SpeedEditor, 50, false)]
+    [InlineData(Screen.VoiceOverStudio, 50, false)]
+    [InlineData(Screen.MainApp, 100, true)]
+    public async Task S42_MusicAndVoiceFollowThePicture_AcrossSpeedBlocks_WithoutStutter(Screen screen, int tickMs, bool legacy)
     {
         var clip = await TestMedia.GameplayAsync();
         var e = new MainEdit
@@ -256,19 +281,27 @@ public sealed class S39_S43_EveryScreenPreviewsEveryLayerTests
         e.Segments.Add(new SpeedSegment(8600, 9400, 0.5));
         e.Segments.Add(new SpeedSegment(10200, 11800, 2.0));
         e.Segments.Add(new SpeedSegment(12400, 13000, 0.5));
-        var r = await FollowAsync(screen, e, tickMs, 8000, Repo.WorkDir("S42-" + screen));
+        var r = await FollowAsync(screen, e, tickMs, 8000, Repo.WorkDir(legacy ? "S42-selftest-legacy" : "S42-" + screen), legacy);
+        if (legacy)
+        {
+            bool heard = r.MusicStarts >= 1 && r.Samples > 40;
+            bool detected = heard && (r.MusicCorrections + r.VoiceSeeks > 0 || r.WorstMusicErrSec > BedPreviewFollower.DriftToleranceSec);
+            string selfTest = $"legacy run: {r.MusicCorrections} music re-seeks, {r.VoiceSeeks} voice re-seeks, worst {r.WorstMusicErrSec * 1000:0}ms, music started {r.MusicStarts}x, {r.Samples} samples ({r.Trace})";
+            if (r.ProbeDefect != null || !detected)
+                throw new AvDefect(string.Join(" | ", new[]
+                {
+                    r.ProbeDefect,
+                    detected ? $"SELF-TEST detected the stutter — {selfTest}" : $"SELF-TEST: the old preview (speed changed only on the 100 ms tick, no look-ahead, no picture servo) must show the stutter this check guards — the suite cannot see this defect; {selfTest}",
+                }.Where(x => x != null)));
+            return;
+        }
+        if (r.ProbeDefect != null) throw new AvDefect(r.ProbeDefect);
         Av.True($"{screen}: MUSIC is heard in this screen's preview", r.MusicStarts >= 1 && r.Samples > 40, $"started {r.MusicStarts}x, {r.Samples} samples — trace {r.Trace}");
         Av.True($"{screen}: MUSIC never restarts mid-song", r.MusicStarts == 1, $"started {r.MusicStarts}x — trace {r.Trace}");
         Av.True($"{screen}: MUSIC STUTTER — the music had to be re-seeked to catch the picture", r.MusicCorrections == 0, $"{r.MusicCorrections} re-seek(s) — trace {r.Trace}");
         Av.True($"{screen}: music stays on the picture", r.WorstMusicErrSec <= BedPreviewFollower.DriftToleranceSec, $"worst {r.WorstMusicErrSec * 1000:0}ms (350 ms median, budget {BedPreviewFollower.DriftToleranceSec * 1000:0}ms) — trace {r.Trace}");
         Av.True($"{screen}: MUSIC JUMP — the music position skipped", r.WorstJumpSec <= 0.08, $"worst jump {r.WorstJumpSec * 1000:0}ms — trace {r.Trace}");
         Av.True($"{screen}: VOICE STUTTER — the voice-over had to be re-seeked to catch the picture", r.VoiceSeeks == 0, $"{r.VoiceSeeks} re-seek(s) — trace {r.Trace}");
-
-        if (screen != Screen.MainApp) return;
-        var old = await FollowAsync(screen, e, tickMs, 8000, Repo.WorkDir("S42-selftest-legacy"), legacy: true);
-        Av.True("SELF-TEST: the old preview (speed changed only on the 100 ms tick, no look-ahead, no picture servo) must show the stutter this check guards",
-            old.MusicCorrections + old.VoiceSeeks > 0 || old.WorstMusicErrSec > BedPreviewFollower.DriftToleranceSec,
-            $"legacy run: {old.MusicCorrections} music re-seeks, {old.VoiceSeeks} voice re-seeks, worst {old.WorstMusicErrSec * 1000:0}ms — the suite cannot see this defect ({old.Trace})");
     }
 
     [Theory, Trait("Tier", "Full")]

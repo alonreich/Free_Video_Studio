@@ -81,7 +81,7 @@ public sealed record CommentaryPersonality(
         }
     }
 
-    public string DescribeForPrompt()
+    public string DescribeForPrompt(bool game = true)
     {
         var p = Normalized();
         string energy = p.Energy switch
@@ -90,13 +90,13 @@ public sealed record CommentaryPersonality(
             1 => "calm and easygoing, a little upbeat at the big moments",
             2 => "natural, normal energy",
             3 => "excited and upbeat, punchy reactions",
-            _ => "MAXIMUM HYPE: loud, explosive excitement at every good play",
+            _ => game ? "MAXIMUM HYPE: loud, explosive excitement at every good play" : "MAXIMUM HYPE: loud, explosive excitement at every big moment",
         };
         return "Personality mix (follow these amounts exactly):\n"
              + $"- Funny ({LevelName(p.Funny)}): {Amount(p.Funny, "jokes and playful reactions to fails, near-misses and silly moments")}\n"
-             + $"- Sarcastic ({LevelName(p.Sarcastic)}): {Amount(p.Sarcastic, "dry, ironic remarks and teasing yourself or the enemy")}\n"
+             + $"- Sarcastic ({LevelName(p.Sarcastic)}): {Amount(p.Sarcastic, game ? "dry, ironic remarks and teasing yourself or the enemy" : "dry, ironic remarks about what happens")}\n"
              + $"- Energy ({EnergyName(p.Energy)}): {energy}\n"
-             + $"- Tactical ({LevelName(p.Tactical)}): {Amount(p.Tactical, "saying WHY you move, chase, hide, heal or reposition")}";
+             + $"- Tactical ({LevelName(p.Tactical)}): {Amount(p.Tactical, game ? "saying WHY you move, chase, hide, heal or reposition" : "saying WHY things happen, from what can be seen")}";
     }
 
     private static string Amount(int level, string what) => level switch

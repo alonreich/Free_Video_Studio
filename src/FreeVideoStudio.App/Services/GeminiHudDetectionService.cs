@@ -22,6 +22,9 @@ public sealed class GeminiHudDetectionService : IAiHudDetectionService
     public const string Endpoint = GeminiClient.ModelsEndpoint;
     public const string ApiKeyHeader = GeminiClient.ApiKeyHeader;
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
+    public static readonly TimeSpan PlanTimeout = TimeSpan.FromSeconds(90);
+    internal const string PlanTimeoutTag = "WANDPLANTIME_01";
+    internal const string VideoCacheTag = "WANDCACHE_01";
 
     private const string LogArea = "AI-HUD";
     private const string FaultArea = "CROP";
@@ -79,6 +82,16 @@ public sealed class GeminiHudDetectionService : IAiHudDetectionService
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(_apiKeyProvider());
 
+    public TimeSpan CurrentTimeout => TimeoutFor(_vendorProvider?.Invoke() ?? AiVendor.Google);
+
+    private TimeSpan TimeoutFor(AiVendor vendor)
+        => _timeout == DefaultTimeout && AiCostEstimator.CliPlanActive(vendor) ? PlanTimeout : _timeout;
+
+    public static string CacheFrameKey(AiHudFrame frame) => $"{frame.SourceWidth}x{frame.SourceHeight}";
+
+    public static int ForgetVideo(string? sourceFingerprint)
+        => string.IsNullOrWhiteSpace(sourceFingerprint) ? 0 : SharedCache.RemoveSource(sourceFingerprint);
+
     public string ResolveModel()
     {
         AiVendor vendor = _vendorProvider?.Invoke() ?? AiVendor.Google;
@@ -108,22 +121,23 @@ public sealed class GeminiHudDetectionService : IAiHudDetectionService
 
         AiVendor vendor = _vendorProvider?.Invoke() ?? AiVendor.Google;
         string model = ResolveModel();
-        var cacheKey = new AiHudCacheKey(frame.SourceFingerprint, frame.FrameKey, $"{vendor}:{model}");
+        var cacheKey = new AiHudCacheKey(frame.SourceFingerprint, CacheFrameKey(frame), $"{vendor}:{model}");
         if (_cache.TryGet(cacheKey, out AiHudDetectionResult? cached) && cached != null)
         {
-            _log($"AI HUD: reused {cached.Candidates.Count} candidate(s) for this exact frame ({ProviderName} model {model}).");
-            return cached;
+            _log($"AI HUD: reused {cached.Candidates.Count} candidate(s) from the earlier answer for this video ({ProviderName} model {model}, {VideoCacheTag}).");
+            return cached with { Reused = true };
         }
 
+        TimeSpan timeout = TimeoutFor(vendor);
         IAiVisionProvider provider = _visionProvider
-            ?? (vendor == AiVendor.Google ? new GeminiProvider(new GeminiClient(_httpInjected ? _http : null, _log)) : AiVisionProviders.Get(vendor));
-        var options = new GeminiCallOptions(_timeout, 0, TimeSpan.Zero);
+            ?? (vendor == AiVendor.Google ? new GeminiProvider(new GeminiClient(_httpInjected ? _http : null, _log)) : AiVisionProviders.Raw(vendor));
+        var options = new GeminiCallOptions(timeout, 0, TimeSpan.Zero);
         try
         {
             var images = new[] { new AiImageInput(frame.JpegBytes, "image/jpeg", null, AiReasoningPolicy.ImageDetail(AiUsage.MagicWand)) };
             _log($"AI HUD: sending ONE frame ({frame.JpegBytes.Length / 1024} KB JPEG, source {frame.SourceWidth}x{frame.SourceHeight}) to {ProviderName} model {model}.");
             using var providerTimeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            providerTimeoutCts.CancelAfter(_timeout + TimeSpan.FromSeconds(1));
+            providerTimeoutCts.CancelAfter(timeout + TimeSpan.FromSeconds(1));
             string responseJson = await provider.GenerateJsonAsync(apiKey, model, Prompt, images, null, HudJsonSchema,
                 AiReasoningPolicy.For(AiUsage.MagicWand), options, _log, providerTimeoutCts.Token).ConfigureAwait(false);
             AiHudParseResult parsedResult = AiHudResponseParser.Parse(responseJson);
@@ -144,8 +158,8 @@ public sealed class GeminiHudDetectionService : IAiHudDetectionService
         }
         catch (OperationCanceledException ex)
         {
-            _faults.Recoverable(FaultArea, $"AI HUD request timed out after {_timeout.TotalSeconds:0}s ({ex.GetType().Name}).");
-            return Fail(AiHudOutcome.Timeout, $"no answer within {_timeout.TotalSeconds:0}s", apiKey);
+            _faults.Recoverable(FaultArea, $"AI HUD request timed out after {timeout.TotalSeconds:0}s ({ex.GetType().Name}).");
+            return Fail(AiHudOutcome.Timeout, $"no answer within {timeout.TotalSeconds:0}s", apiKey);
         }
         catch (AiProviderException ex)
         {

@@ -161,6 +161,12 @@ public static class AiMusicAutoFitService
         string vendorName = AiVisionProviders.DisplayName(vendor);
 
         var tempFrames = new List<string>();
+        AiProgress.Plan(
+            new AiProgressStage("pictures", "Taking pictures of your video on this PC", Math.Max(2, scenes.Count * 0.6)),
+            new AiProgressStage("sounds", "Listening to your songs on this PC", 8),
+            new AiProgressStage("ask", $"Asking {vendorName} to pick a song", AiRequestTiming.TypicalSeconds(vendor) + 5),
+            new AiProgressStage("start", "Finding the best part of the song", 5));
+        AiProgress.Enter("pictures");
         try
         {
             var images = new List<AiImageInput>();
@@ -168,6 +174,7 @@ public static class AiMusicAutoFitService
             {
                 var scene = scenes[i];
                 ct.ThrowIfCancellationRequested();
+                AiProgress.Units(i, scenes.Count);
                 if (string.IsNullOrWhiteSpace(scene.VideoPath) || !File.Exists(scene.VideoPath)) continue;
 
                 string frameKey = BuildFrameCacheKey(scene.VideoPath, scene.SourceSec);
@@ -195,10 +202,12 @@ public static class AiMusicAutoFitService
                 throw new AiMusicAutoFitException("No pictures could be taken from your video, so nothing was sent to the AI.");
 
             var listed = PickSongsForPrompt(availableTracks, videoDurationSec, MaxSongsInPrompt);
+            AiProgress.Enter("sounds");
             var soundTags = await DescribeSongsAsync(ffmpegPath, listed, statusCallback, ct).ConfigureAwait(false);
             string prompt = BuildPrompt(listed, availableTracks.Count, images.Count, videoDurationSec, soundTags);
 
             statusCallback?.Invoke($"Step 2 of 3 — {vendorName} is looking at {images.Count} pictures and {listed.Count} song names…");
+            AiProgress.Enter("ask");
             var keyParts = new List<string?> { "music-autofit-v1", vendor.ToString(), effectiveModel, prompt };
             foreach (var img in images) keyParts.Add(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(img.Data)));
             string responseJson = await AiResultCache.RunAsync(AiResultCache.Key(keyParts.ToArray()),
@@ -226,6 +235,7 @@ public static class AiMusicAutoFitService
             var (track, mood, reason) = parsedChoice.Value;
 
             string songLabel = Path.GetFileNameWithoutExtension(track.FilePath);
+            AiProgress.Enter("start");
             string energyKey = BuildEnergyCacheKey(track.FilePath);
             MusicEnergyAnalysis.Result? energy = TryGetCachedEnergy(energyKey);
             if (energy != null)

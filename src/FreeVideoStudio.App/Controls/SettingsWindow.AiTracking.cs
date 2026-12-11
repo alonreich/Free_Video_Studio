@@ -44,7 +44,7 @@ public partial class SettingsWindow : Window
 
         if (scope.Find("AiSessionUsageText") is TextBlock sessionUsage)
         {
-            sessionUsage.Text = AiUsageMeter.SessionSummary() + (AiUsageMeter.GoogleRequestsToday() > 0 ? "\n" + AiUsageMeter.GoogleTodayLine() : "");
+            sessionUsage.Text = AiUsageMeter.SessionPlainLine() + (AiUsageMeter.GoogleRequestsToday() > 0 ? "\n" + AiUsageMeter.GoogleTodayLine() : "");
             ToolTip.SetTip(sessionUsage, AiUsageMeter.SessionDetails());
         }
 
@@ -57,17 +57,15 @@ public partial class SettingsWindow : Window
             }
         }
 
-        if (scope.Find("AiDefaultRecommendedBadge") is TextBlock badge)
-            badge.Text = $"★ Recommended: {VendorLabel(AiVisionProviders.RecommendedVendor)} · {AiVisionProviders.RecommendedModel}";
-
         WireAddKey(scope);
         WireAiModeRow(scope);
         BuildLocalAiUi(scope);
         WireDefaultAiRow(scope);
         BuildSavedKeyRows(scope);
         WireAiStatusLine(scope);
-        Vm.Reloaded += () => { ShowDefaultAiRow(scope); BuildSavedKeyRows(scope); };
-        Vm.AiRoutingChanged += () => { ShowDefaultAiRow(scope); BuildSavedKeyRows(scope); };
+        WireAiInUseRow(scope);
+        Vm.Reloaded += () => { ShowDefaultAiRow(scope); BuildSavedKeyRows(scope); ShowAiInUse(scope); };
+        Vm.AiRoutingChanged += () => { ShowDefaultAiRow(scope); BuildSavedKeyRows(scope); ShowAiInUse(scope); };
         Vm.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(SettingsViewModel.GeminiApiKey) or nameof(SettingsViewModel.ClaudeApiKey) or nameof(SettingsViewModel.OpenAiApiKey))
@@ -116,14 +114,10 @@ public partial class SettingsWindow : Window
         }
 
         add.Click += (_, _) => AddAsync().Forget();
+        if (scope.Find("AiChatGptSignInRow") is Control chatGptRow)
+            chatGptRow.IsVisible = AiSetupWizardWindow.ShowsChatGptCard(ChatGptAuth.CanOfferSignIn, ChatGptAuth.IsSignedIn);
         if (scope.Find("AiChatGptSignInBtn") is Button chatGpt)
         {
-            if (!ChatGptAuth.CanOfferSignIn)
-            {
-                chatGpt.IsEnabled = false;
-                chatGpt.Content = "Coming soon";
-                if (scope.Find("AiChatGptSignInHint") is TextBlock planHint) planHint.Text = ChatGptAuth.NotApprovedYetText;
-            }
             chatGpt.Click += async (_, _) =>
             {
                 chatGpt.IsEnabled = false;
@@ -309,14 +303,47 @@ public partial class SettingsWindow : Window
 
     private bool _showingRow;
 
-    private void FillVendorModel(ComboBox vendorCombo, ComboBox modelCombo, AiUsageConfig cfg)
+    internal const string InUseRowTag = "SETAIONEROW_01";
+
+    internal static string InUseText(AppSettings s, bool onlineOff)
+    {
+        if (onlineOff || s.AiMode == AiMode.LocalOnly) return "Using: this PC only (online AI is off)";
+        AiVendor v = AiProviderSwitch.VendorInUse(s);
+        if (!s.HasAiCredential(v)) return "Using: no AI connected yet";
+        string how = s.UsesSubscription(v) ? "your own plan" : v == AiVendor.OpenAI && ChatGptAuth.IsSignedIn ? "your ChatGPT sign-in" : "a key";
+        return $"Using: {AiConnectWindow.CompanyName(v)} with {how}";
+    }
+
+    private void ShowAiInUse(INameScope scope)
+    {
+        if (scope.Find("AiInUseText") is TextBlock t) t.Text = InUseText(Vm.Services.Store.Current, Vm.OnlineAiOff);
+    }
+
+    private void WireAiInUseRow(INameScope scope)
+    {
+        ShowAiInUse(scope);
+        if (scope.Find("AiInUseChangeBtn") is not Button change) return;
+        change.Click += async (_, _) =>
+        {
+            change.IsEnabled = false;
+            try { await AiConnectWindow.OpenAsync(this); }
+            finally
+            {
+                change.IsEnabled = true;
+                Vm.AdoptStoredAi(Vm.Services.Store.Current);
+                BuildSavedKeyRows(scope);
+                _showAiModeRow?.Invoke();
+                ShowDefaultAiRow(scope);
+                ShowAiInUse(scope);
+            }
+        };
+    }
+
+    private void FillModel(ComboBox modelCombo, AiUsageConfig cfg)
     {
         _showingRow = true;
         try
         {
-            vendorCombo.ItemsSource ??= VendorItems.Select(v => v.Label).ToList();
-            int vi = Array.FindIndex(VendorItems, v => v.Vendor == cfg.Vendor);
-            vendorCombo.SelectedIndex = vi >= 0 ? vi : 0;
             string current = Vm.EffectiveModel(cfg);
             var list = Vm.ModelsFor(cfg.Vendor).Where(m => !string.IsNullOrWhiteSpace(m)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             if (!list.Contains(current, StringComparer.OrdinalIgnoreCase)) list.Insert(0, current);
@@ -328,15 +355,8 @@ public partial class SettingsWindow : Window
 
     private void WireDefaultAiRow(INameScope scope)
     {
-        if (scope.Find("AiDefaultVendorCombo") is not ComboBox vendorCombo || scope.Find("AiDefaultModelCombo") is not ComboBox modelCombo) return;
+        if (scope.Find("AiDefaultModelCombo") is not ComboBox modelCombo) return;
         var refreshStatus = scope.Find("AiDefaultRefreshStatusText") as TextBlock;
-        vendorCombo.SelectionChanged += (_, _) =>
-        {
-            if (_showingRow) return;
-            int idx = vendorCombo.SelectedIndex;
-            if (idx < 0 || idx >= VendorItems.Length || VendorItems[idx].Vendor == Vm.DefaultAi.Vendor) return;
-            Vm.SetDefaultAi(VendorItems[idx].Vendor, null);
-        };
         modelCombo.SelectionChanged += (_, _) =>
         {
             if (_showingRow || modelCombo.SelectedItem is not string m || string.IsNullOrWhiteSpace(m)) return;
@@ -344,8 +364,6 @@ public partial class SettingsWindow : Window
             if (string.Equals(cfg.Model, m, StringComparison.Ordinal)) return;
             Vm.SetDefaultAi(cfg.Vendor, m);
         };
-        if (scope.Find("AiDefaultUseRecommendedBtn") is Button rec)
-            rec.Click += (_, _) => Vm.UseRecommendedAi();
         if (scope.Find("AiDefaultRefreshBtn") is Button refresh)
         {
             refresh.Click += async (_, _) =>
@@ -374,8 +392,8 @@ public partial class SettingsWindow : Window
 
     private void ShowDefaultAiRow(INameScope scope)
     {
-        if (scope.Find("AiDefaultVendorCombo") is ComboBox v && scope.Find("AiDefaultModelCombo") is ComboBox m)
-            FillVendorModel(v, m, Vm.DefaultAi);
+        if (scope.Find("AiDefaultModelCombo") is ComboBox m)
+            FillModel(m, Vm.DefaultAi);
     }
 
     private void BuildAboutUi()

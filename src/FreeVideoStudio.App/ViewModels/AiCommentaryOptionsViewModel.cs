@@ -14,8 +14,7 @@ public sealed class AiCommentaryOptionsViewModel : ViewModelBase
 
     public static IReadOnlyList<string> Languages { get; } = ["English"];
 
-    public static IReadOnlyList<string> GameTypes { get; } =
-        ["Third-Person (e.g. Fortnite, GTA)", "First-Person (e.g. COD, Valorant)", "Fortnite (Specific callouts)", "Generic (Any gameplay)"];
+    public const string ProfileTag = CommentaryProfiles.Tag;
 
     private CommentaryPreset _preset = CommentaryPreset.HypeStreamer;
     private int _funny, _sarcastic, _energy, _tactical;
@@ -27,7 +26,7 @@ public sealed class AiCommentaryOptionsViewModel : ViewModelBase
     private bool _allowSwearing;
     private bool _entireTimeline = true;
     private string _language = "English";
-    private int _gameTypeIndex;
+    private CommentaryProfile _profile = CommentaryProfiles.Fallback;
     private string _notes = string.Empty;
     private bool _isAdvancedOpen;
     private string _providerCapabilityNote = AiVisionProviders.DescribeCommentaryCapability(AiVendor.Google);
@@ -58,6 +57,14 @@ public sealed class AiCommentaryOptionsViewModel : ViewModelBase
     public const string SpeakTag = "SPEAKIT_01";
 
     public bool VoiceOffered { get; }
+
+    internal const string IntroTag = "AICAPTIONINTRO_01";
+
+    public string IntroText => IntroFor(CanSpeak);
+
+    internal static string IntroFor(bool canSpeak) => canSpeak
+        ? "Adds captions. Turn on Speak it to hear them too. Pick a style and placement; everything else is under Advanced."
+        : "Adds written captions. Pick a style and placement; everything else is under Advanced.";
 
     public bool CanSpeak => VoiceOffered && FreeVideoStudio.Core.LocalAi.Voice.NarrationBuilder.LanguageCanSpeak(_language);
 
@@ -228,43 +235,42 @@ public sealed class AiCommentaryOptionsViewModel : ViewModelBase
         {
             if (!SetProperty(ref _language, Languages[0])) return;
             OnPropertyChanged(nameof(CanSpeak));
+            OnPropertyChanged(nameof(IntroText));
             OnPropertyChanged(nameof(Voice));
             OnPropertyChanged(nameof(GenerateTip));
         }
     }
 
-    public int GameTypeIndex { get => _gameTypeIndex; set => SetProperty(ref _gameTypeIndex, Math.Clamp(value, 0, GameTypes.Count - 1)); }
+    public CommentaryProfile Profile
+    {
+        get => _profile;
+        set
+        {
+            if (!SetProperty(ref _profile, Enum.IsDefined(value) ? value : CommentaryProfiles.Fallback)) return;
+            OnPropertyChanged(nameof(IsFortnite));
+            OnPropertyChanged(nameof(IsOtherGame));
+            OnPropertyChanged(nameof(IsEveryday));
+        }
+    }
+
+    public bool IsFortnite { get => _profile == CommentaryProfile.Fortnite; set { if (value) Profile = CommentaryProfile.Fortnite; } }
+    public bool IsOtherGame { get => _profile == CommentaryProfile.OtherGame; set { if (value) Profile = CommentaryProfile.OtherGame; } }
+    public bool IsEveryday { get => _profile == CommentaryProfile.Everyday; set { if (value) Profile = CommentaryProfile.Everyday; } }
 
     public string Notes { get => _notes; set => SetProperty(ref _notes, value ?? string.Empty); }
 
     public CommentaryPersonality Personality =>
         new CommentaryPersonality(_funny, _sarcastic, _energy, _tactical, _chattiness, _allowSwearing).Normalized();
 
-    internal static int ProfileToIndex(AiGameProfile p) => p switch
-    {
-        AiGameProfile.FirstPerson => 1,
-        AiGameProfile.Fortnite => 2,
-        AiGameProfile.Generic => 3,
-        _ => 0,
-    };
-
-    internal static AiGameProfile IndexToProfile(int index) => index switch
-    {
-        1 => AiGameProfile.FirstPerson,
-        2 => AiGameProfile.Fortnite,
-        3 => AiGameProfile.Generic,
-        _ => AiGameProfile.ThirdPerson,
-    };
-
     public AiCommentaryDialogResult ToResult()
     {
         string? notes = string.IsNullOrWhiteSpace(_notes) ? null : _notes.Trim();
         var mix = Personality;
-        return new AiCommentaryDialogResult(mix.DominantTone, _style, _position, _language, IndexToProfile(_gameTypeIndex), notes,
+        return new AiCommentaryDialogResult(mix.DominantTone, _style, _position, _language, _profile, notes,
             _entireTimeline || !HasSelectedSegment, mix, _preset, _look, _size, Voice, _speak ? _voiceChoice : CaptionVoice.Off);
     }
 
-    public static AiCommentaryOptionsViewModel FromSettings(AppSettings s, bool hasSelectedSegment, CaptionTone? initialTone, AiGameProfile initialProfile,
+    public static AiCommentaryOptionsViewModel FromSettings(AppSettings s, bool hasSelectedSegment, CaptionTone? initialTone, CommentaryProfile initialProfile,
         bool voiceOffered = false)
     {
         var vm = new AiCommentaryOptionsViewModel(hasSelectedSegment, voiceOffered);
@@ -295,7 +301,7 @@ public sealed class AiCommentaryOptionsViewModel : ViewModelBase
 
         if (s.AiCommentaryLastEntireTimeline is false && hasSelectedSegment) vm.IsSelectedBlock = true;
         if (!string.IsNullOrWhiteSpace(s.AiCommentaryLastNotes)) vm.Notes = s.AiCommentaryLastNotes;
-        vm.GameTypeIndex = ProfileToIndex(initialProfile);
+        vm.Profile = initialProfile;
         vm.IsAdvancedOpen = false;
         vm.ProviderCapabilityNote = AiVisionProviders.DescribeCommentaryCapability(s.GetUsageConfig(AiUsage.Commentary).Vendor);
         return vm;
@@ -309,7 +315,7 @@ public sealed class AiCommentaryOptionsViewModel : ViewModelBase
         s.AiCommentaryLastLanguage = r.Language;
         s.AiCommentaryLastEntireTimeline = r.EntireTimeline;
         s.AiCommentaryLastNotes = r.CustomNotes ?? "";
-        s.AiTrackingGameProfile = r.Profile;
+        s.AiCommentaryLastProfile = r.Profile.ToString();
         s.AiCommentaryLastPreset = r.Preset.ToString();
         var mix = r.EffectivePersonality;
         s.AiCommentaryLastFunny = mix.Funny;

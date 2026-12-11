@@ -41,6 +41,7 @@ public partial class GranularSpeedEditorWindow
         if (AiCommentaryCancelBtnCtl is { } cancelBtn) cancelBtn.Click += (_, _) => CancelAiCommentary();
         if (AiCommentaryAcceptBtnCtl is { } acceptBtn) acceptBtn.Click += (_, _) => EndAiCommentaryPreview(accept: true);
         if (AiCommentaryDiscardBtnCtl is { } discardBtn) discardBtn.Click += (_, _) => EndAiCommentaryPreview(accept: false);
+        if (AiCommentaryEditLinesBtnCtl is { } editLinesBtn) editLinesBtn.Click += (_, _) => OpenCaptionReview();
 
         this.Closing += (_, e) =>
         {
@@ -157,10 +158,14 @@ public partial class GranularSpeedEditorWindow
     }
 
     private string LastCommentaryKey(string videoPath, double startSec, double durationSec, AiVendor vendor, string model,
-        Controls.AiCommentaryDialogResult options, IReadOnlyList<double>? killTimes)
+        Controls.AiCommentaryDialogResult options, IReadOnlyList<double>? killTimes, IReadOnlyList<CommentaryPiece>? pieces = null,
+        CommentaryExamine? examine = null)
     {
         string Num(double v) => v.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture);
-        string identity = File.Exists(videoPath) ? AiResultCache.FileIdentity(videoPath) : videoPath;
+        string identity = pieces != null
+            ? string.Join("|", pieces.Select(p => $"{CommentaryEvidence.FileKey(p.Path)}@{Num(p.SourceStartSec)}/{Num(p.TimelineStartSec)}+{Num(p.DurationSec)}"))
+            : CommentaryEvidence.FileKey(videoPath);
+        if (examine != null) identity += $"|examine {Num(examine.StartSec)}+{Num(examine.DurationSec)}";
         string timeline = string.Join(";", _edit.Segments.Select(s => $"{Num(s.StartMs)}-{Num(s.EndMs)}x{Num(s.Speed)}"))
             + "|" + string.Join(";", _edit.Cuts.Select(c => $"{Num(c.StartMs)}-{Num(c.EndMs)}"))
             + $"|{Num(_edit.BaseSpeed)}|{Num(_edit.TrimStartMs)}";
@@ -184,6 +189,47 @@ public partial class GranularSpeedEditorWindow
             SettingsManager.UpdateOrReport(s => { s.AiCommentaryCloudConsent = true; s.AiCommentaryCloudConsentVendor = vendor; }, "Your AI Commentary permission");
         }
         return Task.FromResult(true);
+    }
+
+    internal const string WholeMergeTag = "AIMERGEWHOLE_01";
+    internal const string WholeExamineTag = "AISTORYWHOLE_01";
+
+    internal static CommentaryExamine WholeEditExamine(double trimStartMs, double durationSec, IReadOnlyList<MergeEditorClip>? clips, double shiftSec)
+    {
+        double start = trimStartMs / 1000.0;
+        IReadOnlyList<CommentaryPiece>? pieces = clips is { Count: > 0 }
+            ? MergePieces(clips, trimStartMs, start, durationSec).Select(p => p with { TimelineStartSec = p.TimelineStartSec + shiftSec }).ToList()
+            : null;
+        return new CommentaryExamine(start + shiftSec, durationSec, pieces);
+    }
+
+    internal static string ExamineLine(int stills, double examineSec, double writeSec, bool examinesMore, int clips)
+        => examinesMore
+            ? $"First, {stills} small pictures of the whole edited {(clips > 1 ? $"video ({clips} clips joined)" : "video")} ({FormatDurationPlain(examineSec)}), so the AI knows what happened before and after. Captions are written only for the {FormatDurationPlain(writeSec)} you chose."
+            : $"First, {stills} small pictures spread over the whole {(clips > 1 ? $"joined video ({clips} clips)" : "video")} so the AI understands the story before writing.";
+
+    private double WholeEditDurationSec()
+    {
+        double endMs = _edit.TrimEndMs > _edit.TrimStartMs ? _edit.TrimEndMs : Math.Max(0.001, GetDuration()) * 1000.0;
+        return Math.Max(0.1, (endMs - _edit.TrimStartMs) / 1000.0);
+    }
+
+    private CommentaryExamine WholeEditExamine(double shiftSec)
+        => WholeEditExamine(_edit.TrimStartMs, WholeEditDurationSec(), _edit.IsMergeMode ? _mergeSource?.Clips : null, shiftSec);
+
+    internal static IReadOnlyList<CommentaryPiece> MergePieces(IReadOnlyList<MergeEditorClip> clips, double trimStartMs, double startSec, double durationSec)
+    {
+        var list = new List<CommentaryPiece>();
+        double endSec = startSec + durationSec;
+        foreach (var c in clips.OrderBy(c => c.StartMs))
+        {
+            double a = Math.Max(startSec, (trimStartMs + c.StartMs) / 1000.0);
+            double b = Math.Min(endSec, (trimStartMs + c.EndMs) / 1000.0);
+            if (b - a < 0.1) continue;
+            double source = c.ToSourceUs(a * 1000.0 - trimStartMs) / 1_000_000.0;
+            list.Add(new CommentaryPiece(c.Path, source, a, b - a));
+        }
+        return list;
     }
 
     private async Task OnAiCommentaryClickedAsync()
@@ -221,57 +267,45 @@ public partial class GranularSpeedEditorWindow
         var settings = SettingsManager.Instance;
         var commentaryConfig = settings.GetUsageConfig(AiUsage.Commentary);
         if (!await AiSetupWizardWindow.EnsureApiKeyConfiguredAsync(this, commentaryConfig.Vendor, AiUsage.Commentary)) return;
-        settings = SettingsManager.Instance;
+        settings = AiProviderSwitch.Store.Current;
         commentaryConfig = settings.GetUsageConfig(AiUsage.Commentary);
         if (!await EnsureAiCommentaryConsentAsync()) return;
 
         string effectiveVideoPath = _edit.VideoPath;
         MergeEditorClip? mergeClip = null;
-        if (_edit.IsMergeMode)
-        {
-            if (!_edit.HasSelectedSegment && _edit.FindSegmentAt((int)Math.Round(GetCurrentTime() * 1000.0)) is int underPlayhead)
-            {
-                SelectSegment(underPlayhead, jumpPlayhead: false);
-                SetStatus($"AI Commentary uses block #{underPlayhead + 1}, the one under the playhead.");
-            }
-            if (_edit.SelectedSegment is { } mSeg && _mergeSource != null)
-            {
-                MergeEditorClip? FindClip(SpeedSegment s) => _mergeSource.Clips.FirstOrDefault(c => s.StartMs >= c.StartMs && s.EndMs <= c.EndMs + MergeEditorSource.FrameMs);
-                var clip = FindClip(mSeg);
-                if (clip == null && await OfferSplitAtClipEdgesAsync(_edit.SelectedSegmentIndex, "AI COMMENTARY") && _edit.SelectedSegment is { } splitSeg)
-                    clip = FindClip(splitSeg);
-                if (clip == null)
-                {
-                    if (ClipEdgesInside(mSeg.StartMs, mSeg.EndMs, _mergeSource.Clips.Select(c => c.EndMs), MergeEditorSource.FrameMs).Count == 0)
-                        await ErrorReporter.ShowAsync(this, "Block Outside the Clips",
-                            "This speed block is not inside one merged clip, so AI Commentary cannot tell which video to send. Move or shorten the block, then try again.");
-                    return;
-                }
-                effectiveVideoPath = clip.Path;
-                mergeClip = clip;
-            }
-            else if (!_edit.HasSelectedSegment)
-            {
-                await ErrorReporter.ShowAsync(this, "Pick a Speed Block",
-                    "In the Video Merger, AI Commentary writes captions for one block at a time. Click a speed block on the timeline (or put the playhead inside one), then press AI COMMENTARY again.");
-                return;
-            }
-        }
-
         var dialogResult = await AiCommentaryDialogWindow.ShowDialogAsync(
             this,
             _edit.HasSelectedSegment,
             initialTone: _edit.CaptionTrack?.Tone ?? CaptionTone.Hype,
-            initialProfile: settings.AiTrackingGameProfile,
+            initialProfile: CommentaryProfiles.InitialFor(_edit.CaptionTrack, settings.AiCommentaryLastProfile),
             voicePaths: _granularRecoveryPaths);
 
         if (dialogResult == null) return;
 
         AiCommentaryDialogWindow.Remember(dialogResult);
+        settings = SettingsManager.Instance;
+        commentaryConfig = settings.GetUsageConfig(AiUsage.Commentary);
 
         double startSec;
         double durationSec;
-        bool segmentOnly = _edit.IsMergeMode || (!dialogResult.EntireTimeline && _edit.SelectedSegment != null);
+        bool segmentOnly = !dialogResult.EntireTimeline && _edit.SelectedSegment != null;
+
+        if (_edit.IsMergeMode && segmentOnly && _edit.SelectedSegment is { } mSeg && _mergeSource != null)
+        {
+            MergeEditorClip? FindClip(SpeedSegment s) => _mergeSource.Clips.FirstOrDefault(c => s.StartMs >= c.StartMs && s.EndMs <= c.EndMs + MergeEditorSource.FrameMs);
+            var clip = FindClip(mSeg);
+            if (clip == null && await OfferSplitAtClipEdgesAsync(_edit.SelectedSegmentIndex, "AI COMMENTARY") && _edit.SelectedSegment is { } splitSeg)
+                clip = FindClip(splitSeg);
+            if (clip == null)
+            {
+                if (ClipEdgesInside(mSeg.StartMs, mSeg.EndMs, _mergeSource.Clips.Select(c => c.EndMs), MergeEditorSource.FrameMs).Count == 0)
+                    await ErrorReporter.ShowAsync(this, "Block Outside the Clips",
+                        "This speed block is not inside one merged clip, so AI Commentary cannot tell which video to send. Move or shorten the block, then try again.");
+                return;
+            }
+            effectiveVideoPath = clip.Path;
+            mergeClip = clip;
+        }
 
         if (segmentOnly && _edit.SelectedSegment is { } seg)
         {
@@ -289,14 +323,26 @@ public partial class GranularSpeedEditorWindow
 
         double requestStartSec = startSec;
         double timelineOffsetSec = _edit.TrimStartMs / 1000.0;
+        IReadOnlyList<CommentaryPiece>? pieces = null;
 
         if (_edit.IsMergeMode && mergeClip != null && _edit.SelectedSegment is { } mSegment)
         {
             requestStartSec = mergeClip.ToSourceUs(mSegment.StartMs) / 1_000_000.0;
             timelineOffsetSec = requestStartSec - startSec;
         }
+        else if (_edit.IsMergeMode && _mergeSource != null)
+        {
+            pieces = MergePieces(_mergeSource.Clips, _edit.TrimStartMs, startSec, durationSec);
+            if (pieces.Count == 0)
+            {
+                await ErrorReporter.ShowAsync(this, "Nothing To Caption", "No merged clip falls inside this range, so there is nothing to write captions for. Nothing was sent.");
+                return;
+            }
+            effectiveVideoPath = pieces[0].Path;
+            RuntimeLog.Info("AiCommentary", $"{WholeMergeTag}: captions for all {pieces.Count} merged clip(s) as one joined video ({durationSec:0.#} s).");
+        }
 
-        if (string.IsNullOrWhiteSpace(effectiveVideoPath) || !File.Exists(effectiveVideoPath))
+        if (string.IsNullOrWhiteSpace(effectiveVideoPath) || !File.Exists(effectiveVideoPath) || pieces?.Any(p => !File.Exists(p.Path)) == true)
         {
             await ErrorReporter.ShowAsync(this, "File Not Found", "The video clip file could not be found.");
             return;
@@ -304,14 +350,20 @@ public partial class GranularSpeedEditorWindow
 
         string apiKey = settings.GetApiKey(commentaryConfig.Vendor);
         string model = settings.GetEffectiveModel(AiUsage.Commentary);
-        var sentParts = CommentaryService.SentParts(OutTimeline(), timelineOffsetSec, requestStartSec, durationSec, commentaryConfig.Vendor);
+        var examine = WholeEditExamine(pieces == null && _edit.IsMergeMode ? requestStartSec - startSec : 0);
+        var probe = new CommentaryRequest(effectiveVideoPath, requestStartSec, durationSec, commentaryConfig.Vendor, model,
+            Profile: dialogResult.Profile, Timeline: OutTimeline(), TimelineOffsetSec: timelineOffsetSec, Pieces: pieces, Examine: examine);
+        int storyStills = CommentaryService.StoryStillCount(probe);
+        RuntimeLog.Info("AiCommentary", $"{WholeExamineTag}: examines {examine.StartSec:0.###}s + {examine.DurationSec:0.###}s ({storyStills} overview picture(s)); writes only {requestStartSec:0.###}s + {durationSec:0.###}s; profile {dialogResult.Profile}.");
+        var sentParts = CommentaryService.SentParts(probe);
         if (sentParts.Count == 0)
         {
             await ErrorReporter.ShowAsync(this, "Nothing To Caption", "All of this range is cut from the finished video, so there is nothing to write captions for. Nothing was sent.");
             return;
         }
         AiEstimatedUsage estimatedUsage = AiPreflight.WithCheck(
-            AiCostEstimator.EstimateCommentary(commentaryConfig.Vendor, model, durationSec, sentParts: sentParts),
+            AiCostEstimator.EstimateCommentary(commentaryConfig.Vendor, model, durationSec, sentParts: sentParts,
+                storyStills: storyStills),
             commentaryConfig.Vendor, apiKey, model);
 
         int plannedParts = Math.Max(1, sentParts.Count);
@@ -319,13 +371,14 @@ public partial class GranularSpeedEditorWindow
         RuntimeLog.Info("AiCommentary", $"Range is {FormatDurationPlain(durationSec)} long: {plannedParts} part(s), ~{minutes} min estimated. {AiCostEstimator.FormatPreRunBanner(estimatedUsage, commentaryConfig.Vendor, model)}");
         string commentarySent = (AiVisionProviders.WatchesVideoWithAudio(commentaryConfig.Vendor)
                 ? $"{FormatDurationPlain(durationSec)} of video WITH game audio (written captions only; no voice created), in {plannedParts} part(s) of up to 8 s."
-                : $"2 still pictures per second of {FormatDurationPlain(durationSec)} of video (NO audio — cannot hear speech or sound effects; written captions only), in {plannedParts} part(s).")
+                : $"{CommentaryService.StillsPerSecondFor(commentaryConfig.Vendor):0.#} still picture(s) per second of {FormatDurationPlain(durationSec)} of video (NO audio — cannot hear speech or sound effects; written captions only), in {plannedParts} part(s).")
+            + (storyStills > 0 ? "\n" + ExamineLine(storyStills, examine.DurationSec, durationSec, CommentaryStoryBuilder.ExaminesMoreThanItWrites(probe), examine.Pieces?.Count ?? 1) : "")
             + (plannedParts > CommentaryService.ConfirmAbovePartCount ? "\n\nTip: select one speed block and choose \"Selected block only\" to caption only the best moment." : "");
-        var killTimes = _aiEliminationTimestamps.Count > 0
-            ? _aiEliminationTimestamps.Select(t => _edit.IsMergeMode ? t + (requestStartSec - startSec) : t).ToArray()
+        var killTimes = _aiEliminationTimestamps.Count > 0 && CommentaryProfiles.IsGame(dialogResult.Profile)
+            ? _aiEliminationTimestamps.Select(t => _edit.IsMergeMode && pieces == null ? t + (requestStartSec - startSec) : t).ToArray()
             : null;
         string lastCommentaryKey = LastCommentaryKey(effectiveVideoPath, requestStartSec, durationSec, commentaryConfig.Vendor, model,
-            dialogResult, killTimes);
+            dialogResult, killTimes, pieces, examine);
         CommentaryResult? reusedResult = null;
         if (AiResultCache.TryGet<CommentaryResult>(lastCommentaryKey, out var lastCommentary))
         {
@@ -348,25 +401,19 @@ public partial class GranularSpeedEditorWindow
         var overlayScope = this.FindNameScope();
         var commEstText = overlayScope?.Find("AiCommentaryEstimateText") as TextBlock;
         var commElapsedText = overlayScope?.Find("AiCommentaryElapsedText") as TextBlock;
+        var commProgressPanel = overlayScope?.Find("AiCommentaryProgressPanel") as Controls.AiProgressPanel;
+        var commProgress = new AiProgressTracker($"Getting your video ready for {AiVisionProviders.DisplayName(commentaryConfig.Vendor)}");
+        commProgressPanel?.Track(commProgress);
         if (commEstText != null)
             commEstText.Text = AiCostEstimator.PlainCost(estimatedUsage, commentaryConfig.Vendor, model);
-        var startedUtc = DateTime.UtcNow;
         if (commElapsedText != null)
-            commElapsedText.Text = $"0:00 · {AiVisionProviders.DisplayName(commentaryConfig.Vendor)}";
+            commElapsedText.Text = AiVisionProviders.DisplayName(commentaryConfig.Vendor);
         if (overlay != null) overlay.IsVisible = true;
         if (AiCommentaryBtnCtl is { } aiBtn) aiBtn.IsEnabled = false;
         if (AiCommentaryConsoleTextCtl != null) AiCommentaryConsoleTextCtl.Text = "";
         if (AiCommentaryStatusLabelCtl != null) AiCommentaryStatusLabelCtl.Text = $"Getting {plannedParts} part{(plannedParts == 1 ? "" : "s")} of your video ready for {AiVisionProviders.DisplayName(commentaryConfig.Vendor)}…";
 
         var token = _aiCommentaryCts.Renew();
-        var elapsedTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        elapsedTimer.Tick += (_, _) =>
-        {
-            if (commElapsedText == null) return;
-            var el = DateTime.UtcNow - startedUtc;
-            commElapsedText.Text = $"{(int)el.TotalMinutes}:{el.Seconds:00} · {AiVisionProviders.DisplayName(commentaryConfig.Vendor)}";
-        };
-        elapsedTimer.Start();
 
         var progress = new Progress<string>(status =>
         {
@@ -407,10 +454,12 @@ public partial class GranularSpeedEditorWindow
             KillTimesSec: killTimes,
             Look: dialogResult.Look,
             Size: dialogResult.Size,
-            ForVoice: dialogResult.Voice != CaptionVoice.Off);
+            ForVoice: dialogResult.Voice != CaptionVoice.Off,
+            Pieces: pieces,
+            Examine: examine);
 
         RuntimeLog.Info("AiCommentary",
-            $"Run started: {(segmentOnly ? "selected block" : "whole video")} {startSec:0.###}s + {durationSec:0.###}s of source, " +
+            $"Run started: {(segmentOnly ? "selected block" : pieces != null ? $"all {pieces.Count} merged clips joined" : "whole video")} {startSec:0.###}s + {durationSec:0.###}s of source, " +
             $"{plannedParts} part(s), {commentaryConfig.Vendor} {model}, tone {dialogResult.Tone}, base speed {_edit.BaseSpeed:0.00}x, " +
             $"{_edit.Segments.Count} speed block(s), {_edit.Cuts.Count} cut(s).");
         _aiCommentaryRunning = true;
@@ -429,10 +478,15 @@ public partial class GranularSpeedEditorWindow
                 if (reusedResult == null) await AiPreflight.EnsureAsync(commentaryConfig.Vendor, apiKey, model, token, consoleLog);
                 else consoleLog("Reused the previous captions. No new AI request.");
                 result = reusedResult ?? await Task.Run(
-                    async () => await CommentaryService.GenerateCommentaryWithReportAsync(request, apiKey, progress, consoleLog, token,
-                        (part, parts, failure) => Dispatcher.UIThread.InvokeAsync(() => AskPartFailureAsync("AI Commentary", part, parts, failure,
-                            "keep the other parts (this stretch gets no captions)", usage.Id))),
+                    async () =>
+                    {
+                        using var scope = AiProgress.Use(commProgress);
+                        return await CommentaryService.GenerateCommentaryWithReportAsync(request, apiKey, progress, consoleLog, token,
+                            (part, parts, failure) => Dispatcher.UIThread.InvokeAsync(() => AskPartFailureAsync("AI Commentary", part, parts, failure,
+                                "keep the other parts (this stretch gets no captions)", usage.Id)));
+                    },
                     token);
+                commProgress.Finish();
                 token.ThrowIfCancellationRequested();
             }
             catch (CommentaryCancelledException stopped) when (!_closeDuringCommentaryConfirmed
@@ -487,15 +541,20 @@ public partial class GranularSpeedEditorWindow
                 finalTrack = generatedTrack with { Lines = remappedLines };
             }
 
+            var existingTrack = _edit.CaptionTrack;
+            finalTrack = finalTrack with { Voice = dialogResult.Voice, VoiceVolume = existingTrack?.VoiceVolume ?? CaptionTrack.DefaultVoiceVolume, Profile = dialogResult.Profile };
+            var (fittedTrack, silentLines) = await FitVoiceAsync(finalTrack, commentaryConfig.Vendor, apiKey, model, consoleLog, token);
             CaptionTrack candidate = segmentOnly
-                ? CommentaryService.MergeSegment(_edit.CaptionTrack, finalTrack, startSec, startSec + durationSec)
-                : finalTrack;
-            candidate = candidate with { Voice = dialogResult.Voice };
-            candidate = await FitVoiceAsync(candidate, commentaryConfig.Vendor, apiKey, model, consoleLog, token);
+                ? CommentaryService.MergeSegment(existingTrack, fittedTrack, startSec, startSec + durationSec)
+                : fittedTrack;
 
-            BeginAiCommentaryPreview(candidate, startSec);
+            BeginAiCommentaryPreview(candidate, startSec, openReview: true);
+            if (silentLines > 0)
+                NotifyError($"{silentLines} caption line(s) are visible but silent. Try shorter wording in Check & Edit Lines.");
             if (AiCommentaryPreviewBarCtl is { } bar) SetAiUsageLines(bar, "AiCommentary", (usage.PlainSummary(), ""), $"{usageLines.Usage}\n{usageLines.Allowance}");
 
+            if (result.ContextNote is { } contextNote)
+                NotifyError(contextNote);
             if (result.FailedChunks > 0)
                 NotifyError($"{result.FailedChunks} of {result.TotalChunks} part(s) could not be analysed, so they have no captions. Review the rest, or run AI COMMENTARY again on those parts.");
         }
@@ -524,7 +583,7 @@ public partial class GranularSpeedEditorWindow
         }
         finally
         {
-            elapsedTimer.Stop();
+            commProgressPanel?.Track(null);
             _aiCommentaryRunning = false;
             if (overlay != null) overlay.IsVisible = false;
             if (AiCommentaryBtnCtl is { } finishedButton) finishedButton.IsEnabled = true;
@@ -538,10 +597,10 @@ public partial class GranularSpeedEditorWindow
 
     internal const string VoiceFitTag = "VOICEFIT_01";
 
-    private async Task<CaptionTrack> FitVoiceAsync(CaptionTrack track, AiVendor vendor, string apiKey, string model, Action<string> log, CancellationToken ct)
+    private async Task<(CaptionTrack Track, int SilentLines)> FitVoiceAsync(CaptionTrack track, AiVendor vendor, string apiKey, string model, Action<string> log, CancellationToken ct)
     {
         var paths = _granularRecoveryPaths;
-        if (!FreeVideoStudio.Core.LocalAi.Voice.NarrationBuilder.WantsVoice(track) || !Services.NarrationService.Ready(paths)) return track;
+        if (!FreeVideoStudio.Core.LocalAi.Voice.NarrationBuilder.WantsVoice(track) || !Services.NarrationService.Ready(paths)) return (track, 0);
         var overlay = AiCommentaryProgressOverlayCtl;
         void Status(string text)
         {
@@ -550,46 +609,61 @@ public partial class GranularSpeedEditorWindow
         }
         _aiCommentaryRunning = true;
         if (overlay != null) overlay.IsVisible = true;
+        var voiceProgress = new AiProgressTracker("Speaking the captions on this PC");
+        voiceProgress.Plan(new[]
+        {
+            new AiProgressStage("voice", "Speaking the captions on this PC", Math.Max(5, (track.Lines?.Count ?? 1) * 1.5)),
+            new AiProgressStage("shorten", "Asking the AI for shorter words", AiRequestTiming.TypicalSeconds(vendor) + 3),
+            new AiProgressStage("revoice", "Speaking the shorter lines", 8),
+        });
+        voiceProgress.Enter("voice");
+        var voicePanel = this.FindNameScope()?.Find("AiCommentaryProgressPanel") as Controls.AiProgressPanel;
+        voicePanel?.Track(voiceProgress);
         try
         {
             var timeline = OutTimeline();
             var clipTrack = ClipRelativeCaptions(track)!;
             Status("AI Voice: speaking the captions on your graphics card…");
             var build = await Services.NarrationService.BuildAsync(paths, clipTrack, timeline, ct);
-            if (build == null) return track;
+            if (build == null) return (track, 0);
+            int silent = build.Lines.Count - build.Spoken;
             var tooLong = Services.VoiceLineShortener.Pick(clipTrack, build, timeline);
             if (tooLong.Count == 0)
             {
                 RuntimeLog.Info("LocalVoice", $"{VoiceFitTag}: all {build.Spoken} spoken line(s) fit their moment.");
-                return track;
+                return (track, silent);
             }
             Status($"AI Voice: {tooLong.Count} line(s) are too long to say in time — asking the AI for shorter words…");
+            voiceProgress.Enter("shorten");
             using var usage = AiUsageMeter.BeginTask("AI Voice shorter lines", vendor);
             try
             {
-                var shorter = await Services.VoiceLineShortener.ShortenAsync(vendor, apiKey, model, track.Language, tooLong, log, ct);
+                var shorter = await Services.VoiceLineShortener.ShortenAsync(vendor, apiKey, model, track.Language, tooLong, log, ct,
+                    track.Profile ?? CommentaryProfiles.Fallback);
                 RuntimeLog.Info("AiUsage", $"AI Voice shorter lines: {usage.PlainSummary()}");
-                if (shorter.Count == 0) return track;
+                if (shorter.Count == 0) return (track, silent);
                 var fitted = Services.VoiceLineShortener.Apply(track, shorter);
                 Status("AI Voice: speaking the shorter lines…");
-                await Services.NarrationService.BuildAsync(paths, ClipRelativeCaptions(fitted)!, timeline, ct);
-                RuntimeLog.Info("LocalVoice", $"{VoiceFitTag}: {shorter.Count} of {tooLong.Count} too-long line(s) rewritten shorter; the rest fade out before the next line.");
-                return fitted;
+                voiceProgress.Enter("revoice");
+                var rebuilt = await Services.NarrationService.BuildAsync(paths, ClipRelativeCaptions(fitted)!, timeline, ct);
+                RuntimeLog.Info("LocalVoice", $"{VoiceFitTag}: {shorter.Count} of {tooLong.Count} too-long line(s) rewritten shorter.");
+                return (fitted, rebuilt == null ? silent : rebuilt.Lines.Count - rebuilt.Spoken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                RuntimeLog.Warn("LocalVoice", $"{VoiceFitTag}: the AI could not shorten the long lines ({ex.Message}); they fade out before the next line.");
-                return track;
+                RuntimeLog.Warn("LocalVoice", $"{VoiceFitTag}: the AI could not shorten the long lines ({ex.Message}).");
+                return (track, silent);
             }
         }
         finally
         {
             _aiCommentaryRunning = false;
+            voicePanel?.Track(null);
             if (overlay != null) overlay.IsVisible = false;
         }
     }
 
-    private void BeginAiCommentaryPreview(CaptionTrack candidate, double playbackStartSec)
+    private void BeginAiCommentaryPreview(CaptionTrack candidate, double playbackStartSec, bool openReview = false)
     {
         _aiCommentaryOriginalTrack = _edit.CaptionTrack;
         _aiCommentaryCandidateTrack = candidate;
@@ -607,12 +681,14 @@ public partial class GranularSpeedEditorWindow
             _videoHost.IpcClient.SetPropertyAsync("pause", "no").Forget();
         }
 
-        Notify("AI Commentary ready — review captions in preview, then ACCEPT & APPLY or DISCARD.");
+        Notify("AI Commentary ready — check each line in the list, then KEEP or throw them away.");
+        if (openReview) Avalonia.Threading.Dispatcher.UIThread.Post(OpenCaptionReview);
     }
 
     private void EndAiCommentaryPreview(bool accept)
     {
         if (!_isAiCommentaryPreviewing) return;
+        CloseCaptionReview();
         _isAiCommentaryPreviewing = false;
         UpdateApplyButtonForCommentary();
         RuntimeLog.Info("AiCommentary", accept

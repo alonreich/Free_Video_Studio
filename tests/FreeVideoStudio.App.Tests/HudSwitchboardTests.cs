@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -191,5 +191,82 @@ public sealed class HudSwitchboardTests : IAsyncLifetime
         Assert.Equal("RememberLast:0", merged["p|b"]);
         Assert.Equal("AlwaysOn:1", merged["p|c"]);
         Assert.Null(SettingsViewModel.MergeHudDefaults(null, merged));
+    }
+
+    [AvaloniaFact]
+    public void TeammatesAuto_FoundTurnsOn_SoloTurnsOff_UnsureKeepsDefault()
+    {
+        var recorded = new List<(string, string, bool)>();
+        var vm = Vm(recorded);
+        vm.ReloadHudToggles("Fortnite", resetToDefaults: true);
+        Assert.True(vm.ApplyTeammateAutoResult(TeammatePresence.Found));
+        Assert.True(vm.FindHudToggle("team")!.IsOn);
+        Assert.True(vm.IsTeammates);
+        Assert.Equal(MainViewModel.TeamAutoFoundHint, vm.FindHudToggle("team")!.Hint);
+        Assert.Empty(recorded);
+
+        vm.ReloadHudToggles("Fortnite", resetToDefaults: true);
+        Assert.True(vm.ApplyTeammateAutoResult(TeammatePresence.Solo));
+        Assert.False(vm.FindHudToggle("team")!.IsOn);
+        Assert.Equal(MainViewModel.TeamAutoSoloHint, vm.FindHudToggle("team")!.Hint);
+
+        vm.ReloadHudToggles("Fortnite", resetToDefaults: true);
+        Assert.False(vm.ApplyTeammateAutoResult(TeammatePresence.Unsure));
+        Assert.False(vm.FindHudToggle("team")!.IsOn);
+        Assert.Equal(MainViewModel.TeamAutoUnsureHint, vm.FindHudToggle("team")!.Hint);
+    }
+
+    [AvaloniaFact]
+    public void TeammatesAuto_NeverOverridesTheUsersFlipOrASavedProject()
+    {
+        var vm = Vm();
+        vm.ReloadHudToggles("Fortnite", resetToDefaults: true);
+        vm.FindHudToggle("team")!.IsOn = true;
+        Assert.False(vm.ApplyTeammateAutoResult(TeammatePresence.Solo));
+        Assert.True(vm.FindHudToggle("team")!.IsOn);
+        Assert.False(vm.FindHudToggle("team")!.HasHint);
+
+        vm.ReloadHudToggles("Fortnite", resetToDefaults: true);
+        Assert.False(vm.TeamAutoLocked);
+        vm.ApplyHudToggleState(new Dictionary<string, bool> { ["team"] = false });
+        Assert.False(vm.ApplyTeammateAutoResult(TeammatePresence.Found));
+        Assert.False(vm.FindHudToggle("team")!.IsOn);
+    }
+
+    [AvaloniaFact]
+    public void TeammatesAuto_SkipsProfilesWithoutATeamBox()
+    {
+        var vm = Vm();
+        vm.ReloadHudToggles("Cooking", resetToDefaults: true);
+        Assert.False(vm.ApplyTeammateAutoResult(TeammatePresence.Found));
+    }
+
+    [AvaloniaFact]
+    public void TeammatesAuto_SettingsRowOffersAuto_OnlyForTheTeamRow()
+    {
+        var d = new DefaultValues();
+        Assert.True(d.TeammatesAuto);
+        var team = new HudElementDefaultRow(d, "Fortnite", "team", "Teammates");
+        var loot = new HudElementDefaultRow(d, "Fortnite", "loot", "Loot");
+        Assert.Equal(4, team.Behaviors.Count);
+        Assert.Equal(3, loot.Behaviors.Count);
+        Assert.Equal(HudElementDefaultRow.AutoIndex, team.BehaviorIndex);
+        team.BehaviorIndex = 0;
+        Assert.False(d.TeammatesAuto);
+        Assert.Equal(CheckboxDefaultBehavior.AlwaysOn, d.HudBehavior("Fortnite", "team"));
+        team.BehaviorIndex = HudElementDefaultRow.AutoIndex;
+        Assert.True(d.TeammatesAuto);
+        loot.BehaviorIndex = HudElementDefaultRow.AutoIndex;
+        Assert.Equal(CheckboxDefaultBehavior.AlwaysOn, d.HudBehavior("Fortnite", "loot"));
+    }
+
+    [Fact]
+    public void TeammatesAuto_ReadsTheTeamBoxFromTheProfile()
+    {
+        var box = MainWindow.TeamSourceBox(CropConfigDefaults.Create(), "1920x1080");
+        Assert.NotNull(box);
+        Assert.True(box!.Value.Width > 2 && box.Value.Height > 2);
+        Assert.True(box.Value.X < 400 && box.Value.Y > 600);
+        Assert.Null(MainWindow.TeamSourceBox(CropConfigDefaults.CreateNoMask(), "1920x1080"));
     }
 }

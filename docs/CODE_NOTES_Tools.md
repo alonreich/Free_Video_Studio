@@ -3162,3 +3162,25 @@ RETIRED MEMEMUSIC_02 — Speed Editor memes no longer trigger a music question; 
 ### near SyncCameraViewToGame — SETZOOMONE_01, SETZOOMOUT_01 (line 868)
 
 RETIRED SETZOOMONE_01 — the Zoom strength slider left Settings; the Speed Editor picker's How close? slider sets and remembers it (SETZOOMOUT_01)
+
+---
+
+Added 2026-12-11 by `developer_tools/Find_and_Remove_Comments.cmd`.
+
+## build/sentinels.txt
+
+### near AiZoomCloudConsentVendor — AIPROFILE_ONE_01, AICOMMPROFILE_01 (line 651)
+
+RETIRED AIPROFILE_ONE_01 — the commentary game-type combo shared with Smart Zoom was replaced by its own saved commentary profile, AICOMMPROFILE_01 (2026-12-08)
+
+### near LevelNames — ONBOARD_01 (line 689)
+
+RETIRED ONBOARD_01=AGENTS.md — owner rewrote AGENTS.md on 2026-12-06 without the tag (deliberate); ONBOARD_01 stays bound to docs/README.md
+
+### near RenderZoomGuides — ZOOMSNAP_01, ZOOMSNAP_02 (line 1152)
+
+RETIRED ZOOMSNAP_01 — the centre-only pull (CenterSnapPx) was superseded by edge-and-centre snapping, ZOOMSNAP_02
+
+### near SmartZoomWindows_OpenAtNinetyPercentOfTheOwner_AndRememberTheirSize — LOCALAIASK_01, AIAUDIT_13 (line 1243)
+
+RETIRED LOCALAIASK_01 test — "How should AI work?" no longer downloads; the PC AI downloads when AI Zoom first needs it (AIAUDIT_13 #4); the EnsurePackAsync line stays

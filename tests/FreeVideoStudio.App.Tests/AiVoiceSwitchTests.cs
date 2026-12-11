@@ -12,7 +12,7 @@ namespace FreeVideoStudio.App.Tests;
 public sealed class AiVoiceSwitchTests
 {
     private static AiCommentaryOptionsViewModel Vm(bool offered, string lastVoice = "")
-        => AiCommentaryOptionsViewModel.FromSettings(new AppSettings { AiCommentaryLastVoice = lastVoice }, false, null, AiGameProfile.ThirdPerson, offered);
+        => AiCommentaryOptionsViewModel.FromSettings(new AppSettings { AiCommentaryLastVoice = lastVoice }, false, null, CommentaryProfile.OtherGame, offered);
 
     [Fact]
     public void NotOffered_TheSwitchIsHidden_AndTheResultIsCaptionsOnly()
@@ -52,7 +52,7 @@ public sealed class AiVoiceSwitchTests
     {
         Assert.Equal(["English"], AiCommentaryOptionsViewModel.Languages);
         var vm = AiCommentaryOptionsViewModel.FromSettings(new AppSettings { AiCommentaryLastLanguage = language, AiCommentaryLastVoice = "Female" },
-            false, null, AiGameProfile.ThirdPerson, voiceOffered: true);
+            false, null, CommentaryProfile.OtherGame, voiceOffered: true);
         Assert.Equal("English", vm.Language);
         vm.Language = language;
         Assert.Equal("English", vm.Language);

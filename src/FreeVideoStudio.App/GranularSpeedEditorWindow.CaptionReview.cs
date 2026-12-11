@@ -1,0 +1,93 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using FreeVideoStudio.App.Controls;
+using FreeVideoStudio.App.Infrastructure;
+using FreeVideoStudio.App.Services;
+using FreeVideoStudio.Core.Infrastructure;
+using FreeVideoStudio.Core.Media;
+using FreeVideoStudio.Core.Abstractions;
+
+namespace FreeVideoStudio.App;
+
+public partial class GranularSpeedEditorWindow : ICaptionReviewHost
+{
+    internal const string CaptionReviewTag = CaptionReviewEdits.Tag;
+    private AiCaptionReviewWindow? _captionReview;
+
+    private void OpenCaptionReview()
+    {
+        if (!_isAiCommentaryPreviewing || _aiCommentaryCandidateTrack is not { } candidate) return;
+        if (_captionReview != null) { _captionReview.Activate(); return; }
+        var review = new AiCaptionReviewWindow(this, candidate);
+        review.Closed += (_, _) => { if (ReferenceEquals(_captionReview, review)) _captionReview = null; };
+        _captionReview = review;
+        RuntimeLog.Info("AiCommentary", $"{CaptionReviewTag}: opened the caption review list with {candidate.Lines?.Count ?? 0} line(s).");
+        review.Show(this);
+    }
+
+    private void CloseCaptionReview()
+    {
+        var review = _captionReview;
+        _captionReview = null;
+        review?.CloseFromHost();
+    }
+
+    (double Min, double Max) ICaptionReviewHost.ReviewBounds => CaptionTimeBounds();
+
+    double ICaptionReviewHost.ReviewPlayheadSec => (_edit.TrimStartMs + _playheadMs) / 1000.0;
+
+    void ICaptionReviewHost.ReviewPlayFrom(double sec)
+    {
+        SetPlayheadFromScrub(Math.Max(0, sec * 1000.0 - _edit.TrimStartMs));
+        _videoHost?.IpcClient?.SetPropertyAsync("pause", "no").Forget();
+    }
+
+    void ICaptionReviewHost.ReviewPause() => _videoHost?.IpcClient?.SetPropertyAsync("pause", "yes").Forget();
+
+    void ICaptionReviewHost.ReviewPreview(CaptionTrack track)
+    {
+        if (!_isAiCommentaryPreviewing) return;
+        _aiCommentaryCandidateTrack = track;
+        MountPreviewCaptions(track);
+        WantNarrationPreview();
+    }
+
+    async Task<(CaptionTrack Track, string Message)> ICaptionReviewHost.ReviewAskHowToSayAsync(CaptionTrack track, IReadOnlyList<int> lineIds, CancellationToken ct)
+    {
+        var settings = AiProviderSwitch.Store.Current;
+        var config = settings.GetUsageConfig(AiUsage.Commentary);
+        if (!AiAccountFix.IsUsable(settings, config.Vendor))
+            return (track, "No AI is connected, so the voice guesses how to say your new words.");
+        var lines = CaptionReviewEdits.Lines(track).Where(l => lineIds.Contains(l.Id)).ToList();
+        string model = settings.GetEffectiveModel(AiUsage.Commentary);
+        using var usage = AiUsageMeter.BeginTask("AI Voice: how to say edited lines", config.Vendor);
+        try
+        {
+            var hints = await VoicePronunciationHints.AskAsync(config.Vendor, settings.GetApiKey(config.Vendor), model, lines,
+                m => RuntimeLog.Info("AiCommentary", m), ct);
+            int count = hints.Values.Sum(h => h.Count);
+            return (CaptionReviewEdits.ApplyPronunciations(track, hints),
+                $"The AI checked {lines.Count} line(s) and gave {count} hint(s) for hard words. {usage.PlainSummary()}");
+        }
+        catch (OperationCanceledException)
+        {
+            return (track, "Stopped. The voice guesses how to say your new words.");
+        }
+        catch (Exception ex)
+        {
+            RuntimeLog.Warn("LocalVoice", $"{VoicePronunciationHints.Tag}: {ex.Message}");
+            return (track, $"Could not reach the AI ({UserFacingError.Describe(ex)}). Your words are kept; the voice guesses how to say them.");
+        }
+    }
+
+    void ICaptionReviewHost.ReviewFinish(bool accept, CaptionTrack track)
+    {
+        if (!_isAiCommentaryPreviewing) return;
+        _captionReview = null;
+        _aiCommentaryCandidateTrack = track;
+        EndAiCommentaryPreview(accept && track.Lines is { Count: > 0 });
+    }
+}

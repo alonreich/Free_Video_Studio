@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:FreeVideoStudio.App.ViewModels"
+        xmlns:local="clr-namespace:FreeVideoStudio.App.Controls"
         x:Class="FreeVideoStudio.App.Controls.AiCommentaryDialogWindow"
         x:DataType="vm:AiCommentaryOptionsViewModel" x:CompileBindings="True"
         Title="AI Commentary Captions — AI Generation"
@@ -20,12 +21,13 @@
 
                 <StackPanel Grid.Row="1" Margin="24,14,24,10" Spacing="6">
                     <TextBlock Text="Generate AI Commentary Captions" FontSize="{DynamicResource AppFontSize18}" FontWeight="Bold" Foreground="{DynamicResource AppTextPrimaryBrush}"/>
-                    <TextBlock Text="Adds written captions. Does not create a voice. Pick a style and placement; everything else is under Advanced."
+                    <TextBlock Text="{Binding IntroText}"
                                Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize12}" TextWrapping="Wrap"/>
                     <Border Background="{DynamicResource AppSurfaceSubtleBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,7">
                         <TextBlock Name="ProviderCapabilityNoteText" Text="{Binding ProviderCapabilityNote}"
                                    Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="{DynamicResource AppFontSize11}" TextWrapping="Wrap"/>
                     </Border>
+                    <local:AiChooserButton Name="CommentaryAiChooserBtn"/>
                 </StackPanel>
 
                 <ScrollViewer Grid.Row="2" Margin="24,0,24,10" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -33,7 +35,29 @@
 
                         <Border Background="{DynamicResource AppSurfaceSubtleBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14">
                             <StackPanel Spacing="10">
-                                <TextBlock Text="STYLE" FontSize="{DynamicResource AppFontSize11}" FontWeight="Bold" Foreground="{DynamicResource AppAccentBrush}" LetterSpacing="1"/>
+                                <TextBlock Text="WHAT IS THIS VIDEO?" FontSize="{DynamicResource AppFontSize11}" FontWeight="Bold" Foreground="{DynamicResource AppAccentBrush}" LetterSpacing="1"/>
+                                <Grid ColumnDefinitions="*, *, *">
+                                    <RadioButton Grid.Column="0" GroupName="CommentaryProfile" Margin="0,0,8,0" IsChecked="{Binding IsFortnite}" AutomationProperties.Name="Fortnite video">
+                                        <StackPanel Spacing="2">
+                                            <TextBlock Text="🎮 Fortnite" FontWeight="Bold" Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="{DynamicResource AppFontSize12}"/>
+                                            <TextBlock Text="Uses Fortnite words like storm and shield" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize10}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton Grid.Column="1" GroupName="CommentaryProfile" Margin="4,0,4,0" IsChecked="{Binding IsOtherGame}" AutomationProperties.Name="Other game video">
+                                        <StackPanel Spacing="2">
+                                            <TextBlock Text="🕹 Other game" FontWeight="Bold" Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="{DynamicResource AppFontSize12}"/>
+                                            <TextBlock Text="Any game; no Fortnite words" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize10}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton Grid.Column="2" GroupName="CommentaryProfile" Margin="8,0,0,0" IsChecked="{Binding IsEveryday}" AutomationProperties.Name="Everyday video">
+                                        <StackPanel Spacing="2">
+                                            <TextBlock Text="📷 Everyday video" FontWeight="Bold" Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="{DynamicResource AppFontSize12}"/>
+                                            <TextBlock Text="Not a game: says what can be seen" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize10}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                </Grid>
+                                <TextBlock Text="Saved with this video. It does not change AI Zoom." Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize10}"/>
+                                <TextBlock Text="STYLE" Margin="0,6,0,0" FontSize="{DynamicResource AppFontSize11}" FontWeight="Bold" Foreground="{DynamicResource AppAccentBrush}" LetterSpacing="1"/>
                                 <Grid RowDefinitions="Auto, Auto" ColumnDefinitions="*, *">
                                     <RadioButton Grid.Row="0" Grid.Column="0" GroupName="CommentaryStyle" Margin="0,0,8,6" IsChecked="{Binding IsHypeStreamer}"
                                                  AutomationProperties.Name="Hype Streamer style">
@@ -198,10 +222,7 @@
 
                                 <Border Background="{DynamicResource AppSurfaceSubtleBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14">
                                     <StackPanel Spacing="8">
-                                        <TextBlock Text="GAME TYPE" FontSize="{DynamicResource AppFontSize11}" FontWeight="Bold" Foreground="{DynamicResource AppAccentBrush}" LetterSpacing="1"/>
-                                        <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:AiCommentaryOptionsViewModel.GameTypes}"
-                                                  SelectedIndex="{Binding GameTypeIndex}" AutomationProperties.Name="Game type"/>
-                                        <TextBlock Text="EXTRA NOTES FOR THE AI" FontSize="{DynamicResource AppFontSize11}" FontWeight="Bold" Foreground="{DynamicResource AppTextMutedBrush}" LetterSpacing="1" Margin="0,6,0,0"/>
+                                        <TextBlock Text="EXTRA NOTES FOR THE AI" FontSize="{DynamicResource AppFontSize11}" FontWeight="Bold" Foreground="{DynamicResource AppTextMutedBrush}" LetterSpacing="1"/>
                                         <TextBox Text="{Binding Notes}" Watermark="e.g. 'Call me Coach', 'Celebrate goals loudly', 'Focus on sniper shots'..." Height="54" TextWrapping="Wrap" AcceptsReturn="True"/>
                                     </StackPanel>
                                 </Border>

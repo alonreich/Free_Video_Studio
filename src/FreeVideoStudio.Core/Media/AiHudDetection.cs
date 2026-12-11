@@ -55,6 +55,8 @@ public sealed record AiHudDetectionResult(AiHudOutcome Outcome, IReadOnlyList<Ai
 {
     public string? UserMessage { get; init; }
 
+    public bool Reused { get; init; }
+
     public static AiHudDetectionResult Failed(AiHudOutcome outcome, string? detail)
         => new(outcome, Array.Empty<AiHudCandidate>(), detail);
 }

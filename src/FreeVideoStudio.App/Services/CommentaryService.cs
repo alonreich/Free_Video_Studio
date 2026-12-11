@@ -19,7 +19,7 @@ public sealed record CommentaryRequest(
     AiVendor Vendor,
     string? Model,
     CaptionTone Tone = CaptionTone.Hype,
-    AiGameProfile Profile = AiGameProfile.ThirdPerson,
+    CommentaryProfile Profile = CommentaryProfile.OtherGame,
     string Language = "en",
     CaptionStyle Style = CaptionStyle.Karaoke,
     CaptionPosition Position = CaptionPosition.BottomContent,
@@ -33,7 +33,11 @@ public sealed record CommentaryRequest(
     CaptionLook Look = CaptionLook.Outline,
     CaptionSize Size = CaptionSize.Medium,
     int Parallelism = CommentaryService.MaxParallelParts,
-    bool ForVoice = false)
+    bool ForVoice = false,
+    IReadOnlyList<CommentaryPiece>? Pieces = null,
+    bool StoryFirst = true,
+    CommentaryExamine? Examine = null,
+    IReadOnlyList<string>? OtherLines = null)
 {
     public CommentaryPersonality EffectivePersonality =>
         (Personality ?? CommentaryPersonality.FromPreset(CommentaryPersonality.PresetForTone(Tone))).Normalized();
@@ -41,7 +45,7 @@ public sealed record CommentaryRequest(
     public CaptionTone EffectiveTone => Personality?.Normalized().DominantTone ?? Tone;
 }
 
-public sealed record CommentaryResult(CaptionTrack Track, int FailedChunks, int TotalChunks);
+public sealed record CommentaryResult(CaptionTrack Track, int FailedChunks, int TotalChunks, string? ContextNote = null);
 
 public sealed class CommentaryCancelledException : OperationCanceledException
 {
@@ -84,8 +88,20 @@ public static class CommentaryService
     public const double OpenAiPartSec = 20.0;
     public const int EarlierLinesInPrompt = 6;
 
+    public const string PlanSpeedTag = "AIPLANSPEED_01";
+    public const double ClaudePlanPartSec = 20.0;
+    public const double ClaudePlanStillsPerSecond = 1.0;
+    public const double DefaultStillsPerSecond = 2.0;
+
+    internal static Func<AiVendor, bool>? ViaPlanOverride { get; set; }
+
+    public static bool ViaPlan(AiVendor vendor) => ViaPlanOverride?.Invoke(vendor) ?? AiProviderSwitch.Store.Current.UsesSubscription(vendor);
+
+    public static double StillsPerSecondFor(AiVendor vendor) => vendor == AiVendor.Anthropic && ViaPlan(vendor) ? ClaudePlanStillsPerSecond : DefaultStillsPerSecond;
+
     public static double PartSecFor(AiVendor vendor) => vendor switch
     {
+        AiVendor.Anthropic when ViaPlan(vendor) => ClaudePlanPartSec,
         AiVendor.Anthropic => ClaudePartSec,
         AiVendor.OpenAI => OpenAiPartSec,
         _ => GeminiPartSec,
@@ -180,210 +196,366 @@ public static class CommentaryService
         ArgumentNullException.ThrowIfNull(request);
         if (string.IsNullOrWhiteSpace(request.VideoPath) || !File.Exists(request.VideoPath))
             throw new ArgumentException("Video file does not exist", nameof(request));
+        if (request.Pieces is { } pieces && pieces.Any(p => string.IsNullOrWhiteSpace(p.Path) || !File.Exists(p.Path)))
+            throw new ArgumentException("A joined video file does not exist", nameof(request));
 
         if (request.DurationSec <= 0.1)
-            return new CommentaryResult(new CaptionTrack(request.Style, request.Position, request.EffectiveTone, request.Language, Array.Empty<CaptionLine>(), request.Look, request.Size), 0, 0);
+            return new CommentaryResult(new CaptionTrack(request.Style, request.Position, request.EffectiveTone, request.Language, Array.Empty<CaptionLine>(), request.Look, request.Size, Profile: request.Profile), 0, 0);
 
         IAiVisionProvider provider = request.Provider ?? AiVisionProviders.Get(request.Vendor);
-        string effectiveModel = request.Vendor switch
-        {
-            AiVendor.Anthropic => ClaudeProvider.ResolveModel(request.Model),
-            AiVendor.OpenAI => OpenAiProvider.ResolveModel(request.Model),
-            _ => GeminiClient.ResolveModel(request.Model),
-        };
+        string effectiveModel = EffectiveModel(request.Vendor, request.Model);
 
-        var chunks = PlanChunksFor(request.Vendor, request.DurationSec);
+        var plannedParts = CommentaryStoryBuilder.PlanParts(request);
+        var chunks = plannedParts.Select(p => (p.Start, p.End)).ToList();
         CommentaryPersonality personality = request.EffectivePersonality;
         var rawLines = new List<CaptionLine>();
+        var rawCandidates = new List<MomentCandidate>();
+        var partSound = new SoundEvidence?[chunks.Count];
         int lineIdCounter = 1;
         int failed = 0;
         string vendorName = request.Vendor switch { AiVendor.Anthropic => "Claude", AiVendor.OpenAI => "OpenAI", _ => "Gemini" };
 
+        CommentaryStory? story = null;
+        string? contextNote = null;
+        var examine = CommentaryStoryBuilder.ExamineOf(request);
+        double storyShift = request.StartSec - examine.StartSec;
+
         CommentaryResult Finish()
         {
-            var deduplicated = DeduplicateLines(rawLines);
+            var meta = rawCandidates.ToDictionary(c => c.Line.Id);
+            var candidates = (request.RewriteOf == null ? DeduplicateLines(rawLines) : rawLines.ToList())
+                .Select(l => meta.TryGetValue(l.Id, out var m) ? m with { Line = l } : new MomentCandidate(l, l.SourceStartSec, MomentKind.Unspecified))
+                .ToList();
+            var context = EditorialContextFor(request, personality, story, examine.StartSec, SoundEvidence.Combine(partSound.Where(e => e != null)!));
+            var decision = request.RewriteOf == null
+                ? CommentaryEditorial.Decide(candidates, context, personality.Chattiness)
+                : CommentaryEditorial.PickRewrite(candidates, context);
+            LogDecision(decision, context, meta, consoleLog);
+            foreach (var merged in rawLines.Where(l => candidates.All(c => c.Line.Id != l.Id)))
+                consoleLog?.Invoke(FormattableString.Invariant($"Commentary: left out \"{merged.Text}\" (proposed {merged.SourceStartSec:0.00}-{merged.SourceEndSec:0.00} s source): it overlaps another suggested line the AI was at least as sure about."));
+            string? note = contextNote;
+            if (partSound.Any(e => e?.Source == SoundEvidenceSource.Unknown) && decision.Kept.Count > 0)
+            {
+                note = note == null ? CommentarySound.UnknownSoundNote : note + " " + CommentarySound.UnknownSoundNote;
+                consoleLog?.Invoke($"Commentary: {CommentarySound.UnknownSoundNote} ({CommentarySound.Tag}).");
+            }
+            var deduplicated = decision.Lines;
             var readable = EnsureReadableOnScreen(deduplicated, request.Timeline, request.TimelineOffsetSec, request.StartSec, request.StartSec + request.DurationSec,
                 personality.MinReadableSec);
             var finalLines = new List<CaptionLine>(readable.Count);
             foreach (var l in readable)
                 finalLines.Add(l with { Words = CaptionTimeline.DistributeWords(l.Text, l.SourceStartSec, l.SourceEndSec) });
             return new CommentaryResult(
-                new CaptionTrack(request.Style, request.Position, request.EffectiveTone, request.Language, finalLines, request.Look, request.Size),
+                new CaptionTrack(request.Style, request.Position, request.EffectiveTone, request.Language, finalLines, request.Look, request.Size, Profile: request.Profile),
                 failed,
-                chunks.Count);
+                chunks.Count,
+                note);
         }
 
         var partLines = new List<CaptionLine>?[chunks.Count];
+        var partMoments = new List<MomentCandidate>?[chunks.Count];
+        bool hears = AiVisionProviders.WatchesVideoWithAudio(request.Vendor);
         var sentPart = new bool[chunks.Count];
         int width = Math.Clamp(request.Parallelism, 1, MaxParallelParts);
         using var lanes = new SemaphoreSlim(width, width);
         using var askLane = new SemaphoreSlim(1, 1);
         using var stopAll = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        int lanesReduced = 0;
-        int partsDone = 0;
-
-        async Task RunPartAsync(int i)
+        using var prefetchStop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var prefetchLane = new SemaphoreSlim(CommentaryEvidence.PrefetchLanes, CommentaryEvidence.PrefetchLanes);
+        var prefetch = new Task?[chunks.Count];
+        int prefetchStarted = 0;
+        void StartPrefetch()
         {
-            var ct = stopAll.Token;
-            await lanes.WaitAsync(ct).ConfigureAwait(false);
-            bool releaseLane = true;
-            try
-            {
-                ct.ThrowIfCancellationRequested();
-                var chunk = chunks[i];
-                double chunkStartSec = request.StartSec + chunk.Start;
-                double chunkEndSec = request.StartSec + chunk.End;
-                double chunkDurSec = chunk.End - chunk.Start;
-
-                var cuts = CutSpansInPart(request.Timeline, request.TimelineOffsetSec, chunkStartSec, chunkEndSec);
-                if (cuts.Sum(c => c.End - c.Start) >= chunkDurSec - 0.05)
-                {
-                    consoleLog?.Invoke($"Commentary: part {i + 1} of {chunks.Count} is cut from the finished video — nothing sent.");
-                    return;
-                }
-                sentPart[i] = true;
-
-                string statusMsg = $"Writing captions · part {i + 1} of {chunks.Count} ({chunk.Start:0.0}s – {chunk.End:0.0}s)…";
-                progress?.Report(statusMsg);
-                consoleLog?.Invoke($"Commentary: {statusMsg}");
-
-                string prompt = AiCommentaryPrompts.BuildPrompt(personality, request.Profile, request.Language, request.CustomNotes,
-                    DescribePlayback(request.Timeline, request.TimelineOffsetSec, chunkStartSec, chunkEndSec),
-                    canHearAudio: AiVisionProviders.WatchesVideoWithAudio(request.Vendor),
-                    killTimesInPart: KillTimesForPart(request.KillTimesSec, chunkStartSec, chunkEndSec),
-                    rewriteOf: request.RewriteOf,
-                    storyNotes: StoryNotes(i, chunks, request.DurationSec, EarlierLines(partLines, i)),
-                    forVoice: request.ForVoice);
-
-                string partTag = chunks.Count > 1 ? $"part {i + 1} of {chunks.Count} · " : string.Empty;
-                progress?.Report($"Writing captions · {partTag}preparing {chunkDurSec:0} s of video on this PC…");
-                PartMedia media = await PreparePartMediaAsync(request, chunkStartSec, chunkDurSec, cuts, consoleLog, ct).ConfigureAwait(false);
-                progress?.Report($"Writing captions · {partTag}{vendorName} is watching it and writing lines…");
-                Action<string> partLog = m =>
-                {
-                    consoleLog?.Invoke(m);
-                    if (PlainWaitNotice(m) is { } wait) progress?.Report($"Writing captions · {partTag}{wait}");
-                };
-
-                List<CaptionLine>? chunkLines = null;
-                for (int attempt = 0; ; attempt++)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    AiProviderException failure;
-                    try
-                    {
-                        string responseJson = await SendPartAsync(request, provider, apiKey, effectiveModel, prompt, media, partLog, ct).ConfigureAwait(false);
-                        int localId = 1;
-                        if (TryParseCommentaryResponse(responseJson, chunkStartSec, chunkEndSec, ref localId, out var parsed))
-                        {
-                            chunkLines = parsed;
-                            break;
-                        }
-                        RuntimeLog.Warn("AiCommentary", AiDiagnostics.Tag + FreeVideoStudio.Core.Diagnostics.SecretRedactor.RedactSecrets(
-                            $"Part {i + 1} returned unusable JSON ({responseJson.Length} chars). Prompt excerpt: {GeminiClient.Truncate(prompt, 300)} | Raw response: {GeminiClient.Truncate(responseJson, 800)}"));
-                        failure = new AiProviderException(request.Vendor, AiProviderErrorKind.MalformedResponse,
-                            $"{vendorName}'s answer for this part could not be used.");
-                    }
-                    catch (AiProviderException ex) when (IsPartLevelFailure(ex))
-                    {
-                        failure = ex;
-                    }
-
-                    if (failure.Kind == AiProviderErrorKind.RateLimited && width > 1 && Interlocked.Exchange(ref lanesReduced, 1) == 0)
-                    {
-                        releaseLane = false;
-                        consoleLog?.Invoke("Commentary: the AI company asked to slow down — sending one part at a time from now on.");
-                    }
-                    if (attempt == 0 && AiAnswerGuard.IsFeatureRetryable(failure))
-                    {
-                        consoleLog?.Invoke($"Commentary: part {i + 1} failed ({failure.Message}) — retrying once.");
-                        continue;
-                    }
-                    consoleLog?.Invoke($"Commentary: part {i + 1} failed ({failure.Message}).");
-                    AiPartFailureChoice choice;
-                    await askLane.WaitAsync(ct).ConfigureAwait(false);
-                    try
-                    {
-                        choice = onPartFailed == null
-                            ? AiPartFailureChoice.Skip
-                            : await onPartFailed(i + 1, chunks.Count, failure).ConfigureAwait(false);
-                    }
-                    finally { askLane.Release(); }
-                    if (choice == AiPartFailureChoice.Retry) continue;
-                    if (choice == AiPartFailureChoice.Stop) throw failure;
-                    break;
-                }
-
-                if (chunkLines == null) return;
-                if (personality.Tactical >= CommentaryPersonality.LongLinesFromTactical)
-                {
-                    int before = chunkLines.Count;
-                    chunkLines = chunkLines.Where(l => l.Confidence >= TacticalMinConfidence).ToList();
-                    if (chunkLines.Count < before)
-                        consoleLog?.Invoke($"Commentary: part {i + 1}: {before - chunkLines.Count} unsure line(s) left out (TACTICAL_01).");
-                }
-                consoleLog?.Invoke($"Commentary: part {i + 1} yielded {chunkLines.Count} line(s).");
-                partLines[i] = chunkLines;
-                int done = Interlocked.Increment(ref partsDone);
-                progress?.Report($"Writing captions · {done} of {chunks.Count} parts done…");
-            }
-            finally
-            {
-                if (releaseLane) lanes.Release();
-            }
-        }
-
-        void Collect()
-        {
-            rawLines.Clear();
-            failed = 0;
-            lineIdCounter = 1;
+            if (!CommentaryEvidence.Enabled || Interlocked.Exchange(ref prefetchStarted, 1) == 1) return;
             for (int i = 0; i < chunks.Count; i++)
             {
-                if (partLines[i] is { } lines)
-                    foreach (var l in lines) rawLines.Add(l with { Id = lineIdCounter++ });
-                else if (sentPart[i]) failed++;
+                double a = request.StartSec + chunks[i].Start, b = request.StartSec + chunks[i].End, dur = chunks[i].End - chunks[i].Start;
+                if (CutSpansInPart(request.Timeline, request.TimelineOffsetSec, a, b).Sum(c => c.End - c.Start) >= dur - 0.05) continue;
+                var part = plannedParts[i];
+                prefetch[i] = Task.Run(() => PrefetchPartAsync(request, part.Path, part.SourceStartSec, dur, hears, prefetchLane, prefetchStop.Token));
             }
+            RuntimeLog.Info("AiCommentary", $"{CommentaryEvidence.Tag}: preparing {prefetch.Count(t => t != null)} part(s) on this PC while the AI works.");
         }
-
-        var partTasks = new Task[chunks.Count];
-        for (int i = 0; i < chunks.Count; i++)
-        {
-            int index = i;
-            partTasks[i] = Task.Run(async () =>
-            {
-                try { await RunPartAsync(index).ConfigureAwait(false); }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    try { stopAll.Cancel(); } catch (ObjectDisposedException disposed) { RuntimeLog.Swallowed(disposed); }
-                    throw;
-                }
-            });
-        }
+        int lanesReduced = 0;
+        int partsDone = 0;
+        bool examinesMore = CommentaryStoryBuilder.ExaminesMoreThanItWrites(request);
+        bool storyFirst = WillBuildStory(request);
+        bool storyKnown = storyFirst && StoryAlreadyKnown(request, provider.Vendor, effectiveModel);
+        double askSec = Math.Max(TypicalSecondsPerPart, AiRequestTiming.TypicalSeconds(request.Vendor) + 5);
+        AiProgress.Plan(
+            new AiProgressStage("story", $"Looking at the whole edited video ({examine.DurationSec:0} s) to understand its story", storyFirst && !storyKnown ? askSec + 5 : 0),
+            new AiProgressStage("parts", $"Writing captions in {chunks.Count} part{(chunks.Count == 1 ? "" : "s")}", Math.Ceiling(chunks.Count / (double)width) * askSec));
         try
         {
-            await Task.WhenAll(partTasks).ConfigureAwait(false);
-        }
-        catch (Exception) when (FirstRealFailure(partTasks) is { } real)
-        {
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(real).Throw();
-            throw;
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
+            if (storyFirst) AiProgress.Enter("story");
+            if (storyFirst)
+            {
+                story = await BuildStoryAsync(request, provider, apiKey, effectiveModel, progress, consoleLog, cancellationToken, StartPrefetch).ConfigureAwait(false);
+                if (story == null)
+                {
+                    contextNote = ReducedContextNote(examinesMore);
+                    consoleLog?.Invoke($"Commentary: {contextNote}");
+                    progress?.Report(contextNote);
+                    RuntimeLog.Info("AiCommentary", $"{CommentaryStoryBuilder.WholeTag}: no whole-video story; writing from the {(examinesMore ? "selected range" : "parts")} only.");
+                }
+            }
+            StartPrefetch();
+
+            AiProgress.Enter("parts");
+            AiProgress.Units(0, chunks.Count);
+
+            async Task RunPartAsync(int i)
+            {
+                var ct = stopAll.Token;
+                await lanes.WaitAsync(ct).ConfigureAwait(false);
+                bool releaseLane = true;
+                try
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var chunk = chunks[i];
+                    double chunkStartSec = request.StartSec + chunk.Start;
+                    double chunkEndSec = request.StartSec + chunk.End;
+                    double chunkDurSec = chunk.End - chunk.Start;
+
+                    var cuts = CutSpansInPart(request.Timeline, request.TimelineOffsetSec, chunkStartSec, chunkEndSec);
+                    if (cuts.Sum(c => c.End - c.Start) >= chunkDurSec - 0.05)
+                    {
+                        consoleLog?.Invoke($"Commentary: part {i + 1} of {chunks.Count} is cut from the finished video — nothing sent.");
+                        return;
+                    }
+                    sentPart[i] = true;
+
+                    string statusMsg = $"Writing captions · part {i + 1} of {chunks.Count} ({chunk.Start:0.0}s – {chunk.End:0.0}s)…";
+                    progress?.Report(statusMsg);
+                    consoleLog?.Invoke($"Commentary: {statusMsg}");
+
+                    string partTag = chunks.Count > 1 ? $"part {i + 1} of {chunks.Count} · " : string.Empty;
+                    progress?.Report($"Writing captions · {partTag}preparing {chunkDurSec:0} s of video on this PC…");
+                    PartMedia media = await PreparePartMediaAsync(request, plannedParts[i].Path, plannedParts[i].SourceStartSec, chunkDurSec, cuts, consoleLog, ct).ConfigureAwait(false);
+                    string? soundNotes = null;
+                    if (!hears)
+                    {
+                        var measured = CommentarySound.Shift(await SoundAsync(plannedParts[i].Path, plannedParts[i].SourceStartSec, chunkDurSec, ct).ConfigureAwait(false), chunkStartSec);
+                        partSound[i] = measured;
+                        soundNotes = CommentarySound.DescribeForPrompt(measured, chunkStartSec, chunkEndSec);
+                        consoleLog?.Invoke($"Commentary: part {i + 1} sound check on this PC: {measured.Source}, {measured.Protected.Count} stretch(es) of talking or sound to keep clear ({CommentarySound.Tag}).");
+                    }
+
+                    string prompt = AiCommentaryPrompts.BuildPrompt(personality, request.Profile, request.Language, request.CustomNotes,
+                        DescribePlayback(request.Timeline, request.TimelineOffsetSec, chunkStartSec, chunkEndSec),
+                        canHearAudio: hears,
+                        killTimesInPart: KillTimesForPart(request.KillTimesSec, chunkStartSec, chunkEndSec),
+                        rewriteOf: request.RewriteOf,
+                        storyNotes: StoryNotes(i, chunks, request.DurationSec, EarlierLines(partLines, i)) + CommentaryStoryBuilder.Notes(story, chunk.Start + storyShift, chunk.End + storyShift),
+                        forVoice: request.ForVoice,
+                        stillsPerSecond: StillsPerSecondFor(request.Vendor),
+                        soundNotes: soundNotes,
+                        otherLines: request.OtherLines);
+                    progress?.Report($"Writing captions · {partTag}{vendorName} is watching it and writing lines…");
+                    Action<string> partLog = m =>
+                    {
+                        consoleLog?.Invoke(m);
+                        if (PlainWaitNotice(m) is { } wait) progress?.Report($"Writing captions · {partTag}{wait}");
+                    };
+
+                    List<MomentCandidate>? chunkLines = null;
+                    for (int attempt = 0; ; attempt++)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        AiProviderException failure;
+                        try
+                        {
+                            string responseJson = await SendPartAsync(request, provider, apiKey, effectiveModel, prompt, media, partLog, ct).ConfigureAwait(false);
+                            int localId = 1;
+                            if (TryParseCandidates(responseJson, chunkStartSec, chunkEndSec, ref localId, out var parsed, out var heardSounds))
+                            {
+                                chunkLines = parsed;
+                                if (hears) partSound[i] = heardSounds ?? SoundEvidence.Unknown;
+                                break;
+                            }
+                            RuntimeLog.Warn("AiCommentary", AiDiagnostics.Tag + FreeVideoStudio.Core.Diagnostics.SecretRedactor.RedactSecrets(
+                                $"Part {i + 1} returned unusable JSON ({responseJson.Length} chars). Prompt excerpt: {GeminiClient.Truncate(prompt, 300)} | Raw response: {GeminiClient.Truncate(responseJson, 800)}"));
+                            failure = new AiProviderException(request.Vendor, AiProviderErrorKind.MalformedResponse,
+                                $"{vendorName}'s answer for this part could not be used.");
+                        }
+                        catch (AiProviderException ex) when (IsPartLevelFailure(ex))
+                        {
+                            failure = ex;
+                        }
+
+                        if (failure.Kind == AiProviderErrorKind.RateLimited && width > 1 && Interlocked.Exchange(ref lanesReduced, 1) == 0)
+                        {
+                            releaseLane = false;
+                            consoleLog?.Invoke("Commentary: the AI company asked to slow down — sending one part at a time from now on.");
+                        }
+                        if (attempt == 0 && AiAnswerGuard.IsFeatureRetryable(failure))
+                        {
+                            consoleLog?.Invoke($"Commentary: part {i + 1} failed ({failure.Message}) — retrying once.");
+                            continue;
+                        }
+                        consoleLog?.Invoke($"Commentary: part {i + 1} failed ({failure.Message}).");
+                        AiPartFailureChoice choice;
+                        await askLane.WaitAsync(ct).ConfigureAwait(false);
+                        try
+                        {
+                            choice = onPartFailed == null
+                                ? AiPartFailureChoice.Skip
+                                : await onPartFailed(i + 1, chunks.Count, failure).ConfigureAwait(false);
+                        }
+                        finally { askLane.Release(); }
+                        if (choice == AiPartFailureChoice.Retry) continue;
+                        if (choice == AiPartFailureChoice.Stop) throw failure;
+                        break;
+                    }
+
+                    if (chunkLines == null) return;
+                    if (personality.Tactical >= CommentaryPersonality.LongLinesFromTactical)
+                    {
+                        int before = chunkLines.Count;
+                        chunkLines = chunkLines.Where(l => l.Line.Confidence >= TacticalMinConfidence).ToList();
+                        if (chunkLines.Count < before)
+                            consoleLog?.Invoke($"Commentary: part {i + 1}: {before - chunkLines.Count} unsure line(s) left out (TACTICAL_01).");
+                    }
+                    consoleLog?.Invoke($"Commentary: part {i + 1} yielded {chunkLines.Count} line(s).");
+                    partMoments[i] = chunkLines;
+                    partLines[i] = chunkLines.Select(c => c.Line).ToList();
+                    int done = Interlocked.Increment(ref partsDone);
+                    AiProgress.Units(done, chunks.Count);
+                    progress?.Report($"Writing captions · {done} of {chunks.Count} parts done…");
+                }
+                finally
+                {
+                    if (releaseLane) lanes.Release();
+                }
+            }
+
+            void Collect()
+            {
+                rawLines.Clear();
+                rawCandidates.Clear();
+                failed = 0;
+                lineIdCounter = 1;
+                for (int i = 0; i < chunks.Count; i++)
+                {
+                    if (partMoments[i] is { } moments)
+                        foreach (var m in moments)
+                        {
+                            var l = m.Line with { Id = lineIdCounter++ };
+                            rawLines.Add(l);
+                            rawCandidates.Add(m with { Line = l });
+                        }
+                    else if (sentPart[i]) failed++;
+                }
+            }
+
+            var partTasks = new Task[chunks.Count];
+            for (int i = 0; i < chunks.Count; i++)
+            {
+                int index = i;
+                partTasks[i] = Task.Run(async () =>
+                {
+                    try { await RunPartAsync(index).ConfigureAwait(false); }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        try { stopAll.Cancel(); } catch (ObjectDisposedException disposed) { RuntimeLog.Swallowed(disposed); }
+                        throw;
+                    }
+                });
+            }
+            try
+            {
+                await Task.WhenAll(partTasks).ConfigureAwait(false);
+            }
+            catch (Exception) when (FirstRealFailure(partTasks) is { } real)
+            {
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(real).Throw();
+                throw;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                Collect();
+                if (rawLines.Count > 0) throw new CommentaryCancelledException(Finish());
+                throw;
+            }
             Collect();
-            if (rawLines.Count > 0) throw new CommentaryCancelledException(Finish());
-            throw;
+
+            if (failed == chunks.Count)
+                throw new AiProviderException(request.Vendor, AiProviderErrorKind.MalformedResponse,
+                    $"{vendorName} did not return readable commentary for any part of this range. Please try again.");
+
+            var result = Finish();
+            consoleLog?.Invoke($"Commentary generation complete: {result.Track.Lines?.Count ?? 0} line(s) ready{(failed > 0 ? $", {failed} of {chunks.Count} part(s) failed" : "")}.");
+            return result;
         }
-        Collect();
+        finally
+        {
+            prefetchStop.Cancel();
+            await Task.WhenAll(prefetch.Where(t => t != null)!).ConfigureAwait(false);
+        }
+    }
 
-        if (failed == chunks.Count)
-            throw new AiProviderException(request.Vendor, AiProviderErrorKind.MalformedResponse,
-                $"{vendorName} did not return readable commentary for any part of this range. Please try again.");
+    internal static string EffectiveModel(AiVendor vendor, string? model) => vendor switch
+    {
+        AiVendor.Anthropic => ClaudeProvider.ResolveModel(model),
+        AiVendor.OpenAI => OpenAiProvider.ResolveModel(model),
+        _ => GeminiClient.ResolveModel(model),
+    };
 
-        var result = Finish();
-        consoleLog?.Invoke($"Commentary generation complete: {result.Track.Lines?.Count ?? 0} line(s) ready{(failed > 0 ? $", {failed} of {chunks.Count} part(s) failed" : "")}.");
-        return result;
+    private static async Task PrefetchPartAsync(CommentaryRequest request, string path, double sourceStartSec, double durSec, bool hears,
+        SemaphoreSlim lane, CancellationToken ct)
+    {
+        try
+        {
+            await lane.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                await PartMediaAsync(request, path, sourceStartSec, durSec, null, ct).ConfigureAwait(false);
+                if (!hears) await SoundAsync(path, sourceStartSec, durSec, ct).ConfigureAwait(false);
+            }
+            finally { lane.Release(); }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            RuntimeLog.Debug("AiCommentary", $"{CommentaryEvidence.Tag}: early preparation of {sourceStartSec:0.0}s stopped with the run.");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            RuntimeLog.Info("AiCommentary", $"{CommentaryEvidence.Tag}: early preparation of {sourceStartSec:0.0}s failed ({ex.Message}); the part prepares its own media.");
+        }
+    }
+
+    internal static Task<SoundEvidence> SoundAsync(string path, double sourceStartSec, double durSec, CancellationToken ct)
+        => CommentaryEvidence.GetAsync(CommentaryEvidence.Kind.Sound,
+            $"{CommentaryEvidence.FileKey(path)}|{CommentaryEvidence.Num(sourceStartSec)}|{CommentaryEvidence.Num(durSec)}",
+            token => CommentarySound.MeasureAsync(path, sourceStartSec, durSec, token),
+            e => 64 + 16L * e.Protected.Count,
+            e => e.Source is SoundEvidenceSource.Measured or SoundEvidenceSource.NoSoundTrack,
+            ct);
+
+    internal static EditorialContext EditorialContextFor(CommentaryRequest request, CommentaryPersonality personality, CommentaryStory? story, double examineStartSec, SoundEvidence sound)
+    {
+        double a = request.StartSec, b = request.StartSec + request.DurationSec;
+        var breaks = new List<double>();
+        if (request.Pieces is { Count: > 1 } pieces)
+            breaks.AddRange(pieces.Select(p => p.TimelineStartSec).Where(t => t > a + 0.05 && t < b - 0.05));
+        breaks.AddRange(CutSpansInPart(request.Timeline, request.TimelineOffsetSec, a, b).Select(c => a + c.Start).Where(t => t > a + 0.05));
+        return new EditorialContext(
+            personality, request.ForVoice, a, b, Math.Min(examineStartSec, a), request.Timeline, request.TimelineOffsetSec,
+            story?.KeyMoments.Select(h => h with { T = examineStartSec + h.T, Explains = h.Explains + examineStartSec }).ToList(),
+            story?.Beats.Select(x => x with { Start = examineStartSec + x.Start, End = examineStartSec + x.End }).ToList(),
+            request.KillTimesSec, sound, breaks, request.OtherLines, request.Profile);
+    }
+
+    private static void LogDecision(EditorialDecision decision, EditorialContext context, IReadOnlyDictionary<int, MomentCandidate> candidates, Action<string>? consoleLog)
+    {
+        if (consoleLog == null) return;
+        consoleLog($"Commentary: sound evidence {context.Sound?.Source ?? SoundEvidenceSource.Unknown}; kept {decision.Kept.Count} line(s), left out {decision.LeftOut.Count} ({CommentaryEditorial.Tag}, {CommentaryPacing.Tag}).");
+        if (context.Sound is { Protected.Count: > 0 } sound)
+            consoleLog("Commentary: protected source intervals (s): " + string.Join(", ", sound.Protected.Select(p => FormattableString.Invariant($"{p.Start:0.00}-{p.End:0.00}"))));
+        foreach (var k in decision.Kept)
+            consoleLog(FormattableString.Invariant($"Commentary: \"{k.Line.Text}\" ({k.Kind}), event {k.EventSec:0.00} s; placed {k.Line.SourceStartSec:0.00}-{k.Line.SourceEndSec:0.00} s source, waits {k.MovedBySec:0.00} s on the finished video."));
+        foreach (var (line, reason) in decision.LeftOut)
+            consoleLog(FormattableString.Invariant($"Commentary: left out \"{line.Text}\" (event {candidates.GetValueOrDefault(line.Id)?.EventSec ?? line.SourceStartSec:0.00} s, proposed {line.SourceStartSec:0.00}-{line.SourceEndSec:0.00} s source): {reason}."));
     }
 
     private static bool IsPartLevelFailure(AiProviderException ex)
@@ -392,6 +564,19 @@ public static class CommentaryService
             or AiProviderErrorKind.Overloaded or AiProviderErrorKind.Network or AiProviderErrorKind.RateLimited;
 
     private sealed record PartMedia(AiVideoInput? Video, IReadOnlyList<AiImageInput> Frames);
+
+    public static IReadOnlyList<(double Start, double End)> SentParts(CommentaryRequest request)
+    {
+        var sent = new List<(double Start, double End)>();
+        foreach (var part in CommentaryStoryBuilder.PlanParts(request))
+        {
+            double a = request.StartSec + part.Start, b = request.StartSec + part.End;
+            var cuts = CutSpansInPart(request.Timeline, request.TimelineOffsetSec, a, b);
+            if (cuts.Sum(c => c.End - c.Start) >= part.End - part.Start - 0.05) continue;
+            sent.Add((part.Start, part.End));
+        }
+        return sent;
+    }
 
     public static IReadOnlyList<(double Start, double End)> SentParts(OutputTimeline? timeline, double timelineOffsetSec, double startSec, double durationSec, AiVendor vendor = AiVendor.Google)
     {
@@ -433,24 +618,43 @@ public static class CommentaryService
         return kept;
     }
 
-    private static async Task<PartMedia> PreparePartMediaAsync(CommentaryRequest request, double chunkStartSec, double chunkDurSec,
-        IReadOnlyList<(double Start, double End)> cuts, Action<string>? consoleLog, CancellationToken ct)
+    internal static string PartMediaKey(AiVendor vendor, string videoPath, double sourceStartSec, double durSec)
+        => string.Join("|", vendor == AiVendor.Google ? "mp4:640:crf28:aac64" : $"stills:{StillsPerSecondFor(vendor):0.##}:640:q3",
+            CommentaryEvidence.FileKey(videoPath), CommentaryEvidence.Num(sourceStartSec), CommentaryEvidence.Num(durSec));
+
+    private static Task<PartMedia> PartMediaAsync(CommentaryRequest request, string videoPath, double sourceStartSec, double durSec,
+        Action<string>? consoleLog, CancellationToken ct)
     {
         string vendorName = AiVisionProviders.DisplayName(request.Vendor);
-        if (request.Vendor == AiVendor.Google)
-        {
-            consoleLog?.Invoke($"Preparing {chunkDurSec:0.0}s video + audio clip with FFmpeg for {vendorName}…");
-            byte[] mp4Bytes = await ExtractVideoChunkAsync(request.VideoPath, chunkStartSec, chunkDurSec, consoleLog, ct).ConfigureAwait(false);
-            return new PartMedia(new AiVideoInput(mp4Bytes, "video/mp4", 2.0), Array.Empty<AiImageInput>());
-        }
+        return CommentaryEvidence.GetAsync(CommentaryEvidence.Kind.PartMedia, PartMediaKey(request.Vendor, videoPath, sourceStartSec, durSec),
+            async token =>
+            {
+                if (request.Vendor == AiVendor.Google)
+                {
+                    consoleLog?.Invoke($"Preparing {durSec:0.0}s video + audio clip with FFmpeg for {vendorName}…");
+                    byte[] mp4Bytes = await ExtractVideoChunkAsync(videoPath, sourceStartSec, durSec, consoleLog, token).ConfigureAwait(false);
+                    return new PartMedia(new AiVideoInput(mp4Bytes, "video/mp4", 2.0), Array.Empty<AiImageInput>());
+                }
+                consoleLog?.Invoke($"Extracting {StillsPerSecondFor(request.Vendor):0.#} fps video stills with FFmpeg for {vendorName}…");
+                var sampled = FrameSamplerForTests != null
+                    ? await FrameSamplerForTests(videoPath, sourceStartSec, durSec, token).ConfigureAwait(false)
+                    : await AiFrameSequenceExtractor.SampleFramesAsync(
+                        videoPath, sourceStartSec, durSec, StillsPerSecondFor(request.Vendor), 640, consoleLog, token).ConfigureAwait(false);
+                return new PartMedia(null, sampled);
+            },
+            m => (m.Video?.Data.LongLength ?? 0) + m.Frames.Sum(f => (long)f.Data.Length),
+            m => m.Video != null || m.Frames.Count > 0,
+            ct);
+    }
 
-        consoleLog?.Invoke($"Extracting 2 fps video stills with FFmpeg for {vendorName}…");
-        var frames = FrameSamplerForTests != null
-            ? await FrameSamplerForTests(request.VideoPath, chunkStartSec, chunkDurSec, ct).ConfigureAwait(false)
-            : await AiFrameSequenceExtractor.SampleFramesAsync(
-                request.VideoPath, chunkStartSec, chunkDurSec, 2.0, 640, consoleLog, ct).ConfigureAwait(false);
+    private static async Task<PartMedia> PreparePartMediaAsync(CommentaryRequest request, string videoPath, double chunkStartSec, double chunkDurSec,
+        IReadOnlyList<(double Start, double End)> cuts, Action<string>? consoleLog, CancellationToken ct)
+    {
+        var raw = await PartMediaAsync(request, videoPath, chunkStartSec, chunkDurSec, consoleLog, ct).ConfigureAwait(false);
+        if (raw.Video != null) return raw;
+        var frames = raw.Frames;
         int all = frames.Count;
-        frames = DropFramesInCuts(frames, cuts);
+        frames = DropFramesInCuts(frames, cuts, StillsPerSecondFor(request.Vendor));
         if (frames.Count < all) consoleLog?.Invoke($"Left out {all - frames.Count} still(s) from cut footage.");
         string? detail = AiReasoningPolicy.ImageDetail(AiUsage.Commentary);
         return new PartMedia(null, frames.Select(f => f with { Detail = detail }).ToList());
@@ -466,7 +670,7 @@ public static class CommentaryService
             consoleLog?.Invoke($"Sending {media.Video.Data.Length / 1024} KB video clip to {vendorName} ({model})…");
             return await provider.GenerateJsonAsync(
                 apiKey, model, prompt, Array.Empty<AiImageInput>(), media.Video,
-                AiCommentaryPrompts.SchemaFor(request.ForVoice), null,
+                AiCommentaryPrompts.SchemaFor(request.ForVoice, hearsSound: true), null,
                 GeminiCallOptions.Creative, consoleLog, ct).ConfigureAwait(false);
         }
         if (media.Frames.Count == 0)
@@ -585,8 +789,23 @@ public static class CommentaryService
         ref int lineIdCounter,
         out List<CaptionLine> lines)
     {
-        lines = new List<CaptionLine>();
+        bool ok = TryParseCandidates(json, chunkOffsetSec, chunkLimitSec, ref lineIdCounter, out var candidates, out _);
+        lines = candidates.Select(c => c.Line).ToList();
+        return ok;
+    }
+
+    public static bool TryParseCandidates(
+        string json,
+        double chunkOffsetSec,
+        double chunkLimitSec,
+        ref int lineIdCounter,
+        out List<MomentCandidate> candidates,
+        out SoundEvidence? heard)
+    {
+        candidates = new List<MomentCandidate>();
+        heard = null;
         if (string.IsNullOrWhiteSpace(json)) return false;
+        var lines = candidates;
 
         try
         {
@@ -597,23 +816,25 @@ public static class CommentaryService
             {
                 foreach (var el in root.EnumerateArray())
                 {
-                    if (TryParseLine(el, chunkOffsetSec, chunkLimitSec, ref lineIdCounter, out CaptionLine? line) && line != null)
+                    if (TryParseLine(el, chunkOffsetSec, chunkLimitSec, ref lineIdCounter, out MomentCandidate? line) && line != null)
                         lines.Add(line);
                 }
             }
             else if (root.ValueKind == JsonValueKind.Object)
             {
+                if (root.TryGetProperty("sounds", out JsonElement soundsEl) && soundsEl.ValueKind == JsonValueKind.Array)
+                    heard = ParseSounds(soundsEl, chunkOffsetSec, chunkLimitSec);
                 if (root.TryGetProperty("lines", out JsonElement linesEl) && linesEl.ValueKind == JsonValueKind.Array)
                 {
                     foreach (var el in linesEl.EnumerateArray())
                     {
-                        if (TryParseLine(el, chunkOffsetSec, chunkLimitSec, ref lineIdCounter, out CaptionLine? line) && line != null)
+                        if (TryParseLine(el, chunkOffsetSec, chunkLimitSec, ref lineIdCounter, out MomentCandidate? line) && line != null)
                             lines.Add(line);
                     }
                 }
                 else if (root.TryGetProperty("text", out JsonElement single) && single.ValueKind == JsonValueKind.String)
                 {
-                    if (TryParseLine(root, chunkOffsetSec, chunkLimitSec, ref lineIdCounter, out CaptionLine? line) && line != null)
+                    if (TryParseLine(root, chunkOffsetSec, chunkLimitSec, ref lineIdCounter, out MomentCandidate? line) && line != null)
                         lines.Add(line);
                 }
                 else
@@ -642,9 +863,9 @@ public static class CommentaryService
         double chunkOffsetSec,
         double chunkLimitSec,
         ref int lineIdCounter,
-        out CaptionLine? line)
+        out MomentCandidate? candidate)
     {
-        line = null;
+        candidate = null;
         if (el.ValueKind != JsonValueKind.Object) return false;
 
         double start = 0;
@@ -690,7 +911,17 @@ public static class CommentaryService
             absEnd = chunkLimitSec > chunkOffsetSec ? Math.Min(absStart + MinLineDurationSec, chunkLimitSec) : absStart + MinLineDurationSec;
         if (absEnd <= absStart) return false;
 
-        line = new CaptionLine(
+        double eventAbs = absStart;
+        if (el.TryGetProperty("event", out var evProp) && evProp.ValueKind == JsonValueKind.Number && evProp.TryGetDouble(out double ev) && double.IsFinite(ev))
+        {
+            eventAbs = chunkOffsetSec + Math.Max(0, ev);
+            if (chunkLimitSec > chunkOffsetSec) eventAbs = Math.Min(eventAbs, chunkLimitSec);
+        }
+        MomentKind kind = el.TryGetProperty("moment", out var mProp) && mProp.ValueKind == JsonValueKind.String
+            ? CommentaryEditorial.ParseKind(mProp.GetString())
+            : MomentKind.Unspecified;
+
+        var line = new CaptionLine(
             lineIdCounter++,
             absStart,
             absEnd,
@@ -698,8 +929,23 @@ public static class CommentaryService
             emphasis.Count > 0 ? emphasis : null,
             confidence,
             Pronunciations: pron);
-
+        candidate = new MomentCandidate(line, eventAbs, kind);
         return true;
+    }
+
+    private static SoundEvidence ParseSounds(JsonElement sounds, double chunkOffsetSec, double chunkLimitSec)
+    {
+        var spans = new List<TimeSpanSec>();
+        foreach (var el in sounds.EnumerateArray())
+        {
+            if (el.ValueKind != JsonValueKind.Object) continue;
+            if (!el.TryGetProperty("start", out var a) || a.ValueKind != JsonValueKind.Number || !a.TryGetDouble(out double s) || !double.IsFinite(s)) continue;
+            if (!el.TryGetProperty("end", out var b) || b.ValueKind != JsonValueKind.Number || !b.TryGetDouble(out double e) || !double.IsFinite(e)) continue;
+            double absS = chunkOffsetSec + Math.Max(0, s), absE = chunkOffsetSec + Math.Max(0, e);
+            if (chunkLimitSec > chunkOffsetSec) { absS = Math.Min(absS, chunkLimitSec); absE = Math.Min(absE, chunkLimitSec); }
+            if (absE > absS) spans.Add(new TimeSpanSec(absS, absE));
+        }
+        return new SoundEvidence(CommentarySound.MergeSpans(spans, 0.05), SoundEvidenceSource.Heard);
     }
 
     public static List<CaptionLine> DeduplicateLines(IReadOnlyList<CaptionLine> lines)
@@ -757,6 +1003,200 @@ public static class CommentaryService
         return result;
     }
 
+    internal const string StoryTag = "AISTORY_01";
+
+    public static bool WillBuildStory(CommentaryRequest r)
+        => r.StoryFirst && (CommentaryStoryBuilder.ExaminesMoreThanItWrites(r) || (r.RewriteOf == null && CommentaryStoryBuilder.PlanParts(r).Count > 1));
+
+    public static int StoryStillCount(CommentaryRequest r)
+        => WillBuildStory(r) && !StoryAlreadyKnown(r, r.Vendor, EffectiveModel(r.Vendor, r.Model)) ? CommentaryStoryBuilder.StoryStillTimes(r).Count : 0;
+
+    internal static string StoryFactKey(CommentaryRequest r, AiVendor vendor, string model)
+    {
+        var e = CommentaryStoryBuilder.ExamineOf(r);
+        var parts = new List<string?>
+        {
+            CommentaryEvidence.Tag + "-story-v1", vendor.ToString(), model, r.Profile.ToString(), r.CustomNotes?.Trim() ?? "",
+            CommentaryEvidence.Num(e.StartSec), CommentaryEvidence.Num(e.DurationSec),
+            CommentaryEvidence.EditSignature(r.Timeline, r.TimelineOffsetSec, e.StartSec, e.EndSec),
+        };
+        foreach (CommentaryPiece p in CommentaryStoryBuilder.PiecesOf(e, r.VideoPath))
+            parts.Add($"{CommentaryEvidence.FileKey(p.Path)}@{CommentaryEvidence.Num(p.SourceStartSec)}/{CommentaryEvidence.Num(p.TimelineStartSec)}+{CommentaryEvidence.Num(p.DurationSec)}");
+        return AiResultCache.Key(parts.ToArray());
+    }
+
+    internal static bool StoryAlreadyKnown(CommentaryRequest r, AiVendor vendor, string model)
+        => CommentaryEvidence.Enabled && AiResultCache.Has<CommentaryStory>(StoryFactKey(r, vendor, model));
+
+    internal static string ReducedContextNote(bool examinesMore) => examinesMore
+        ? "The AI could not see the rest of the video this time, so these captions only know about the part you selected."
+        : "The AI could not see the whole video's story this time, so each part was written on its own.";
+
+    private static readonly AsyncLocal<Func<string, double, CancellationToken, Task<byte[]?>>?> StillSampler = new();
+
+    internal static Func<string, double, CancellationToken, Task<byte[]?>>? StillSamplerForTests { get => StillSampler.Value; set => StillSampler.Value = value; }
+
+    private static string ScratchDirectory => ApplicationPaths.CreateDefault().TempDirectory;
+
+    internal static async Task<CommentaryStory?> BuildStoryAsync(CommentaryRequest request, IAiVisionProvider provider, string apiKey, string model,
+        IProgress<string>? progress, Action<string>? consoleLog, CancellationToken ct, Action? beforeAsk = null)
+    {
+        if (FrameSamplerForTests != null && StillSamplerForTests == null) return null;
+        var ci = CultureInfo.InvariantCulture;
+        var examine = CommentaryStoryBuilder.ExamineOf(request);
+        string? factKey = CommentaryEvidence.Enabled ? StoryFactKey(request, provider.Vendor, model) : null;
+        if (factKey != null && AiResultCache.TryGet<CommentaryStory>(factKey, out var known))
+        {
+            beforeAsk?.Invoke();
+            CommentaryEvidence.CountStoryReused();
+            consoleLog?.Invoke($"Commentary: reused the story of the whole edited video ({examine.DurationSec:0.#} s) from your last run on this same edit. No new AI request and no pictures prepared.");
+            RuntimeLog.Info("AiCommentary", $"{CommentaryEvidence.Tag}: story reused for a new style or selection (same footage, clip order, cuts and speed).");
+            return known;
+        }
+        progress?.Report($"Looking at the whole edited video ({examine.DurationSec:0} s) first to understand its story…");
+        consoleLog?.Invoke($"Commentary: looking at the whole edited video ({examine.DurationSec:0.#} s), from start to end, to understand the story before writing {request.DurationSec:0.#} s of captions.");
+        bool removed = false;
+        var wanted = new List<(double T, string Path, double SourceSec)>();
+        foreach (double t in CommentaryStoryBuilder.StoryStillTimes(request))
+        {
+            double abs = examine.StartSec + t;
+            var cut = CutSpansInPart(request.Timeline, request.TimelineOffsetSec, abs, abs + 0.05);
+            if (cut.Count > 0) { removed = true; continue; }
+            if (CommentaryStoryBuilder.LocateExamined(request, abs) is not { } at) continue;
+            wanted.Add((t, at.Path, at.SourceSec));
+        }
+        var pictures = new byte[]?[wanted.Count];
+        using (var stillLanes = new SemaphoreSlim(CommentaryEvidence.StillLanes, CommentaryEvidence.StillLanes))
+        {
+            await Task.WhenAll(wanted.Select(async (w, k) =>
+            {
+                await stillLanes.WaitAsync(ct).ConfigureAwait(false);
+                try { pictures[k] = await StoryStillAsync(w.Path, w.SourceSec, ct).ConfigureAwait(false); }
+                finally { stillLanes.Release(); }
+            })).ConfigureAwait(false);
+        }
+        ct.ThrowIfCancellationRequested();
+        var stills = new List<AiImageInput>();
+        for (int k = 0; k < wanted.Count; k++)
+            if (pictures[k] is { Length: > 0 } jpg)
+                stills.Add(new AiImageInput(jpg, "image/jpeg", $"[t={wanted[k].T.ToString("0.0", ci)}s]", AiReasoningPolicy.ImageDetail(AiUsage.Commentary)));
+        if (stills.Count < 2)
+        {
+            consoleLog?.Invoke("Commentary: not enough pictures for a story overview; writing parts without it.");
+            return null;
+        }
+        int clips = CommentaryStoryBuilder.PiecesOf(examine, request.VideoPath).Count;
+        double writeA = request.StartSec - examine.StartSec;
+        string prompt = CommentaryStoryBuilder.BuildPrompt(request.Profile, request.CustomNotes, stills.Count, examine.DurationSec, clips,
+            writeA, writeA + request.DurationSec, removed);
+        string storyKey = StoryCacheKey(prompt, stills, provider.Vendor, model,
+            CommentaryEvidence.EditSignature(request.Timeline, request.TimelineOffsetSec, examine.StartSec, examine.EndSec));
+        beforeAsk?.Invoke();
+        if (AiResultCache.TryGet<CommentaryStory>(storyKey, out var reused))
+        {
+            consoleLog?.Invoke("Commentary: reused the story overview from your last run on these same pictures. No new AI request.");
+            RuntimeLog.Info("AiCommentary", $"{StoryReuseTag}: story overview reused ({stills.Count} stills, no request).");
+            if (factKey != null) AiResultCache.Put(factKey, reused);
+            return reused;
+        }
+        try
+        {
+            string json = await provider.GenerateJsonAsync(apiKey, model, prompt, stills, null, CommentaryStoryBuilder.StoryJsonSchema, null,
+                GeminiCallOptions.Tracking, consoleLog, ct).ConfigureAwait(false);
+            if (CommentaryStoryBuilder.TryParse(json, examine.DurationSec, out var story) && story != null)
+            {
+                consoleLog?.Invoke($"Commentary: story understood — {story.Summary}");
+                RuntimeLog.Info("AiCommentary", $"{StoryTag}: story overview from {stills.Count} stills, {story.Beats.Count} beat(s).");
+                AiResultCache.Put(storyKey, story);
+                if (factKey != null) AiResultCache.Put(factKey, story);
+                return story;
+            }
+            consoleLog?.Invoke("Commentary: the story overview could not be read; writing parts without it.");
+        }
+        catch (AiProviderException ex) when (!ct.IsCancellationRequested)
+        {
+            consoleLog?.Invoke($"Commentary: story overview failed ({ex.Message}); writing parts without it.");
+            RuntimeLog.Info("AiCommentary", $"{StoryTag}: overview failed ({ex.Kind}); parts continue without it.");
+        }
+        return null;
+    }
+
+    internal const string StoryReuseTag = "AISTORYREUSE_01";
+
+    internal static string StoryCacheKey(string prompt, IReadOnlyList<AiImageInput> stills, AiVendor vendor, string model, string? edit = null)
+    {
+        var parts = new List<string?> { StoryReuseTag, vendor.ToString(), model, prompt, edit ?? "" };
+        foreach (AiImageInput s in stills)
+            parts.Add(s.Label + ":" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(s.Data)));
+        return AiResultCache.Key(parts.ToArray());
+    }
+
+    private sealed record StillBytes(byte[]? Jpeg);
+
+    public const int StoryJpegQuality = 80;
+
+    private static async Task<byte[]?> StoryStillAsync(string videoPath, double atSec, CancellationToken ct)
+    {
+        string seek = Math.Max(0, atSec).ToString("0.000", CultureInfo.InvariantCulture);
+        var still = await CommentaryEvidence.GetAsync(CommentaryEvidence.Kind.Still,
+            $"{CommentaryEvidence.FileKey(videoPath)}|{seek}|{CommentaryStoryBuilder.StillWidth}",
+            async token => new StillBytes(StillSamplerForTests != null
+                ? await StillSamplerForTests(videoPath, atSec, token).ConfigureAwait(false)
+                : await DecodeStillAsync(videoPath, seek, token).ConfigureAwait(false)),
+            s => s.Jpeg?.LongLength ?? 0,
+            s => s.Jpeg is { Length: > 0 },
+            ct).ConfigureAwait(false);
+        return still.Jpeg;
+    }
+
+    private static Task<byte[]?> DecodeStillAsync(string videoPath, string seek, CancellationToken ct)
+        => VideoFrameGrabber.GrabAsync<byte[]>(
+            BinaryPathResolver.Resolve("ffmpeg.exe", "backend", "binaries"), videoPath,
+            VideoFrameRequest.AtFfmpegSeek(seek, CommentaryStoryBuilder.StillWidth, evenHeight: true), TimeSpan.FromSeconds(20),
+            EncodeStoryJpeg,
+            (budget, token) => ExtractStillAsync(videoPath, double.Parse(seek, CultureInfo.InvariantCulture), token),
+            ct);
+
+    internal static byte[] EncodeStoryJpeg(DecodedVideoFrame frame)
+    {
+        var info = new SkiaSharp.SKImageInfo(frame.Width, frame.Height, SkiaSharp.SKColorType.Bgra8888, SkiaSharp.SKAlphaType.Opaque);
+        using SkiaSharp.SKData pixels = SkiaSharp.SKData.CreateCopy(frame.Pixels);
+        using SkiaSharp.SKImage image = SkiaSharp.SKImage.FromPixels(info, pixels, frame.Stride)
+            ?? throw new IOException("Could not wrap the decoded story picture.");
+        using SkiaSharp.SKData jpeg = image.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg, StoryJpegQuality)
+            ?? throw new IOException("Could not encode the story picture.");
+        return jpeg.ToArray();
+    }
+
+    private static async Task<byte[]?> ExtractStillAsync(string videoPath, double atSec, CancellationToken ct)
+    {
+        string dir = ScratchDirectory;
+        Directory.CreateDirectory(dir);
+        string jpg = Path.Combine(dir, $"ai_story_{Guid.NewGuid():N}.jpg");
+        var ci = CultureInfo.InvariantCulture;
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = BinaryPathResolver.Resolve("ffmpeg.exe", "backend", "binaries"),
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            foreach (string a in new[] { "-y", "-ss", Math.Max(0, atSec).ToString("0.000", ci), "-i", videoPath, "-frames:v", "1",
+                         "-vf", $"scale={CommentaryStoryBuilder.StillWidth}:-2", "-q:v", "4", jpg })
+                psi.ArgumentList.Add(a);
+            var (exit, _, _) = await AsyncProcessRunner.RunAsync(psi, TimeSpan.FromSeconds(20), ct).ConfigureAwait(false);
+            return exit == 0 && File.Exists(jpg) ? await File.ReadAllBytesAsync(jpg, ct).ConfigureAwait(false) : null;
+        }
+        finally
+        {
+            try { if (File.Exists(jpg)) File.Delete(jpg); }
+            catch (Exception ex) { RuntimeLog.Swallowed(ex); }
+        }
+    }
+
     private static async Task<byte[]> ExtractVideoChunkAsync(
         string videoPath,
         double startSec,
@@ -764,7 +1204,7 @@ public static class CommentaryService
         Action<string>? consoleLog,
         CancellationToken token)
     {
-        string tempDir = ApplicationPaths.CreateDefault().TempDirectory;
+        string tempDir = ScratchDirectory;
         Directory.CreateDirectory(tempDir);
         string tempMp4Path = Path.Combine(tempDir, $"ai_comm_{Guid.NewGuid():N}.mp4");
         var ci = CultureInfo.InvariantCulture;

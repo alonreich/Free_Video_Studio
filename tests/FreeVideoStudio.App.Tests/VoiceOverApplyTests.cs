@@ -81,7 +81,7 @@ public sealed class VoiceOverApplyTests : IDisposable
 
         await window.ApplyAndCloseAsync().WaitAsync(Timeout);
 
-        Assert.NotNull(window.Result);
+        Assert.True(window.Result != null, window.LastApplyErrorMessage ?? "Apply returned without a result.");
         var result = window.Result!;
         Assert.Single(result.VoiceOverTakes);
         Assert.NotNull(result.VoiceOverWavPath);

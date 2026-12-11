@@ -37,7 +37,6 @@ public sealed class AiZoomPreviewModalWindow : Window
     public bool Result => Action == AiZoomPreviewAction.Keep;
     public double CurrentPlaybackTimeSec => _panel.CurrentPlaybackTimeSec;
 
-
     internal bool IsPlayingState => _panel.IsPlayingState;
 
     internal AiZoomReviewPanel Panel => _panel;

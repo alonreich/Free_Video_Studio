@@ -51,6 +51,30 @@ public sealed class UiQaFixTests
         dialog.Close();
     }
 
+    [Theory]
+    [InlineData("YouTube", "https://www.youtube.com/upload")]
+    [InlineData("TikTok", "https://www.tiktok.com/tiktokstudio/upload")]
+    public void ShareButtons_OpenTheUploadPage(string site, string url)
+    {
+        Assert.Equal(url, FinishedDialogWindow.ShareTarget(site).Url);
+        Assert.True(FinishedDialogWindow.ShareTarget(site).WithCredit);
+    }
+
+    [AvaloniaFact]
+    public void ViralCard_OffersAWayOnToThePlatform()
+    {
+        string? launched = null;
+        var dialog = FinishedDialog(_ => Task.FromResult(true));
+        dialog.ShellLaunch = psi => launched ??= psi.FileName;
+        dialog.OfferContinue("TikTok");
+        var go = dialog.FindControl<Button>("ViralContinueBtn")!;
+        Assert.True(dialog.FindControl<Grid>("ViralContinueRow")!.IsVisible);
+        Assert.Equal("CONTINUE TO TIKTOK ➜", go.Content);
+        go.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal("https://www.tiktok.com/tiktokstudio/upload", launched);
+        dialog.Close();
+    }
+
     [AvaloniaFact]
     public async Task FailedCopyCredit_ShowsTheCreditToCopyByHand()
     {
