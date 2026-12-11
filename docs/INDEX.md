@@ -404,7 +404,6 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   QaAuditRegressionTests.cs                  01 TL-CAPTIONS | 03 FFM-CAPTIONS | 06 (recent projects) | 03 RESCUE_02 (CAPTIONEMPH_02, CAPTIONFIT_02, PROJ_09B)
   QaChaosRegressionTests.cs                  03 RESCUE_01 | 06 (backup fallback) | 03 OUTNAME_01 (QAAUDIT_03)
   QaPersistenceChaosTests.cs                 06 PROJ-DISK / PROJ-RECENT | 05 SYS-RECOVERY | 05 (crop backup cascade) (QAAUDIT_04/05: damaged backups and locked project, recovery and recent-list files)
-  QaKnownDefectFactAttribute.cs              README.md GOV-TESTOUT (QAAUDIT_04: "QA #n" skip unless FVS_QA_RUN_KNOWN_DEFECTS=1)
 ⚠ MusicWizardResult.Plan.cs                  02 AUD-PREVIEWSYNC | 03 (mini-map only)
 ⚠ MusicWizardViewModel.cs                    04 UI-MUSICWIZARD | 02 AUD-MUSICWIN
 ⚠ VideoMergerWindow.MusicButton.cs           02 AUD-DIALOGS | 04 UI-MUSICWIZARD

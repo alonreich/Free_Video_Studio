@@ -11,6 +11,7 @@ What ENGINEERS and AI agents read: every change, in technical terms, as it happe
 
 ## Unreleased
 
+- 2026-12-12 · QAAUDIT_04 · Removed the unused Core QaKnownDefectFactAttribute (no Core QA known-defect tests remain); the App QaKnownDefect attributes and FVS_QA_RUN_KNOWN_DEFECTS are unchanged.
 - 2026-12-12 · RECOVERKEEPGRAN_01 / NEWERREFUSE_01 / RECOVERPIDTICKS_01 / RECOVERMARKER_01 · QA #1–#4 fixed and now always run: WriteLocked carries the known granular_session when the recovery file is in use (else skips); IsFromANewerVersion reads text schema_version; own-PID marker needs matching start ticks; ActivateSafeMode returns false if the marker cannot be written and the app keeps the snapshot (05 SYS-RECOVERY, 06 PROJ-DISK).
 - 2026-12-12 · NOTICESOLID_01 / NOTICEKINDS_01 / ZOOMSTYLEPREVIEW_01 / ZOOMGLIDEWARN_01 · Notices are opaque AppSurfaceBrush cards (accent left stripe, kind icon, AppTextPrimaryBrush text), Info/Success hold ≥3 s, stack down from 56 px, fade in place, errors wait for input (60 s cap); ShowTacticalFeedback takes a NoticeKind; zoom style box Snap/Glide, hover preview, snap warning (UxAudit5Tests).
 - 2026-12-12 · UIWORDS_03 / ERRDETAILS_01 / MERGERCLEARUNDO_01 / NOMASKGUARD_01 / TOOLSWITCHNOASK_01 / KILLREADABLE_01 / OPENKEYS_01 / SETAITOP_01 / SETSAVEDNOW_01 / TIMELINETAB_01 / RDPBADGE_01 · UI audit 4: one tool name, folded error details, undoable Clear All, shared No Mask guard, no tool-switch prompt, Ctrl+O/E keys, one AI status card, one timeline Tab stop, RDP badge (04 UI-SAFEGUARDS; UxAudit4Tests).
