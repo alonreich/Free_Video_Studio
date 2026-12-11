@@ -14,7 +14,7 @@ What people who use Free Video Studio read: plain-English notes about what chang
 
 - **Use Your Own AI Plan:** Pick Claude, ChatGPT or Google for the app, or add another Claude account. When a limit is reached, see when it resets and continue with another AI from the last finished part. You can retry a Merger kill scan. The development app opens again.
 
-- **Projects Keep Everything:** Saved projects now remember your cover frame, your fade choice and the sound track you picked, keep data from newer app versions, and keep your edits safer when closing, undoing, relinking a moved video or when another program has a file open.
+- **Projects Keep Everything:** Saved projects remember your cover frame, fade choice and sound track, and keep your edits safer when closing, undoing, relinking a moved video or when another program has a file open. A newer project never opens its older backup, and a failed crash restore keeps your last session.
 
 - **Sounds Like Any Other Player:** Videos recorded in mono now play and export at their real level instead of 3 dB quieter, surround videos sound the same in the preview and the file, and the Windows Volume Mixer and headset keys can lower the app again.
 

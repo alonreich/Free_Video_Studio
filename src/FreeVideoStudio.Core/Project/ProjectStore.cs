@@ -135,7 +135,10 @@ public static class ProjectStore
         {
             JsonObject? root = AtomicJsonFile.ReadObject(path);
             if (root?["schema_version"] is not JsonValue value) return false;
-            long schema = value.TryGetValue(out long l) ? l : value.TryGetValue(out double d) ? (long)d : 0;
+            long schema = value.TryGetValue(out long l) ? l
+                : value.TryGetValue(out double d) ? (long)d
+                : value.TryGetValue(out string? text) && long.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out long parsed) ? parsed
+                : 0;
             return schema > ProjectDocument.SchemaVersion;
         }
         catch (Exception ex)
