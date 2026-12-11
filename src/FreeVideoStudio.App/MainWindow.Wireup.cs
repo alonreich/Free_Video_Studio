@@ -805,6 +805,11 @@ public partial class MainWindow
                     await RestoreRecoveryStateAsync();
                     _recovery.DeactivateSafeMode();
                 }
+                else if (shouldRestore && _recovery.CanRetryRestore)
+                {
+                    RuntimeLog.Info("RECOVERY", $"{FreeVideoStudio.Core.Infrastructure.RecoveryManager.MarkerFirstTag}: restore not started; the crash marker could not be written. Recovery state kept, not discarded.");
+                    ShowTacticalFeedback("Your last session could not be restored: the app cannot write to its data folder.", Controls.NoticeKind.Error);
+                }
                 else
                 {
                     RuntimeLog.Info("RECOVERY", "User chose to start fresh. Discarding recovery state.");

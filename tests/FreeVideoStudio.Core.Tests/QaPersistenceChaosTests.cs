@@ -35,7 +35,7 @@ public sealed class QaPersistenceChaosTests
     private const int BriefLockMs = 500;
 
     private const int LongLockMs = 3000;
-    [QaKnownDefectFact(1, "Autosave loses unreadable Speed Editor edits")]
+    [Fact]
     public async Task MainAutosavePreservesGranularEditsWhenLockLiftsDuringReplacement()
     {
         var paths = new ApplicationPaths(Work("locked-granular"));
@@ -48,7 +48,7 @@ public sealed class QaPersistenceChaosTests
         });
         Assert.Equal(2, recovery.LoadState()?["granular_session"]?["base_speed"]?.GetValue<int>());
     }
-    [QaKnownDefectFact(2, "A newer project opens its older backup")]
+    [Fact]
     public void NewerProjectWithTextVersionRefusesToOpenOlderBackup()
     {
         string path = Path.Combine(Work("future-project"), "edit.fvsproj");
@@ -63,7 +63,7 @@ public sealed class QaPersistenceChaosTests
         Assert.False(fromBackup);
         Assert.Equal(expectedError, error);
     }
-    [QaKnownDefectFact(3, "A recycled process ID hides a crashed restore")]
+    [Fact]
     public void PreviousRestoreWithRecycledPidOffersRecovery()
     {
         var paths = new ApplicationPaths(Work("recycled-pid"));
@@ -76,7 +76,7 @@ public sealed class QaPersistenceChaosTests
         Assert.Equal(1, recovery.CrashedRestoreAttempts);
         Assert.Equal("saved", recovery.LoadState()?["edit"]?.GetValue<string>());
     }
-    [QaKnownDefectFact(4, "Restore starts without its crash marker")]
+    [Fact]
     public void RestoreRequiresWritableCrashMarker()
     {
         var paths = new ApplicationPaths(Work("blocked-marker"));

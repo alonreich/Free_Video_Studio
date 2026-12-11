@@ -38,6 +38,16 @@ public sealed class RecoveryManager
 
     public string? QuarantinedSnapshotFile { get; private set; }
 
+    public const string KeepSpeedEditorTag = "RECOVERKEEPGRAN_01";
+
+    public const string OwnPidTag = "RECOVERPIDTICKS_01";
+
+    public const string MarkerFirstTag = "RECOVERMARKER_01";
+
+    private JsonNode? _granularSession;
+
+    private bool _granularKnown;
+
     public RecoveryManager(ApplicationPaths? paths = null)
     {
         _paths = paths ?? ApplicationPaths.CreateDefault();
@@ -159,9 +169,9 @@ public sealed class RecoveryManager
 
             if (TryParseOwner(content, out int ownerPid, out long ownerTicks))
             {
-                if (ownerPid == Environment.ProcessId) return true;
-
                 if (IsProcessStillRunning(ownerPid, ownerTicks)) return true;
+                if (ownerPid == Environment.ProcessId)
+                    CoreLogger.Info("Recovery", $"{OwnPidTag}: the restore marker names this process ID but an older start time; a recycled ID, so the earlier restore crashed.");
             }
             else
             {
@@ -230,18 +240,20 @@ public sealed class RecoveryManager
             return false;
         }
 
-        _restoreAttemptedThisProcess = true;
         try
         {
             _paths.EnsureWritableDirectories();
+            using Process self = Process.GetCurrentProcess();
             File.WriteAllText(_paths.SafeModeSentinelFile,
-                $"{Environment.ProcessId}:{Process.GetCurrentProcess().StartTime.Ticks}:{_crashedRestoreAttempts + 1}");
-            CoreLogger.Info("Recovery", "Safe mode activated to prevent a crash loop.");
+                $"{Environment.ProcessId}:{self.StartTime.Ticks}:{_crashedRestoreAttempts + 1}");
         }
         catch (Exception ex)
         {
-            CoreLogger.Fail("Recovery", $"Failed to activate safe mode: {ex.Message}");
+            CoreLogger.Fail("Recovery", $"{MarkerFirstTag}: restore not started because its crash marker could not be written ({ex.Message}); recovery state kept.");
+            return false;
         }
+        _restoreAttemptedThisProcess = true;
+        CoreLogger.Info("Recovery", "Safe mode activated to prevent a crash loop.");
         return true;
     }
 
@@ -342,6 +354,7 @@ public sealed class RecoveryManager
             if (state == null && session == null) return;
             state ??= new JsonObject();
             state["granular_session"] = session?.DeepClone();
+            RememberGranular(session);
             WriteLocked(state);
         }
     }
@@ -374,17 +387,36 @@ public sealed class RecoveryManager
 
                 state["schema_version"] = SchemaVersion;
 
-                if (!state.ContainsKey("granular_session") && File.Exists(_paths.RecoveryStateFile))
+                if (state.TryGetPropertyValue("granular_session", out var given))
                 {
+                    RememberGranular(given);
+                }
+                else if (File.Exists(_paths.RecoveryStateFile))
+                {
+                    JsonNode? gran = null;
+                    bool known = false;
                     try
                     {
                         var existing = AtomicJsonFile.ReadObjectWhenAvailable(_paths.RecoveryStateFile, AtomicJsonFile.DefaultAccessPatience);
-                        if (existing != null && existing.TryGetPropertyValue("granular_session", out var gran) && gran != null)
-                        {
-                            state["granular_session"] = gran.DeepClone();
-                        }
+                        known = true;
+                        if (existing != null && existing.TryGetPropertyValue("granular_session", out var onDisk)) gran = onDisk;
                     }
-                    catch (Exception ex) { CoreLogger.Swallowed(ex); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { CoreLogger.Swallowed(ex); }
+                    catch (Exception ex) { CoreLogger.Swallowed(ex); known = true; }
+
+                    if (!known && _granularKnown)
+                    {
+                        gran = _granularSession;
+                        known = true;
+                        CoreLogger.Info("Recovery", $"{KeepSpeedEditorTag}: the recovery file is in use; the last Speed Editor session this app wrote is carried over.");
+                    }
+                    if (!known)
+                    {
+                        CoreLogger.Fail("Recovery", $"{KeepSpeedEditorTag}: the recovery file is in use and its Speed Editor session is unknown; this save was skipped so those edits are kept.");
+                        return;
+                    }
+                    if (gran != null) state["granular_session"] = gran.DeepClone();
+                    RememberGranular(gran);
                 }
 
                 AtomicJsonFile.WriteObject(_paths.RecoveryStateFile, state);
@@ -394,6 +426,12 @@ public sealed class RecoveryManager
                 CoreLogger.Fail("Recovery", $"Failed to save recovery state: {ex.Message}");
             }
         }
+    }
+
+    private void RememberGranular(JsonNode? session)
+    {
+        _granularSession = session?.DeepClone();
+        _granularKnown = true;
     }
 
     public JsonObject? LoadState()
@@ -493,6 +531,8 @@ public sealed class RecoveryManager
                 {
                     File.Delete(_paths.RecoveryStateFile);
                 }
+                _granularSession = null;
+                _granularKnown = false;
             }
             catch (System.Exception ex) { CoreLogger.Swallowed(ex); }
         }

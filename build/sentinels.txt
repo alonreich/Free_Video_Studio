@@ -1470,3 +1470,6 @@ NOTICESOLID_01=src/FreeVideoStudio.App/Controls/FloatingNotice.cs
 NOTICEKINDS_01=src/FreeVideoStudio.App/MainWindow.axaml.cs
 ZOOMSTYLEPREVIEW_01=src/FreeVideoStudio.App/GranularSpeedEditorWindow.ZoomStyleHints.cs
 ZOOMGLIDEWARN_01=src/FreeVideoStudio.App/GranularSpeedEditorWindow.ZoomStyleHints.cs
+RECOVERKEEPGRAN_01=src/FreeVideoStudio.Core/Infrastructure/RecoveryManager.cs
+RECOVERPIDTICKS_01=src/FreeVideoStudio.Core/Infrastructure/RecoveryManager.cs
+RECOVERMARKER_01=src/FreeVideoStudio.Core/Infrastructure/RecoveryManager.cs
