@@ -596,6 +596,12 @@ anywhere in CI. A number nobody prints is a number nobody defends; this one is o
   (linked from the first-start update question, `UpdateService.PrivacyPolicyUrl`), `THIRD_PARTY_NOTICES.md` (FFmpeg /
   mpv source offer), Creative-Commons starter songs (OSSMEDIA_01, `03`). Still to do after acceptance: a GitHub Actions
   release build with the SignPath signing step (verifiable builds, manual approval). Tests: `SignPathTrustTests`.
+* **SIGNPATHNOTICE_01 (2026-12-12) — the download pages name the signing service.** SignPath requires the download page
+  to say the project uses SignPath Foundation for code signing. `README.md` carries the sentence under the download
+  button and in "Code signing policy"; every release body ends with `GitHubReleasePublisher.SigningNotice` after a `---`
+  line (`WithSigningNotice`). It is not a bullet, so the in-app "What's new" ignores it, and the gate strips it
+  (`WithoutSigningNotice`) before comparing notes (RELRECORD_02). The live v2026.12.01.2207 page got it by hand.
+  Tests: `ReleaseChangelogTests.SignPathNotice01_…`.
 * **ROOTKEY_01 — the root key has its OWN passphrase and may live offline (2026-10-18, free).** The root
   private key (`fvs-dev-root-ca.key.pem` in the secrets folder, SECRETSDIR_01) was encrypted with the SAME password that sits in
   plain text in `fvs-codesign.password.txt` beside it, so a copy of that folder was a copy of the key every

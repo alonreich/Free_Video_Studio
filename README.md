@@ -16,6 +16,8 @@
   <a href="https://github.com/alonreich/Free_Video_Studio/releases/latest/download/FreeVideoStudio.exe">⬇️ DOWNLOAD LATEST INSTALLER (.EXE) ⬇️</a>
 </h2>
 
+<p align="center">Free code signing provided by <a href="https://about.signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a> (<a href="CODE_SIGNING_POLICY.md">code signing policy</a>).</p>
+
 <p align="center">
   <img src="https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/rainbow.png" width="80%" />
 </p>
@@ -119,7 +121,7 @@ Released under the **[GNU General Public License v3.0](LICENSE)**. Bundled third
 
 ## 🔏 Code signing policy
 
-See **[Code signing policy](CODE_SIGNING_POLICY.md)**.
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). See **[Code signing policy](CODE_SIGNING_POLICY.md)**.
 
 ## 🔒 Privacy
 

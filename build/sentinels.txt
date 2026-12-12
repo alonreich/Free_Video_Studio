@@ -675,6 +675,7 @@ PRUNEAFTERLATEST_01=build/FvsBuild/GitHubReleasePublisher.cs#IsConfirmedLatest
 RETAINCOUNT_01=build/FvsBuild/GitHubReleasePublisher.cs#InstallableReleases
 REBRAND_03=build/FvsBuild/GitHubReleasePublisher.cs#Publish
 NOBETA_01=build/FvsBuild/GitHubReleasePublisher.cs#ReleaseTitle
+SIGNPATHNOTICE_01=build/FvsBuild/GitHubReleasePublisher.cs#WithSigningNotice
 RELAVGATE_01=build/FvsBuild/ReleaseGate.cs#AvGateCheck
 RELNOTESPUSH_01=build/FvsBuild/ReleaseGate.cs#PushReleaseNotes
 WHATSNEWONCE_01=src/FreeVideoStudio.App/Services/UpgradeFinishedNotice.cs#ShowOnceAfterUpdate
