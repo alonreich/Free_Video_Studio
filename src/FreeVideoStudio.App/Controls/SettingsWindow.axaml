@@ -127,7 +127,6 @@
 
                                     <Separator Background="{DynamicResource AppBorderBrush}" Height="1" Margin="0,8,0,0"/>
                                     <TextBlock Classes="H1" Text="Backup"/>
-                                    <TextBlock Classes="Hint" Text="Save all your settings to one file, or load them back (for example on a new computer). AI keys are never put in the backup."/>
                                     <StackPanel Orientation="Horizontal" Spacing="10">
                                         <Button Name="BackupSettingsBtn" Classes="Secondary" Content="Back Up Settings…" Click="OnBackupSettings" Cursor="Hand"
                                                 ToolTip.Tip="Saves every setting in this window to a file you choose. Your AI keys are left out on purpose."/>
@@ -179,10 +178,9 @@
                         <TabItem Header="Editing" Name="EditingTab">
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
                                 <StackPanel Classes="Page">
-                                    <TextBlock Classes="H1" Text="What you record" Margin="0,4,0,0"/>
-                                    <Grid ColumnDefinitions="Auto,*">
+                                    <Grid ColumnDefinitions="Auto,*" Margin="0,4,0,0">
                                         <StackPanel Classes="LabelRow" ToolTip.Tip="Pick what you record: a game, a drone flight, birds, bees or anything else. Each mask profile keeps different on-screen parts (for example a health bar, a map or a speed readout) in different places.&#x0a;&#x0a;The app uses this to cut those parts out neatly for phone videos, and the AI camera uses it to know what to follow.&#x0a;'No Mask' means: do not cut anything out.">
-                                            <TextBlock Classes="Label" Text="Mask profile"/>
+                                            <TextBlock Classes="H1" Text="Mask profile" Margin="0"/>
                                             <TextBlock Classes="Info"/>
                                         </StackPanel>
                                         <ComboBox Grid.Column="1" Name="MaskOverlayProfileComboBox" MinWidth="260" HorizontalAlignment="Left"
@@ -214,13 +212,13 @@
                                     </StackPanel>
 
                                     <Separator Background="{DynamicResource AppBorderBrush}" Height="1" Margin="0,8,0,0"/>
-                                    <StackPanel Classes="LabelRow" ToolTip.Tip="What a freshly opened video starts with.&#x0a;&#x0a;Like my last video: speed, quality, phone format, teammates and fades start the way your last exported video was made.&#x0a;With my defaults: they always start with the values below.">
+                                    <StackPanel Classes="LabelRow" ToolTip.Tip="What a freshly opened video starts with.&#x0a;&#x0a;Like my last video: speed, quality, phone format and fades start the way your last exported video was made.&#x0a;With my defaults: they always start with the values below.&#x0a;&#x0a;Teammates are set with the other overlay parts above.">
                                         <TextBlock Classes="H1" Text="New videos start" Margin="0"/>
                                         <TextBlock Classes="Info"/>
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal">
                                         <RadioButton GroupName="StartMode" Name="StartLikeLastRadio" Content="Like my last video" IsChecked="{Binding Vm.StartLikeLast, Mode=TwoWay}"
-                                                     ToolTip.Tip="Speed, quality, phone format, teammates and fades start the way you made your last video."/>
+                                                     ToolTip.Tip="Speed, quality, phone format and fades start the way you made your last video."/>
                                         <RadioButton GroupName="StartMode" Name="StartDefaultsRadio" Content="With my defaults" IsChecked="{Binding Vm.StartWithDefaults, Mode=TwoWay}"
                                                      ToolTip.Tip="Every new video starts with the values you pick below."/>
                                     </StackPanel>
@@ -265,8 +263,8 @@
 
                                     <Separator Background="{DynamicResource AppBorderBrush}" Height="1" Margin="0,8,0,0"/>
                                     <TextBlock Classes="H1" Text="Safety"/>
-                                    <CheckBox Name="AskBeforeRiskyCheckBox" Content="Ask 'Are you sure?' before things you can't undo" IsChecked="{Binding Vm.AskBeforeRiskyActions, Mode=TwoWay}"
-                                              ToolTip.Tip="ON (recommended): the app asks first before closing with work in progress, resetting a whole crop layout, or deleting a voice recording.&#x0a;&#x0a;Things you can take back with Ctrl+Z (deleting a segment, cutting a part, removing or clearing clips…) and opening the Video Merger or Crop Tool (your edits are saved and wait for you) never ask.&#x0a;&#x0a;OFF: the app never asks."/>
+                                    <CheckBox Name="AskBeforeRiskyCheckBox" Content="Ask before resetting a crop layout or deleting a voice recording" IsChecked="{Binding Vm.AskBeforeRiskyActions, Mode=TwoWay}"
+                                              ToolTip.Tip="ON (recommended): the app asks first before resetting a whole crop layout or deleting a voice recording.&#x0a;OFF: those two happen straight away.&#x0a;&#x0a;Closing with unsaved work always asks, whatever this switch says. Things you can take back with Ctrl+Z (deleting a segment, cutting a part, removing or clearing clips…) never ask."/>
                                 </StackPanel>
                             </ScrollViewer>
                         </TabItem>
@@ -363,7 +361,6 @@
                                         <TextBlock Classes="H1" Text="Keep game sounds clear" Margin="0"/>
                                         <TextBlock Classes="Info"/>
                                     </StackPanel>
-                                    <TextBlock Classes="Hint" Text="When your video has music: how much the music gives way to your game sounds."/>
                                     <WrapPanel Orientation="Horizontal">
                                         <RadioButton GroupName="ClearSound" Name="ClearOffRadio" Content="Off" IsChecked="{Binding Vm.ClearOff, Mode=TwoWay}"
                                                      ToolTip.Tip="The music is never turned down. It plays at the same level the whole time."/>
@@ -394,7 +391,6 @@
                                         <TextBlock Classes="H1" Text="Freeze-frame sound" Margin="0"/>
                                         <TextBlock Classes="Info"/>
                                     </StackPanel>
-                                    <TextBlock Classes="Hint" Text="The sound that plays while a frame is frozen."/>
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <ComboBox Name="FreezeSoundCombo" MinWidth="220" MinHeight="44" VerticalAlignment="Center"
                                                   ItemsSource="{Binding Vm.FreezeSoundLabels}" SelectedIndex="{Binding Vm.FreezeSoundIndex, Mode=TwoWay}"
@@ -495,23 +491,20 @@
                                             <CheckBox Name="AiViralPostHelperCheckBox" FontWeight="SemiBold" Content="Write my post (after export)"
                                                       IsChecked="{Binding Vm.AiViralPostHelperEnabled, Mode=TwoWay}"
                                                       ToolTip.Tip="After you export, the AI writes a title, a caption and hashtags for your video, with one-click copy and a NEW VERSION button.&#x0a;&#x0a;To do that it sends 3 still pictures of the exported video to your AI company."/>
-                                            <TextBlock Classes="Hint" Text="Writes a title, caption and hashtags for each video you export."/>
                                         </StackPanel>
                                     </Border>
                                     <Border Classes="Card">
                                         <StackPanel Spacing="6" IsEnabled="{Binding Vm.AiKillTrackerReady}">
                                             <CheckBox Name="AiEliminationTrackerCheckBox" FontWeight="SemiBold" Content="Mark my kills on the timeline"
                                                       IsChecked="{Binding Vm.AiEliminationTrackerEnabled, Mode=TwoWay}"
-                                                      ToolTip.Tip="When a video opens, the AI looks at its loudest action moments and puts a red ✕ above the timeline at each of YOUR kills. Click a ✕ to jump there.&#x0a;&#x0a;It sends up to 120 still pictures (2 per checked moment) per video, or per clip in the Video Merger, to your AI company. A scan estimated under 5 cents starts by itself; a dearer one waits until you click the chip above the timeline. Right-click the chip to scan again."/>
-                                            <TextBlock Classes="Hint" Text="Puts a red ✕ on the timeline at each of your kills."/>
+                                                      ToolTip.Tip="When a video opens, the AI looks at its loudest action moments and puts a red ✕ above the timeline at each of YOUR kills. Click a ✕ to jump there.&#x0a;&#x0a;It sends up to 120 still pictures (2 per checked moment) per video, or per clip in the Video Merger, to your AI company. With a paid key, a scan estimated under about 5 cents starts by itself. A dearer scan, or any scan on a free plan or a ChatGPT/Claude plan, waits until you click the chip above the timeline. Right-click the chip to scan again."/>
                                         </StackPanel>
                                     </Border>
                                     <Border Classes="Card">
                                         <StackPanel Spacing="6" IsEnabled="{Binding Vm.AiOnlineReady}">
                                             <CheckBox Name="AiAskBeforeRunCheckBox" FontWeight="SemiBold" Content="Ask me before each AI run"
                                                       IsChecked="{Binding Vm.AiAskBeforeEveryRun, Mode=TwoWay}"
-                                                      ToolTip.Tip="On: AI Zoom and AI Commentary show what is sent and the estimated price before they start.&#x0a;Off: runs estimated under $0.05 start without asking (the same as the &quot;don't ask under $0.05&quot; button). A run whose price is not known always asks. The kill scan (Mark my kills) is separate: a scan under about 5 cents always starts by itself, a dearer one waits for your click."/>
-                                            <TextBlock Classes="Hint" Text="Shows what is sent and the price before an AI run starts."/>
+                                                      ToolTip.Tip="On: AI Zoom and AI Commentary show what is sent and the estimated price before they start.&#x0a;Off: runs estimated under $0.05 start without asking (the same as the &quot;don't ask under $0.05&quot; button). A run whose price is not known always asks. The kill scan (Mark my kills) is separate: with a paid key a scan under about 5 cents starts by itself; otherwise it waits for your click."/>
                                         </StackPanel>
                                     </Border>
                                     <TextBlock Classes="Hint" Text="Always available where you work: AI ZOOM and AI COMMENTARY in the Speed Editor, MAGIC WAND in the Crop Tool, and AI Auto-Fit in the Add Music wizard. Saving a key lets them send pictures and short clips to that company."/>
@@ -550,7 +543,7 @@
                                     </Border>
 
                                     <Expander Name="AiAdvancedExpander" Header="Advanced" HorizontalAlignment="Stretch" IsExpanded="False"
-                                              ToolTip.Tip="Usage this session and the PC AI. Most people never open this.">
+                                              ToolTip.Tip="The AI model, the PC AI and the AI Voice. Most people never open this.">
                                         <StackPanel Spacing="14" Margin="0,8,0,0">
                                         <Border Classes="Card" Name="AiModelCard">
                                             <StackPanel Spacing="8">
@@ -565,7 +558,7 @@
                                         </Border>
 
                                         <Expander Name="LocalAiExpander" Header="PC AI (follow targets on this computer)" HorizontalAlignment="Stretch"
-                                                  ToolTip.Tip="An optional download that lets AI ZOOM follow the target on your own PC: free, and the video is not sent online. Switch it on with Change… at the top of this tab.">
+                                                  ToolTip.Tip="An optional download that lets AI ZOOM follow the target on your own PC: free, and the video is not sent online. Switch it on with Change mode… above.">
                                             <StackPanel Spacing="6" Margin="0,8,0,0">
                                                 <TextBlock Classes="Hint" TextWrapping="Wrap"
                                                            Text="With the PC AI, AI ZOOM follows the target on your own computer: no cost, and the video never leaves your PC. Online AI is then used only to find who is in the block (3 pictures), and not at all when you follow your own zoom box."/>

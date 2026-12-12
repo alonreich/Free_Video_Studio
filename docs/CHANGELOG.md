@@ -29,7 +29,7 @@ What people who use Free Video Studio read: plain-English notes about what chang
 
 - **Gentler Quality Dial In The Merger:** QUALITY now lowers the file size step by step (95% really makes a file about 95% the size), and its label tells you how the result compares with your own videos, like "Looks the same" or "Softer".
 
-- **Clearer Buttons, Fewer Questions:** PROCESS is now EXPORT, also in the File menu. Tools end with APPLY or BACK TO EDITOR and open without asking. The Speed Editor asks before its X throws away changes. Merger Clear All can be undone. The finished screen says what each button does, and errors say what to do next.
+- **Clearer Buttons, Fewer Questions:** PROCESS is now EXPORT, also in the File menu. Tools end with APPLY or BACK TO EDITOR and open without asking. The Speed Editor asks before its X throws away changes. Merger Clear All can be undone. The finished screen, errors and Settings say plainly what each choice does.
 - **Easier To Read Messages And Zoom Choice:** Messages are solid cards with an icon and a colour that says what happened, stay at least 3 seconds near the top, and use plain words. The zoom style box is bigger and readable in Light theme: Snap or Glide, with a preview when you point at one.
 
 - **Merger And Music Fixes:** After two or more videos, a green MERGE VIDEOS button with the count sits on its own line. The Merger shows them at once and draws game overlay boxes in the right places. In Add Music, pressing Play before your part of the song no longer freezes the picture.
