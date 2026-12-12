@@ -10,7 +10,6 @@
     <IsPackable>false</IsPackable>
     <VSTestResultsDirectory>$(MSBuildThisFileDirectory)..\..\logs\Core_Results</VSTestResultsDirectory>
     <IsTestProject>true</IsTestProject>
-    <NuGetAudit>false</NuGetAudit>
     <GenerateProgramFile>false</GenerateProgramFile>
   </PropertyGroup>
 

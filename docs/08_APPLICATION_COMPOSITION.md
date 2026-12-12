@@ -283,6 +283,19 @@ step name used to promise "no analyser warnings" without passing the flag, so a 
 printed. `AotSafetyRuleTests.ReleaseAndCiNativeAotPublishesFailOnAnyWarning` pins both commands and the
 SDK version.
 
+`CICOVER_01` (2026-12-12): `build-and-test` also builds every tracked `*.csproj` that is NOT in
+`FreeVideoStudio.sln` (FvsBuild, AiBakeOff, CommentRemover, VoiceSamples, DesktopPreviewSmoke,
+MediaPipelineChecks, VoiceOverNativeSmoke), found with `git ls-files` minus `dotnet sln list`, so a new
+project is covered without editing the workflow; fewer than 7 on either side fails the step. `aot-publish`
+then LAUNCHES the program it just published: it copies `FreeVideoStudio.exe` to `obj/ci-aot/` (NativeSmoke
+accepts only paths inside the workspace) and runs `tests/MediaPipelineChecks/NativeSmoke.ps1` (state JSON
+round trip, crop backup recovery). Before, CI proved only that the native program links.
+`NUGETAUDIT_01`: no project sets `NuGetAudit=false` any more (seven did, with no recorded reason; none
+had a known-vulnerable package on 2026-12-12). Vulnerable packages now show as NU190x warnings in every
+build, and the release projects fail on them through `TreatWarningsAsErrors`.
+`AotSafetyRuleTests.CiBuildsEveryProjectAndLaunchesTheNativeProgram` and
+`NoProjectTurnsOffNuGetVulnerabilityAuditing` pin both.
+
 `CODEEXPORT_01`: the sentinel job also runs the Python source-export regression suite
 (`python -B -m unittest discover -s tests/DeveloperTools.Tests -v`). It guards coverage,
 credential filtering, encoding failures, attachment limits and preservation of previous exports;
