@@ -35,7 +35,7 @@ internal static class GitHubReleasePublisher
             Directory.CreateDirectory(aliasDirectory);
 
             string notesFile = Path.Combine(aliasDirectory, "release-notes.md");
-            File.WriteAllText(notesFile, plan.Notes);
+            File.WriteAllText(notesFile, WithSigningNotice(plan.Notes));
             string legacyAlias = Path.Combine(aliasDirectory, LegacyProductIdentity.DownloadName);
             if (!HardLink.TryCreate(legacyAlias, exePath)) File.Copy(exePath, legacyAlias, overwrite: true);
             return PublishAssets([.. ReleaseAssets(exePath), legacyAlias], plan, notesFile, repo, exePath, log);
@@ -108,6 +108,24 @@ internal static class GitHubReleasePublisher
     }
 
     internal static string ReleaseTitle(ReleasePlan plan) => $"Free Video Studio {plan.Tag}";
+
+    internal const string SigningNotice =
+        "Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org) "
+        + "([code signing policy](https://github.com/alonreich/Free_Video_Studio/blob/main/CODE_SIGNING_POLICY.md)).";
+
+    private const string SigningNoticeSeparator = "\n\n---\n\n";
+
+    internal static string WithSigningNotice(string notes) => WithoutSigningNotice(notes).TrimEnd() + SigningNoticeSeparator + SigningNotice + "\n";
+
+    internal static string WithoutSigningNotice(string body)
+    {
+        string text = body.Replace("\r\n", "\n", StringComparison.Ordinal);
+        int at = text.IndexOf(SigningNotice, StringComparison.Ordinal);
+        if (at < 0) return body;
+        string before = text[..at].TrimEnd();
+        if (before.EndsWith("---", StringComparison.Ordinal)) before = before[..^3].TrimEnd();
+        return before;
+    }
 
     internal static bool IsConfirmedLatest(string latestReleaseJson, string tag, IEnumerable<string> assets)
     {

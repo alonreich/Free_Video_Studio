@@ -1453,6 +1453,7 @@ INSTALLONEXIT_01                             09 SYS-AUTOUPDATE   (a ready update
 RESTARTSAFE_01                               09 SYS-AUTOUPDATE   (Restart & update closes only if the installer runs)
 PAUSESTICK_01                                09 SYS-AUTOUPDATE   (a paused download is not resumed by the re-check)
 WHATSNEW_01                                  09 SYS-AUTOUPDATE | 04 | 09 DIST-RELEASENOTES   ("What's new" after the update + About link)
+SIGNPATHNOTICE_01                            09 SYS-SIGNING   (README + every release page name SignPath Foundation as the signer)
 NOBETA_01                                    09 DIST-RELEASEGATE   (no beta versions and no beta path in the release tool; pre-releases are AI packs only)
 UPGRADESMOKE_01                              09 DIST-RELEASEGATE   (the draft is test-updated from the current latest on CI before it is published)
 PRUNEAFTERLATEST_01                          09 DIST-RELEASEGATE   (old downloads are removed only after GitHub answers the new release as latest)

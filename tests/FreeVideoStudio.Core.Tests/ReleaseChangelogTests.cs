@@ -193,6 +193,20 @@ public sealed class ReleaseChangelogTests : IDisposable
     }
 
     [Fact]
+    public void SignPathNotice01_EveryReleasePageNamesTheSigningService_AndTheGateStillSeesTheNotes()
+    {
+        const string notes = "- **A:** first.\n- **B:** second.";
+        string body = GitHubReleasePublisher.WithSigningNotice(notes);
+        Assert.Contains("SignPath Foundation", body, StringComparison.Ordinal);
+        Assert.EndsWith(GitHubReleasePublisher.SigningNotice + "\n", body, StringComparison.Ordinal);
+        Assert.Equal(body, GitHubReleasePublisher.WithSigningNotice(body));
+        Assert.True(ReleaseGate.SameNotes(GitHubReleasePublisher.WithoutSigningNotice(body.Replace("\n", "\r\n")), notes));
+        Assert.Equal(["A: first.", "B: second."], ReleaseChangelog.PlainHighlights(body, 6));
+        string readme = File.ReadAllText(Path.Combine(AudioTempoFilterBuilderTests.FindRepoRoot(), "README.md"));
+        Assert.Contains("certificate by <a href=\"https://signpath.org\">SignPath Foundation</a>", readme, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void RelAvGate01_TheReleaseRunsTheFullAvGate()
     {
         string repo = AudioTempoFilterBuilderTests.FindRepoRoot();

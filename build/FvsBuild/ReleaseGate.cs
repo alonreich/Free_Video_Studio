@@ -536,7 +536,7 @@ internal static partial class ReleaseGate
         {
             var latest = System.Text.Json.Nodes.JsonNode.Parse(string.Join("\n", lines));
             string body = latest?["body"]?.GetValue<string>() ?? string.Empty;
-            if (SameNotes(body, notes))
+            if (SameNotes(GitHubReleasePublisher.WithoutSigningNotice(body), notes))
                 problems.Add($"The '## Upcoming' notes are exactly the notes of the published {latest?["tagName"]?.GetValue<string>()}. "
                            + "Its notes were never promoted: run build.cmd again to finish that release first, then add new notes.");
         }

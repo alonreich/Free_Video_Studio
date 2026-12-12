@@ -11,6 +11,7 @@ What ENGINEERS and AI agents read: every change, in technical terms, as it happe
 
 ## Unreleased
 
+- 2026-12-12 · SIGNPATHNOTICE_01 · README and every release body (`GitHubReleasePublisher.SigningNotice`, appended after `---`) say signing is by SignPath Foundation, as SignPath requires for the download page; the release gate strips it before comparing notes. `09` SIGNPATHNOTICE_01. (GitHubReleasePublisher.cs, ReleaseGate.cs, README.md)
 - 2026-12-12 · UPGRADESMOKE_01 / PRUNEAFTERLATEST_01 / RETAINCOUNT_01 / REBRAND_03 · Release audit: the draft is test-updated on CI from the current latest before it goes public; old downloads go only after `releases/latest` answers the new tag with every asset; the count of downloadable versions is checked; the old-brand installer alias is uploaded again. `09` DIST-RELEASEGATE. (GitHubReleasePublisher.cs, upgrade-smoke.yml)
 - 2026-12-12 · RELAVGATE_01 / RELNOTESPUSH_01 / NOBETA_01 · Release gate: runs the full A/V gate; an unpushed notes commit is exit 2 and the next build.cmd pushes it; every beta path removed (owner: no betas, ever). (ReleaseGate.cs, Program.cs)
 - 2026-12-12 · WHATSNEWONCE_01 / ANNOUNCEONCE_01 / CHANGELOG_03 · First normal start of a new version shows What's new once; the "version available" notice shows once per version; CI needs a CHANGELOG.md note for src/ changes. `09` SYS-AUTOUPDATE, DIST-RELEASENOTES. (UpgradeFinishedNotice.cs, UpdateService.cs, AvaloniaApp.axaml.cs, ci.yml)
