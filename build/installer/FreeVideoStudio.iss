@@ -68,6 +68,35 @@ Source: "{#SignedListDir}\update.sig.json"; DestDir: "{tmp}\fvs"; Flags: ignorev
 Filename: "{tmp}\fvs\FreeVideoStudio.exe"; Parameters: "--install --smart-update ""{tmp}\fvs""{code:ForwardedArguments}"; WorkingDir: "{tmp}\fvs"; StatusMsg: "Starting the Free Video Studio installer…"; Flags: waituntilterminated runasoriginaluser
 
 [Code]
+const
+  PF_SSE4_2_INSTRUCTIONS_AVAILABLE = 38;
+  FirstBuildReportingSse42 = 19041;
+
+function IsProcessorFeaturePresent(ProcessorFeature: Cardinal): Integer;
+  external 'IsProcessorFeaturePresent@kernel32.dll stdcall';
+
+function CpuLacksX64V2Baseline: Boolean;
+var
+  Version: TWindowsVersion;
+begin
+  GetWindowsVersionEx(Version);
+  Result := (Version.Build >= FirstBuildReportingSse42) and
+            (IsProcessorFeaturePresent(PF_SSE4_2_INSTRUCTIONS_AVAILABLE) = 0);
+end;
+
+function InitializeSetup: Boolean;
+begin
+  Result := True;
+  if CpuLacksX64V2Baseline then
+  begin
+    SuppressibleMsgBox('Free Video Studio cannot run on this PC.' + #13#10#13#10 +
+      'It needs a processor with SSE4.2, which almost every PC made since about 2009 has. ' +
+      'This processor does not have it.' + #13#10#13#10 + 'Nothing was installed or changed.',
+      mbCriticalError, MB_OK, IDOK);
+    Result := False;
+  end;
+end;
+
 function IsForwardedSwitch(const S: String): Boolean;
 begin
   Result := (CompareText(S, '--auto-update') = 0) or (CompareText(S, '--source-current') = 0) or

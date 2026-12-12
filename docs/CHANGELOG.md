@@ -18,7 +18,7 @@ What people who use Free Video Studio read: plain-English notes about what chang
 
 - **Sounds Like Any Other Player:** Videos recorded in mono now play and export at their real level instead of 3 dB quieter, surround videos sound the same in the preview and the file, and the Windows Volume Mixer and headset keys can lower the app again.
 
-- **Choose The Sound Track:** If a video has more than one sound track, like game sound and your microphone, the app asks which one to use. The preview, the loudness matching and the export all use your choice, and your project remembers it. The app now needs a processor from about 2009 or newer.
+- **Choose The Sound Track:** If a video has more than one sound track, like game sound and your microphone, the app asks which one to use. The preview, the loudness matching and the export all use your choice, and your project remembers it. PCs older than about 2009 are no longer supported; the installer says so.
 
 - **Same Sound Everywhere:** Meme sound in previews is as loud as in the export, and each meme keeps its Music continues or stops choice. The Speed Editor and Voice-Over Studio use your Video volume, merger freeze sounds match each clip, a muted preview stays silent, and Apply waits for the last voice take.
 
