@@ -228,6 +228,86 @@ public sealed class CommentaryNoRoomTests : IDisposable
         dialog.Close();
     }
 
+    [Fact]
+    public void PitchCheckKeepsVoicedBurstsSeparateFromGameNoise()
+    {
+        int rate = CommentarySound.Rate;
+        var noise = new Random(27);
+        var samples = Enumerable.Range(0, rate * 4).Select(i => i < rate || i >= rate * 3 ? 0f
+            : i < rate * 2 ? (float)Math.Sin(2 * Math.PI * 180 * i / rate) : (float)(noise.NextDouble() - 0.5)).ToArray();
+        var active = CommentarySound.Detect(samples, rate);
+        Assert.Equal(new TimeSpanSec(1, 3), Assert.Single(active));
+        var sound = new SoundEvidence(active, SoundEvidenceSource.Measured) { LikelySpeech = CommentarySound.SpeechSpans(samples, active) };
+        var combined = SoundEvidence.Combine([CommentarySound.Shift(sound, Offset)]);
+        var speech = Assert.Single(combined.LikelySpeech!);
+        Assert.Equal(Offset + 1, speech.Start, 4);
+        Assert.InRange(speech.End, Offset + 2, Offset + 2.25);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GameReviewRescuesTheRecordedFailureWithoutChangingTheOriginalWords(bool voice)
+    {
+        CommentarySound.ProbeForTests = (_, start, dur, _) => Task.FromResult(Measured(start, dur) with { LikelySpeech = [] });
+        var provider = new PartProvider(Story, FirstPart, SecondPart, true);
+        var result = await CommentaryService.GenerateCommentaryWithReportAsync(Request(provider, voice) with { InteractiveReview = true }, "fixture");
+        Assert.True(result.ReviewOverSound);
+        Assert.Contains("game effects", provider.Prompts[1]);
+        var first = Assert.Single(result.Track.Lines!, l => l.Text == "One two three four five six seven eight");
+        Assert.True(first.LimitVoiceToLine);
+        var clock = OutputTimeline.Create(Length * 1000, null, Speed);
+        double end = clock.SourceToOutput(first.SourceEndSec - Offset);
+        Assert.Equal(voice ? 4.109 : 2.609, end, 3);
+        Assert.True(end <= clock.SourceToOutput(4) + CommentaryEditorial.SceneToleranceSec);
+        Assert.Equal(0, result.FailedChunks);
+    }
+
+    [Fact]
+    public async Task ReadableButLongVoiceLineReachesTheFitterWithoutCrossingSpeech()
+    {
+        const string words = """[{"start":14.6,"end":16.8,"event":14.4,"moment":"decision","text":"Taking the long way around the hill","confidence":0.9}]""";
+        var provider = new PartProvider(Story, words, "[]", false);
+        var result = await CommentaryService.GenerateCommentaryWithReportAsync(Request(provider, true) with { InteractiveReview = true }, "fixture");
+        Assert.False(result.ReviewOverSound);
+        var line = Assert.Single(result.Track.Lines!);
+        Assert.True(line.LimitVoiceToLine);
+        Assert.InRange(line.SourceEndSec, Offset + 15.8, Offset + 16.8);
+        Assert.Equal(0, result.FailedChunks);
+        Assert.Equal(1, result.Outcome!.Skipped);
+        Assert.Single(provider.Prompts);
+    }
+
+    [Fact]
+    public async Task TooShortOnFinishedClockSkipsEvenTheStoryRequest()
+    {
+        var provider = new PartProvider(Story, FirstPart, SecondPart, false) { Failure = new(AiVendor.Anthropic, AiProviderErrorKind.QuotaExhausted, "unexpected request") };
+        var result = await CommentaryService.GenerateCommentaryWithReportAsync(Request(provider, true) with { DurationSec = 1.25, InteractiveReview = true }, "fixture");
+        Assert.Empty(result.Track.Lines!);
+        Assert.Equal(1, result.Outcome!.Skipped);
+        Assert.Equal("No Space for a Caption", CommentaryOutcome.DescribeNoCaptions(result, false, false).Title);
+    }
+
+    [Theory]
+    [InlineData(CommentaryProfile.Fortnite, true)]
+    [InlineData(CommentaryProfile.OtherGame, true)]
+    [InlineData(CommentaryProfile.Everyday, false)]
+    public async Task OneSuggestionOverEffectsOffersReviewOnlyForGames(CommentaryProfile profile, bool rescue)
+    {
+        CommentarySound.ProbeForTests = (_, start, dur, _) => Task.FromResult(Measured(start, dur) with { LikelySpeech = [] });
+        const string one = """[{"start":1,"end":2.9,"event":1,"moment":"danger","text":"Watch out","confidence":0.9}]""";
+        var provider = new PartProvider(Story, one, "[]", false);
+        var result = await CommentaryService.GenerateCommentaryWithReportAsync(Request(provider, true) with { InteractiveReview = true, Profile = profile }, "fixture");
+        Assert.Equal(1, result.Outcome!.Suggested);
+        Assert.Equal(rescue, result.ReviewOverSound);
+        if (rescue) Assert.Equal("Watch out", Assert.Single(result.Track.Lines!).Text);
+        else
+        {
+            Assert.Empty(result.Track.Lines!);
+            Assert.Contains("Watch out", CommentaryOutcome.DescribeNoCaptions(result, false, false).Message);
+        }
+    }
+
     private sealed class PartProvider(string story, string one, string two, bool twoFirst) : IAiVisionProvider
     {
         private readonly TaskCompletionSource _first = new(TaskCreationOptions.RunContinuationsAsynchronously);

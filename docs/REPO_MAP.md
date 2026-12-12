@@ -321,6 +321,7 @@ AI limits & accounts: Services\AiLimits.cs (5-hour / weekly / daily / credit lim
 AI progress:          Services\AiProgress.cs (stages, time left, ambient tracker, request timing), Controls\AiProgressPanel.cs (the big
                       bar, compact chip form), AvaloniaApp.axaml AppAiComputerIconGeometry + Button.AiFeature (AI icon);
                       tests AiProgressAndAiButtonsTests.cs. Spec: 10 SYS-AIPROGRESS (AIAUDIT_12), 04 UI-AIPROGRESS.
+AI game sound review: Services/CommentarySound.cs, CommentaryEditorial.cs, CommentaryService.cs, CommentaryOutcome.cs, GranularSpeedEditorWindow.AiCommentary.cs and CommentaryNoRoomTests.cs (10 SYS-AIEDITORIAL, AIGAMEREVIEW_01).
 AI story captions:    Services\CommentaryStory.cs (whole-video story pass, joined-clip parts, AISTORY_01), GranularSpeedEditorWindow.AiCommentary.cs
                       (MergePieces: whole merge as one video, AIMERGEWHOLE_01), VideoMergerWindow.CaptionGuard.cs (wipe-or-undo on clip
                       list change, MERGECAPWIPE_01), Services\CommentaryPacing.cs (gap and repeat rules, AIPACING_01),

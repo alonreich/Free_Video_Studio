@@ -53,6 +53,42 @@ public static class CommentarySound
         return MergeSpans(spans, BridgeSec).Where(s => s.Length >= MinSpanSec - 1e-9).ToList();
     }
 
+    internal static IReadOnlyList<TimeSpanSec> SpeechSpans(ReadOnlySpan<float> samples, IReadOnlyList<TimeSpanSec> active)
+    {
+        int frame = (int)(Rate * FrameSec);
+        var voiced = new List<TimeSpanSec>();
+        foreach (var span in active)
+        {
+            int begin = (int)Math.Round(span.Start * Rate);
+            int end = Math.Min(samples.Length, (int)Math.Round(span.End * Rate));
+            for (int i = begin; i + frame <= end; i += frame)
+            {
+                var block = samples.Slice(i, frame);
+                if (!HasPitch(block)) continue;
+                voiced.Add(new TimeSpanSec(Math.Max(span.Start, i / (double)Rate - 0.15),
+                    Math.Min(span.End, (i + frame) / (double)Rate + 0.2)));
+            }
+        }
+        return MergeSpans(voiced, BridgeSec);
+    }
+
+    private static bool HasPitch(ReadOnlySpan<float> block)
+    {
+        for (int lag = Rate / 400; lag <= Rate / 75; lag++)
+        {
+            double xy = 0, xx = 0, yy = 0;
+            for (int i = lag; i < block.Length; i++)
+            {
+                double x = block[i], y = block[i - lag];
+                xy += x * y;
+                xx += x * x;
+                yy += y * y;
+            }
+            if (xx + yy > block.Length * 1e-6 && 2 * xy > 0.55 * (xx + yy)) return true;
+        }
+        return false;
+    }
+
     public static IReadOnlyList<TimeSpanSec> MergeSpans(IEnumerable<TimeSpanSec> spans, double bridgeSec)
     {
         var merged = new List<TimeSpanSec>();
@@ -66,7 +102,10 @@ public static class CommentarySound
     }
 
     public static SoundEvidence Shift(SoundEvidence e, double bySec)
-        => e with { Protected = e.Protected.Select(s => new TimeSpanSec(s.Start + bySec, s.End + bySec)).ToList() };
+    {
+        TimeSpanSec ShiftOne(TimeSpanSec s) => new(s.Start + bySec, s.End + bySec);
+        return e with { Protected = e.Protected.Select(ShiftOne).ToList(), LikelySpeech = e.LikelySpeech?.Select(ShiftOne).ToList() };
+    }
 
     public static string? DescribeForPrompt(SoundEvidence e, double partStartAbs, double partEndAbs)
     {
@@ -129,7 +168,8 @@ public static class CommentarySound
             if (source != SoundEvidenceSource.Measured) return new SoundEvidence(Array.Empty<TimeSpanSec>(), source);
             var s = new float[b.Length / 2];
             for (int i = 0; i < s.Length; i++) s[i] = BitConverter.ToInt16(b, i * 2) / 32768f;
-            return new SoundEvidence(Detect(s, Rate), SoundEvidenceSource.Measured);
+            var active = Detect(s, Rate);
+            return new SoundEvidence(active, SoundEvidenceSource.Measured) { LikelySpeech = SpeechSpans(s, active) };
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {

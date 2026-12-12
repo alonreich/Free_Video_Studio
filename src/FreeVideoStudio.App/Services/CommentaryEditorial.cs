@@ -36,6 +36,7 @@ public readonly record struct TimeSpanSec(double Start, double End)
 
 public sealed record SoundEvidence(IReadOnlyList<TimeSpanSec> Protected, SoundEvidenceSource Source)
 {
+    public IReadOnlyList<TimeSpanSec>? LikelySpeech { get; init; }
     public static readonly SoundEvidence Unknown = new(Array.Empty<TimeSpanSec>(), SoundEvidenceSource.Unknown);
 
     public static SoundEvidence Combine(IEnumerable<SoundEvidence> parts)
@@ -47,7 +48,12 @@ public sealed record SoundEvidence(IReadOnlyList<TimeSpanSec> Protected, SoundEv
             : list.Any(p => p.Source == SoundEvidenceSource.Measured) ? SoundEvidenceSource.Measured
             : list.All(p => p.Source == SoundEvidenceSource.NoSoundTrack) ? SoundEvidenceSource.NoSoundTrack
             : SoundEvidenceSource.Unknown;
-        return new SoundEvidence(CommentarySound.MergeSpans(spans, 0.05), source);
+        return new SoundEvidence(CommentarySound.MergeSpans(spans, 0.05), source)
+        {
+            LikelySpeech = source == SoundEvidenceSource.Measured
+                ? CommentarySound.MergeSpans(list.SelectMany(p => p.LikelySpeech ?? p.Protected), 0.05)
+                : null
+        };
     }
 }
 
@@ -227,10 +233,10 @@ public static class CommentaryEditorial
         return Math.Clamp((int)Math.Floor(words + 1e-6), 0, c.Mix.MaxWordsPerLine);
     }
 
-    public static string? DescribeWindows(EditorialContext c, double partStartAbs, double partEndAbs)
+    public static string? DescribeWindows(EditorialContext c, double partStartAbs, double partEndAbs, bool includeClear = false)
     {
         if (c.Sound is not { Source: SoundEvidenceSource.Measured } sound
-            || !sound.Protected.Any(p => p.End > partStartAbs && p.Start < partEndAbs)) return null;
+            || !includeClear && !sound.Protected.Any(p => p.End > partStartAbs && p.Start < partEndAbs)) return null;
         var windows = SpeakingWindows(c, partStartAbs, partEndAbs);
         string tail = partEndAbs < c.RangeEndSec - 0.05
             ? FormattableString.Invariant($" Something in the last {MaxDelaySec:0} seconds of this clip may still get a very short line, because it can be placed just after this clip ends.")
@@ -339,14 +345,14 @@ public static class CommentaryEditorial
     public static (double StartOut, double EndOut)? FindSlot(MomentCandidate m, MomentKind kind, EditorialContext c, IReadOnlyList<TimeSpanSec> keptOut)
         => FindSlot(m, kind, c, keptOut, NotableTimes(Rank([m], c), c), out _);
     private static (double StartOut, double EndOut)? FindSlot(MomentCandidate m, MomentKind kind, EditorialContext c,
-        IReadOnlyList<TimeSpanSec> keptOut, IReadOnlyList<double> notable, out string reason)
+        IReadOnlyList<TimeSpanSec> keptOut, IReadOnlyList<double> notable, out string reason, bool allowShortening = false)
     {
         var sound = c.Sound ?? SoundEvidence.Unknown;
         var blocked = ProtectedOut(c).Concat(keptOut.Select(k => new TimeSpanSec(k.Start - LineGuardSec, k.End + LineGuardSec)));
         var occupied = CommentarySound.MergeSpans(blocked, 0);
         double eventOut = ToOut(c, Math.Clamp(m.EventSec, c.RangeStartSec, c.RangeEndSec));
-        double need = NeededOutSec(m.Line, c);
-        double wanted = Math.Max(need, ToOut(c, m.Line.SourceEndSec) - ToOut(c, m.Line.SourceStartSec));
+        double need = allowShortening ? c.Mix.MinReadableSec : NeededOutSec(m.Line, c);
+        double wanted = Math.Max(NeededOutSec(m.Line, c), ToOut(c, m.Line.SourceEndSec) - ToOut(c, m.Line.SourceStartSec));
         double limit = Math.Min(ToOut(c, c.RangeEndSec), Math.Min(
             NextBreakOut(c, eventOut, c.SceneBreaks ?? Array.Empty<double>(), 0),
             NextBreakOut(c, eventOut, (c.Beats ?? Array.Empty<StoryBeat>()).Select(b => b.Start), SceneToleranceSec)));
@@ -395,7 +401,7 @@ public static class CommentaryEditorial
         return null;
     }
 
-    public static EditorialDecision Decide(IReadOnlyList<MomentCandidate> candidates, EditorialContext c, CommentaryChattiness chattiness)
+    public static EditorialDecision Decide(IReadOnlyList<MomentCandidate> candidates, EditorialContext c, CommentaryChattiness chattiness, bool allowShortening = false)
     {
         var ranked = Rank(candidates, c);
         var notable = NotableTimes(ranked, c);
@@ -411,6 +417,8 @@ public static class CommentaryEditorial
             if (why == null && (c.OtherLines ?? Array.Empty<string>()).Any(t => CommentaryPacing.Similar(t, m.Line.Text))) why = "it repeats a line already in the video";
             if (why != null) { left.Add((m.Line, why)); continue; }
             var slot = FindSlot(m, kind, c, keptOut, notable, out var reason);
+            if (slot == null && allowShortening && c.ForVoice)
+                slot = FindSlot(m, kind, c, keptOut, notable, out _, allowShortening: true);
             if (slot is not { } at)
             {
                 bool crowded = keptOut.Count > 0 && FindSlot(m, kind, c, [], notable, out _) != null;
