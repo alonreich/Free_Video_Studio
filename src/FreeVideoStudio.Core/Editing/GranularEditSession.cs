@@ -164,7 +164,9 @@ public sealed partial class GranularEditSession
         return sb.ToString();
     }
 
-    public bool IsDirty => BuildStateSignature() != _openingSignature || PendingStartMs >= 0 || PendingEndMs >= 0;
+    public const string LoneMarkTag = "LONEMARK_01";
+
+    public bool IsDirty => BuildStateSignature() != _openingSignature;
 
     public double SpeedAt(double relPosMs)
     {

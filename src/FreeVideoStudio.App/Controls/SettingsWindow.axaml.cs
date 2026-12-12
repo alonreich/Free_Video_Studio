@@ -124,7 +124,7 @@ public partial class SettingsWindow : Window
 
     private void OnSaveClicked(object? sender, RoutedEventArgs e) => SaveAndClose();
 
-    private void OnCancelClicked(object? sender, RoutedEventArgs e) => FreeVideoStudio.Core.Abstractions.TaskForget.Forget(RequestCloseAsync());
+    private void OnCancelClicked(object? sender, RoutedEventArgs e) { if (!_closePromptOpen) DiscardAndClose(); }
 
     internal async Task RequestCloseAsync()
     {

@@ -307,7 +307,9 @@ public class GranularEditSessionTests
         s.MarkOpened();
         Assert.False(s.IsDirty);
         s.PendingStartMs = 500;
-        Assert.True(s.IsDirty);
+        Assert.False(s.IsDirty);
+        s.PendingEndMs = 900;
+        Assert.False(s.IsDirty);
         s.ClearPendingMarks();
         Assert.False(s.IsDirty);
         s.BaseSpeed = 3.0;

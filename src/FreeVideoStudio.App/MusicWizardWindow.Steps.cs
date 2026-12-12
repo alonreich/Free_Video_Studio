@@ -307,11 +307,10 @@ public partial class MusicWizardWindow
     {
         if (_editIndex < 0 || _editIndex >= _playlist.Count || !PartLanesActive) return;
         StopPreview();
-        bool reset = await Controls.ConfirmDialogWindow.AskAsync(this,
-            "Everything you cut from this song comes back.", "Use the whole song again?", "RESET", "CANCEL", destructive: true);
-        RuntimeLog.Info("MUSIC_WIZARD", $"Reset part of song {_editIndex + 1}: {(reset ? "confirmed" : "cancelled")}.");
-        if (!reset) return;
         ResetPart();
+        RuntimeLog.Info("MUSIC_WIZARD", $"Reset part of song {_editIndex + 1} without asking; Ctrl+Z brings the cut back.");
+        ShowToastSuccess("The whole song is back. Ctrl+Z brings your cut back.");
+        await Task.CompletedTask;
     }
 
     private void ResetPart()

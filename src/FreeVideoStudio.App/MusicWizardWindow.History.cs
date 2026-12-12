@@ -57,10 +57,19 @@ public partial class MusicWizardWindow
         };
     }
 
+    private MusicWizardSnapshot? _openingSnapshot;
+
+    internal const string OpenStateTag = "MUSICOPENSTATE_01";
+
+    internal bool HasChangesSinceOpening => _openingSnapshot == null
+        ? _playlist.Count > 0
+        : !Equals(CaptureWizardSnapshot(), _openingSnapshot);
+
     private void ResetWizardHistory()
     {
         _history.Reset(CaptureWizardSnapshot());
         _historyReady = true;
+        if (InitialState != null && _openingSnapshot == null) _openingSnapshot = _history.Current;
     }
 
     private void RecordWizardEdit()
@@ -85,6 +94,7 @@ public partial class MusicWizardWindow
     {
         if (!_historyReady || _restoringHistory) return;
         _history.ReplaceCurrent(CaptureWizardSnapshot());
+        if (_openingSnapshot != null && !_history.CanUndo) _openingSnapshot = _history.Current;
     }
 
     private void WizardHistoryKeyDown(object? sender, KeyEventArgs e)

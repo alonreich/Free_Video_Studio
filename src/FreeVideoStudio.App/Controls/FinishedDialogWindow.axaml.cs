@@ -166,28 +166,12 @@ public partial class FinishedDialogWindow : Window
         Close();
     }
 
-    private async void OnUploadNewClicked(object? sender, RoutedEventArgs e)
-    {
-        if (Infrastructure.SettingsManager.Instance.ConfirmFinishedDialogExit
-            && !await ConfirmAsync("Open Another Video",
-                                   "Close this project and open another video?\nThe file you just exported is safe on disk.",
-                                   "OPEN VIDEO"))
-        {
-            return;
-        }
+    internal const string NoAskTag = "FINISHNOASK_01";
 
+    private void OnUploadNewClicked(object? sender, RoutedEventArgs e)
+    {
         DialogResult = 2;
         Close();
-    }
-
-    private async System.Threading.Tasks.Task<bool> ConfirmAsync(string title, string message, string yesText)
-    {
-        var dlg = new ConfirmDialogWindow();
-        dlg.SetTitle(title);
-        dlg.SetMessage(message);
-        dlg.SetButtonText(yesText, "CANCEL");
-        await dlg.ShowDialog(this);
-        return dlg.Result;
     }
 
     private void OnWhatsAppClicked(object? sender, RoutedEventArgs e) => ShareTo("WhatsApp");
@@ -254,16 +238,8 @@ public partial class FinishedDialogWindow : Window
         Close();
     }
 
-    private async void OnExitClicked(object? sender, RoutedEventArgs e)
+    private void OnExitClicked(object? sender, RoutedEventArgs e)
     {
-        if (Infrastructure.SettingsManager.Instance.ConfirmFinishedDialogExit
-            && !await ConfirmAsync("Exit the App",
-                                   "Close the application now?\nThe file you just exported is safe on disk.",
-                                   "YES, EXIT"))
-        {
-            return;
-        }
-
         DialogResult = 1;
         Close();
     }

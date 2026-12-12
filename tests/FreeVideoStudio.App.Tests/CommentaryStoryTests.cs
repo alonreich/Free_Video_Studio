@@ -157,12 +157,13 @@ public sealed class CommentaryStoryTests
     }
 
     [Fact]
-    public void Merger_wipe_warning_names_the_change_and_both_choices()
+    public void Merger_wipe_notice_names_the_change_and_the_undo()
     {
         Assert.Contains("order", VideoMergerWindow.CaptionWipeMessage);
-        Assert.Contains("adding or removing a video", VideoMergerWindow.CaptionWipeMessage);
-        Assert.Contains("wipe the captions and voice", VideoMergerWindow.CaptionWipeMessage);
-        Assert.Contains("undo the change", VideoMergerWindow.CaptionWipeMessage);
+        Assert.Contains("wiped", VideoMergerWindow.CaptionWipeMessage);
+        Assert.Contains("Ctrl+Z", VideoMergerWindow.CaptionWipeMessage);
+        string source = System.IO.File.ReadAllText(System.IO.Path.Combine(RepoRoot.Path, "src", "FreeVideoStudio.App", "VideoMergerWindow.CaptionGuard.cs"));
+        Assert.DoesNotContain("AskAsync", source);
     }
 
     [Fact]

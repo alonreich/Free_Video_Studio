@@ -89,7 +89,7 @@ public partial class CropToolWindow
         _changingProfile = true;
         try
         {
-            _edit.Dirty = false;
+            _edit.MarkClean();
             var updated = MaskOverlayManager.GetAvailableProfiles();
             if (profileCombo != null)
             {

@@ -335,6 +335,7 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
         var addMusicBtn = AddMusicButtonCtl;
         if (addMusicBtn != null)
         {
+            InstallMusicRemoveMenu(addMusicBtn);
             addMusicBtn.Click += async (s, e) =>
             {
                 try

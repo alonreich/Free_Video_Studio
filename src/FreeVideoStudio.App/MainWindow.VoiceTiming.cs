@@ -65,6 +65,9 @@ public partial class MainWindow
         return true;
     }
 
+    internal const string VoiceTimingNoticeTag = "VOTIMING_02";
+    internal const string VoiceTimingNotice = "Voice-over timing changed. The moved takes are marked for review. Ctrl+Z to undo.";
+
     private bool _voiceTimingPromptOpen;
     private async Task ResolveVoiceTimingChangeAsync()
     {
@@ -79,9 +82,12 @@ public partial class MainWindow
             if (before == null || after == null) return;
             var takes = GetExistingVoiceOverTakes(_voiceOverResult);
             var affected = takes.Where(t => TakeAffected(t, before, after)).Select(t => t.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            keep = affected.Count == 0 || await (VoiceTimingDecisionSeam?.Invoke() ?? ConfirmDialogWindow.AskAsync(this,
-                "This changes the timing of your recording.\n\nYour audio will be kept at its natural speed. Review the marked takes before exporting.",
-                "Voiceover timing changed", "Keep change and review", "Cancel change"));
+            keep = affected.Count == 0 || await (VoiceTimingDecisionSeam?.Invoke() ?? Task.FromResult(true));
+            if (keep && affected.Count > 0 && VoiceTimingDecisionSeam == null)
+            {
+                ShowTacticalFeedback(VoiceTimingNotice, Controls.NoticeKind.Info);
+                RuntimeLog.Info("VoiceOver", $"{VoiceTimingNoticeTag}: timing change kept without asking; {affected.Count} take(s) marked for review.");
+            }
             _committingVoiceTiming = true;
             if (!keep) RestoreVoiceTiming(before);
             else if (_voiceOverResult is { } voice)

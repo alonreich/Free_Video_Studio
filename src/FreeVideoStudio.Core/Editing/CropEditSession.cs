@@ -51,6 +51,29 @@ public sealed class CropEditSession
 
     public bool Dirty { get; set; }
 
+    public const string CleanBaselineTag = "CROPCLEAN_01";
+
+    private CropLayoutSnapshot? _cleanLayout;
+    private HashSet<string>? _cleanDeleted;
+
+    public void MarkClean()
+    {
+        Dirty = false;
+        _cleanLayout = Capture();
+        _cleanDeleted = new HashSet<string>(DeletedRoleKeys, StringComparer.OrdinalIgnoreCase);
+    }
+
+    public bool MatchesCleanLayout()
+    {
+        if (_cleanLayout is null || _cleanDeleted is null || !DeletedRoleKeys.SetEquals(_cleanDeleted)) return false;
+        var now = Capture().Items;
+        var then = _cleanLayout.Items;
+        if (now.Length != then.Length) return false;
+        for (int i = 0; i < now.Length; i++)
+            if (!now[i].Equals(then[i] with { CropImagePath = now[i].CropImagePath })) return false;
+        return true;
+    }
+
     public string? ActiveProfile { get; set; }
 
     public bool GateUnlocked { get; set; }
@@ -408,6 +431,7 @@ public sealed class CropEditSession
         var removed = _layers.ToList();
         _layers.Clear();
         DeletedRoleKeys.Clear();
+        if (!tombstonePlacedElements) { _cleanLayout = null; _cleanDeleted = null; }
         if (tombstonePlacedElements)
             foreach (CropLayer layer in removed) DeletedRoleKeys.Add(layer.RoleKey);
         SelectedRoleKey = null;
@@ -447,7 +471,7 @@ public sealed class CropEditSession
         finally { IsRestoring = false; }
 
         History.ReplaceCurrent(Capture());
-        Dirty = true;
+        Dirty = !MatchesCleanLayout();
         return (label, _layers.ToList());
     }
 

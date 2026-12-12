@@ -1494,10 +1494,10 @@ Settings window tools: "Restore this tab" (SETRESTORE_01), the Danger Zone (SETD
 Backup / Import (SETBACKUP_01) and the instant search (SETSEARCH_01). Every one of them changes
 PENDING values only — nothing reaches settings.json until SAVE.
 
-### SettingsWindow.RestoreTabAsync — SETRESTORECONFIRM_01 (line 36)
+### SettingsWindow.RestoreTab — SETRESTORECONFIRM_01 (line 31)
 
-SETRESTORECONFIRM_01 — "Restore this tab" asks first, like "Reset all settings": the only other
-way back was CANCEL, which also throws away the changes on every OTHER tab.
+SETRESTORECONFIRM_01 (retired 2026-12-12, owner) — "Restore this tab" and "Reset all settings" no
+longer ask: both stay pending until SAVE and the footer says CANCEL undoes them.
 
 ### SettingsWindow.BuildSearchIndex (line 170)
 
