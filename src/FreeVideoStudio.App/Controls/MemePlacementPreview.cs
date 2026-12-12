@@ -72,7 +72,7 @@ public sealed class MemePlacementPreview : Canvas
     public MemePlacementPreview()
     {
         ClipToBounds = true;
-        _frame.Background = new SolidColorBrush(Color.FromRgb(28, 32, 40));
+        _frame.Bind(Border.BackgroundProperty, _frame.GetResourceObservable("AppVideoSurfaceBrush"));
         _frame.Child = _frameLabel;
         Children.Add(_frame);
         Children.Add(_image);

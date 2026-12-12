@@ -230,8 +230,8 @@
                                 Padding="6,8">
                             <StackPanel Spacing="6" VerticalAlignment="Top" HorizontalAlignment="Center">
                                 <TextBlock Text="ZOOM" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize11}" FontWeight="Bold" HorizontalAlignment="Center" IsHitTestVisible="False" />
-                                <Button Name="ZoomInButton" Classes="Secondary" Content="+" MinWidth="40" MinHeight="34" FontWeight="Bold" Padding="0" ToolTip.Tip="Zoom in a little." Cursor="Hand" />
-                                <Button Name="ZoomOutButton" Classes="Secondary" Content="&#x2212;" MinWidth="40" MinHeight="34" FontWeight="Bold" Padding="0" ToolTip.Tip="Zoom out a little." Cursor="Hand" />
+                                <Button Name="ZoomInButton" Classes="Secondary" Content="+" AutomationProperties.Name="Zoom in" MinWidth="40" MinHeight="34" FontWeight="Bold" Padding="0" ToolTip.Tip="Zoom in a little." Cursor="Hand" />
+                                <Button Name="ZoomOutButton" Classes="Secondary" Content="&#x2212;" AutomationProperties.Name="Zoom out" MinWidth="40" MinHeight="34" FontWeight="Bold" Padding="0" ToolTip.Tip="Zoom out a little." Cursor="Hand" />
                                 <Button Name="ZoomFitButton" Classes="Secondary" Content="FIT" MinWidth="40" MinHeight="30" FontSize="{DynamicResource AppFontSize10}" Padding="0" ToolTip.Tip="Shrink the picture so the whole game screen fits." Cursor="Hand" />
                                 <Button Name="ZoomActualButton" Classes="Secondary" Content="1:1" MinWidth="40" MinHeight="30" FontSize="{DynamicResource AppFontSize10}" Padding="0" ToolTip.Tip="Show the picture at its real size, pixel for pixel." Cursor="Hand" />
                                 <TextBlock Name="ZoomLabel" Text="Fit" Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="{DynamicResource AppFontSize11}" FontWeight="Bold" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="{DynamicResource AppZoomStripTextMaxWidth}" IsHitTestVisible="False" />

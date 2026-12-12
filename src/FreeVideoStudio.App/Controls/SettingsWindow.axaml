@@ -129,9 +129,9 @@
                                     <TextBlock Classes="H1" Text="Backup"/>
                                     <TextBlock Classes="Hint" Text="Save all your settings to one file, or load them back (for example on a new computer). AI keys are never put in the backup."/>
                                     <StackPanel Orientation="Horizontal" Spacing="10">
-                                        <Button Name="BackupSettingsBtn" Classes="Secondary" Content="Backup Settings…" Click="OnBackupSettings" Cursor="Hand"
+                                        <Button Name="BackupSettingsBtn" Classes="Secondary" Content="Back Up Settings…" Click="OnBackupSettings" Cursor="Hand"
                                                 ToolTip.Tip="Saves every setting in this window to a file you choose. Your AI keys are left out on purpose."/>
-                                        <Button Name="ImportSettingsBtn" Classes="Secondary" Content="Import Settings…" Click="OnImportSettings" Cursor="Hand"
+                                        <Button Name="ImportSettingsBtn" Classes="Secondary" Content="Restore Settings…" Click="OnImportSettings" Cursor="Hand"
                                                 ToolTip.Tip="Loads settings from a backup file. You can look them over first: nothing changes until you press SAVE."/>
                                     </StackPanel>
                                     <TextBlock Name="BackupStatusText" Classes="Hint" Text=""/>

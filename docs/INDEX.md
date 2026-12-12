@@ -120,6 +120,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   UxAudit3Tests.cs                           04 UI-SAFEGUARDS | 04 UI-THEME (HWSTATUS_01, RAILCONTRAST_01, SHEETFOCUS_01, EXPORTCANCEL_02, MAINWORDING_01)
   UxAudit4Tests.cs                           04 UI-SAFEGUARDS (UIWORDS_03, ERRDETAILS_01, MERGERCLEARUNDO_01, NOMASKGUARD_01, TOOLSWITCHNOASK_01, KILLREADABLE_01, OPENKEYS_01, SETAITOP_01, SETSAVEDNOW_01, TIMELINETAB_01, RDPBADGE_01)
   UxAudit5Tests.cs                           04 UI-SAFEGUARDS | 04 UI-GRANULAR (NOTICESOLID_01, NOTICEKINDS_01, ZOOMSTYLEPREVIEW_01, ZOOMGLIDEWARN_01)
+  UxAudit6Tests.cs                           04 UI-SAFEGUARDS (SPEEDCLOSEASK_01, FINISHWORDS_01, FINISHWARN_01, ERRNEXT_01, EXPORTMENU_01, SETCOPY_03, HUDHINTWRAP_01, CROPZOOMNAMES_01, GRAPHTOKENS_01)
   AiFrameSequenceExtractor.cs                10 SYS-AISETTINGS
   CommentaryService.cs                       10 SYS-AISETTINGS | 10 SYS-AIEDITORIAL (Finish, EditorialContextFor, TryParseCandidates) | 10 SYS-AICOMMREUSE (StoryFactKey, StoryStillAsync, PartMediaAsync, PrefetchPartAsync)
   CommentaryStory.cs                         10 SYS-AIINTEG (AISTORY_01) | 04 UI-AICOMMENTARY
@@ -1808,6 +1809,7 @@ SETZOOM_01                                   04 UI-SETTINGS-ABOUT  [retired → 
 SETGAME_01                                   04 UI-SETTINGS-ABOUT
 SETMUSICDIR_01                               04 UI-SETTINGS-ABOUT
 MEMEPENDING_01                               04 UI-SETTINGS-ABOUT
+SETCOPY_03                                   04 UI-SETTINGS-ABOUT | 04 UI-SAFEGUARDS
 SETSEARCH_01                                 04 UI-SETTINGS-ABOUT
 SETBACKUP_01                                 04 UI-SETTINGS-ABOUT
 SETABOUTSAVE_01                              04 UI-SETTINGS-ABOUT
@@ -2065,6 +2067,7 @@ HWSTATUS_01                                  04 UI-SAFEGUARDS | 03 FFM-HWENC   [
 RAILCONTRAST_01                              04 UI-SAFEGUARDS | 04 UI-THEME   [AppOnRailInfoBrush]
 SHEETFOCUS_01                                04 UI-SAFEGUARDS   [MainWindow.ToggleShortcutSheet]
 EXPORTCANCEL_02                              04 UI-SAFEGUARDS   [PhaseOverlayControl KeepExportingButton]
+SPEEDCLOSEASK_01                             04 UI-SAFEGUARDS   [DiscardOnCloseDecisionSeam]
 MAINWORDING_01                               04 UI-SAFEGUARDS
 UNDOMENU_01                                  04 UI-SAFEGUARDS | 07   [MainWindow.OnMenuEditOpened]
 SPEEDPRESETS_01                              04 UI-SAFEGUARDS   [SpeedPresetButtons.BuildPresetMap]

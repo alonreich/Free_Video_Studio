@@ -1571,6 +1571,7 @@ public partial class GranularSpeedEditorWindow : Window
             {
                 if (cancelBtn.Flyout != null) return;
                 RuntimeLog.Info("UI", "Cancel in Granular Speed Editor with no changes — closing without prompting.");
+                _discardConfirmed = true;
                 Avalonia.Threading.Dispatcher.UIThread.Post(Close, Avalonia.Threading.DispatcherPriority.Background);
             };
         }
@@ -1582,6 +1583,7 @@ public partial class GranularSpeedEditorWindow : Window
             var btn = CancelGranularBtnCtl;
             btn?.Flyout?.Hide();
             RuntimeLog.Info("UI", "User confirmed Cancel in Granular Speed Editor.");
+            _discardConfirmed = true;
             Avalonia.Threading.Dispatcher.UIThread.Post(Close, Avalonia.Threading.DispatcherPriority.Background);
         });
 
@@ -5433,11 +5435,38 @@ public partial class GranularSpeedEditorWindow : Window
         return _granularRecoveryWriter.FinishAsync();
     }
 
+    internal const string DiscardOnCloseTitle = "Discard your speed changes?";
+    internal const string DiscardOnCloseMessage = "Closing now throws away the speed changes made here.";
+    private bool _discardConfirmed;
+    private bool _askingDiscard;
+    internal System.Func<Task<bool>>? DiscardOnCloseDecisionSeam { get; set; }
+
+    private async Task AskDiscardThenCloseAsync()
+    {
+        _askingDiscard = true;
+        bool discard;
+        try
+        {
+            discard = DiscardOnCloseDecisionSeam != null
+                ? await DiscardOnCloseDecisionSeam()
+                : await Controls.ConfirmDialogWindow.AskAsync(this, DiscardOnCloseMessage, DiscardOnCloseTitle, "DISCARD CHANGES", "KEEP EDITING", destructive: true);
+        }
+        finally { _askingDiscard = false; }
+        if (!discard) return;
+        _discardConfirmed = true;
+        Close();
+    }
+
     protected override async void OnClosing(Avalonia.Controls.WindowClosingEventArgs e)
     {
         if (_isSafeToClose) { base.OnClosing(e); return; }
         e.Cancel = true;
         if (_editorClosing) return;
+        if (!Accepted && !_discardConfirmed && _edit.IsDirty)
+        {
+            if (!_askingDiscard) AskDiscardThenCloseAsync().Forget();
+            return;
+        }
         _editorClosing = true;
         CancelAiTracking();
         CancelAiCommentary();

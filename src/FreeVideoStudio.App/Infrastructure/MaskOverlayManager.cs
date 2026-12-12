@@ -171,7 +171,7 @@ public static class MaskOverlayManager
         catch (Exception ex)
         {
             RuntimeLog.Fail("MASK PROFILE", $"Failed to read profile '{safeName}': {ex.Message}");
-            return ProfileLoadResult.Failed(safeName, $"Profile '{safeName}' could not be read: {ex.Message}");
+            return ProfileLoadResult.Failed(safeName, $"Profile '{safeName}' could not be read. {UserFacingError.Describe(ex)}");
         }
 
         if (config == null || !CropConfigStore.IsUsableConfig(config))
@@ -206,7 +206,7 @@ public static class MaskOverlayManager
         catch (Exception ex)
         {
             RuntimeLog.Fail("MASK PROFILE", $"WriteProfileLayout('{profileName}') failed: {ex.Message}");
-            return $"The mask profile '{profileName}' could not be applied: {ex.Message}";
+            return $"The mask profile '{profileName}' could not be applied. {UserFacingError.Describe(ex)}";
         }
     }
 
