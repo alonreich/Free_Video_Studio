@@ -2315,6 +2315,7 @@ VOICEGAP_01                                  10 SYS-LOCALVOICE | 01 TL-CAPTIONS 
 AIRECOVERYGAP_01                             10 SYS-AIEDITORIAL | 01 TL-CAPTIONS | 02 AUD-VOICEOVER | 04 UI-AICOMMENTARY [CommentaryEditorial.FindSlot, CommentaryTimingTests]
 AIEDITORIAL_01                               10 SYS-AIEDITORIAL | 01 TL-CAPTIONS | 04 UI-AICOMMENTARY | 02   [CommentaryEditorial.cs (SetupLinkReachSec), CommentaryService.cs, CommentaryStory.cs StoryHighlight.Explains]
 AISPEAKWINDOW_01                             10 SYS-AIEDITORIAL   [CommentaryEditorial.SpeakingWindows, DescribeWindows]
+AIGAMEREVIEW_01                             10 SYS-AIEDITORIAL | 04 UI-AICOMMENTARY | 02 AUD-VOICEOVER | 01 TL-CAPTIONS [CommentaryService.HasRoom, CommentarySound.SpeechSpans, CommentaryEditorial.Decide, CommentaryOutcome, GranularSpeedEditorWindow.AiCommentary.cs, CommentaryNoRoomTests]
 AIOUTCOME_01                                 04 UI-AICOMMENTARY | 10 SYS-AIEDITORIAL   [CommentaryOutcome.cs, ErrorReporter.ShowNoticeAsync]
 AIQUIET_01                                   10 SYS-AIEDITORIAL | 04 UI-AICOMMENTARY   [CommentaryEditorial.UneventfulOutSecBefore]
 AISTYLEPICK_01                               10 SYS-AIEDITORIAL | 01 TL-CAPTIONS | 04 UI-AICOMMENTARY   [CommentaryEditorial.Affinity, DescribeFocus]

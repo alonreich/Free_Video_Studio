@@ -39,13 +39,19 @@ public sealed record CommentaryRequest(
     CommentaryExamine? Examine = null,
     IReadOnlyList<string>? OtherLines = null)
 {
+    public bool InteractiveReview { get; init; }
+    internal bool CanReview => InteractiveReview && RewriteOf == null;
+    internal bool ReviewGameSound => CanReview && CommentaryProfiles.IsGame(Profile);
     public CommentaryPersonality EffectivePersonality =>
         (Personality ?? CommentaryPersonality.FromPreset(CommentaryPersonality.PresetForTone(Tone))).Normalized();
 
     public CaptionTone EffectiveTone => Personality?.Normalized().DominantTone ?? Tone;
 }
 
-public sealed record CommentaryResult(CaptionTrack Track, int FailedChunks, int TotalChunks, string? ContextNote = null, CommentaryOutcome? Outcome = null);
+public sealed record CommentaryResult(CaptionTrack Track, int FailedChunks, int TotalChunks, string? ContextNote = null, CommentaryOutcome? Outcome = null)
+{
+    public bool ReviewOverSound { get; init; }
+}
 
 public sealed class CommentaryCancelledException : OperationCanceledException
 {
@@ -202,6 +208,12 @@ public static class CommentaryService
         if (request.DurationSec <= 0.1)
             return new CommentaryResult(new CaptionTrack(request.Style, request.Position, request.EffectiveTone, request.Language, Array.Empty<CaptionLine>(), request.Look, request.Size, Profile: request.Profile), 0, 0);
 
+        if (request.CanReview && !HasRoom(request))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return new CommentaryResult(new CaptionTrack(request.Style, request.Position, request.EffectiveTone, request.Language, [], request.Look, request.Size, Profile: request.Profile),
+                0, 0, Outcome: new CommentaryOutcome(0, 0, [], 0, request.ForVoice) { Skipped = 1 });
+        }
         IAiVisionProvider provider = request.Provider ?? AiVisionProviders.Get(request.Vendor);
         string effectiveModel = EffectiveModel(request.Vendor, request.Model);
 
@@ -221,6 +233,7 @@ public static class CommentaryService
         var examine = CommentaryStoryBuilder.ExamineOf(request);
         double storyShift = request.StartSec - examine.StartSec;
 
+        int skipped = 0;
         CommentaryResult Finish()
         {
             var meta = rawCandidates.ToDictionary(c => c.Line.Id);
@@ -229,8 +242,23 @@ public static class CommentaryService
                 .ToList();
             var context = EditorialContextFor(request, personality, story, examine.StartSec, SoundEvidence.Combine(partSound.Where(e => e != null)!));
             var decision = request.RewriteOf == null
-                ? CommentaryEditorial.Decide(candidates, context, personality.Chattiness)
+                ? CommentaryEditorial.Decide(candidates, context, personality.Chattiness, request.CanReview)
                 : CommentaryEditorial.PickRewrite(candidates, context);
+            bool overSound = false;
+            if (request.ReviewGameSound && decision.Kept.Count == 0 && context.Sound is { Source: SoundEvidenceSource.Measured, Protected.Count: > 0 } measured
+                && decision.LeftOut.Any(l => l.Reason.StartsWith(CommentaryEditorial.NoRoomReason, StringComparison.Ordinal)))
+            {
+                LogDecision(decision, context, meta, consoleLog);
+                var review = context with { Sound = ReviewSound(measured) };
+                var alternative = CommentaryEditorial.Decide(candidates, review, personality.Chattiness, allowShortening: true);
+                if (alternative.Kept.Count > 0)
+                {
+                    overSound = true;
+                    context = review;
+                    decision = alternative;
+                    consoleLog?.Invoke("Commentary: offering game sound overlap for review (AIGAMEREVIEW_01).");
+                }
+            }
             LogDecision(decision, context, meta, consoleLog);
             int fitsWithoutVoice = request.RewriteOf == null && request.ForVoice && decision.Kept.Count == 0 && candidates.Count > 0
                 ? CommentaryEditorial.Decide(candidates, context with { ForVoice = false }, personality.Chattiness).Kept.Count
@@ -255,7 +283,10 @@ public static class CommentaryService
                 failed,
                 chunks.Count,
                 note,
-                outcome);
+                outcome with { Skipped = skipped, Rejected = decision.LeftOut.Take(5).Select(l => l.Line.Text).ToArray() })
+            {
+                ReviewOverSound = overSound
+            };
         }
 
         var partLines = new List<CaptionLine>?[chunks.Count];
@@ -329,7 +360,18 @@ public static class CommentaryService
                         consoleLog?.Invoke($"Commentary: part {i + 1} of {chunks.Count} is cut from the finished video — nothing sent.");
                         return;
                     }
-                    sentPart[i] = true;
+                    bool SkipUnusable(SoundEvidence evidence)
+                    {
+                        if (!request.CanReview) return false;
+                        var placement = EditorialContextFor(request, personality, story, examine.StartSec, evidence);
+                        if (chunkEndSec < placement.RangeEndSec - 0.001 && !placement.SceneBreaks!.Any(b => Math.Abs(b - chunkEndSec) < 0.001)) return false;
+                        if (CommentaryEditorial.SpeakingWindows(placement, chunkStartSec, chunkEndSec).Count > 0) return false;
+                        Interlocked.Increment(ref skipped);
+                        AiProgress.Units(Interlocked.Increment(ref partsDone), chunks.Count);
+                        consoleLog?.Invoke($"Commentary: part {i + 1} has no readable window. No caption request sent (AIGAMEREVIEW_01).");
+                        return true;
+                    }
+                    if (hears && SkipUnusable(SoundEvidence.Unknown)) return;
 
                     string statusMsg = $"Writing captions · part {i + 1} of {chunks.Count} ({chunk.Start:0.0}s – {chunk.End:0.0}s)…";
                     progress?.Report(statusMsg);
@@ -343,9 +385,14 @@ public static class CommentaryService
                     {
                         var measured = CommentarySound.Shift(await SoundAsync(plannedParts[i].Path, plannedParts[i].SourceStartSec, chunkDurSec, ct).ConfigureAwait(false), chunkStartSec);
                         partSound[i] = measured;
-                        soundNotes = CommentarySound.DescribeForPrompt(measured, chunkStartSec, chunkEndSec);
+                        var promptSound = request.ReviewGameSound ? ReviewSound(measured) : measured;
+                        if (SkipUnusable(promptSound)) return;
+                        soundNotes = CommentarySound.DescribeForPrompt(promptSound, chunkStartSec, chunkEndSec);
+                        if (!promptSound.Protected.SequenceEqual(measured.Protected))
+                            soundNotes = "The local check separates possible voices from other game sounds imperfectly. Suggest short lines for visible key events even during game effects. "
+                                + (promptSound.Protected.Count == 0 ? "No clear voice was detected. Speech may still be present." : soundNotes);
                         if (request.RewriteOf == null && CommentaryEditorial.DescribeWindows(
-                                EditorialContextFor(request, personality, story, examine.StartSec, measured), chunkStartSec, chunkEndSec) is { } windows)
+                                EditorialContextFor(request, personality, story, examine.StartSec, promptSound), chunkStartSec, chunkEndSec, request.CanReview) is { } windows)
                         {
                             soundNotes += " " + windows;
                             consoleLog?.Invoke($"Commentary: part {i + 1}, told the AI: {windows} ({CommentaryEditorial.WindowTag})");
@@ -353,6 +400,7 @@ public static class CommentaryService
                         consoleLog?.Invoke($"Commentary: part {i + 1} sound check on this PC: {measured.Source}, {measured.Protected.Count} stretch(es) of talking or sound to keep clear ({CommentarySound.Tag}).");
                     }
 
+                    sentPart[i] = true;
                     string prompt = AiCommentaryPrompts.BuildPrompt(personality, request.Profile, request.Language, request.CustomNotes,
                         DescribePlayback(request.Timeline, request.TimelineOffsetSec, chunkStartSec, chunkEndSec),
                         canHearAudio: hears,
@@ -541,9 +589,18 @@ public static class CommentaryService
         => CommentaryEvidence.GetAsync(CommentaryEvidence.Kind.Sound,
             $"{CommentaryEvidence.FileKey(path)}|{CommentaryEvidence.Num(sourceStartSec)}|{CommentaryEvidence.Num(durSec)}",
             token => CommentarySound.MeasureAsync(path, sourceStartSec, durSec, token),
-            e => 64 + 16L * e.Protected.Count,
+            e => 64 + 16L * (e.Protected.Count + (e.LikelySpeech?.Count ?? 0)),
             e => e.Source is SoundEvidenceSource.Measured or SoundEvidenceSource.NoSoundTrack,
             ct);
+
+    private static SoundEvidence ReviewSound(SoundEvidence sound)
+        => sound with { Protected = sound.LikelySpeech ?? sound.Protected };
+
+    internal static bool HasRoom(CommentaryRequest request)
+    {
+        var context = EditorialContextFor(request, request.EffectivePersonality, null, request.StartSec, SoundEvidence.Unknown);
+        return CommentaryEditorial.SpeakingWindows(context, context.RangeStartSec, context.RangeEndSec).Count > 0;
+    }
 
     internal static EditorialContext EditorialContextFor(CommentaryRequest request, CommentaryPersonality personality, CommentaryStory? story, double examineStartSec, SoundEvidence sound)
     {

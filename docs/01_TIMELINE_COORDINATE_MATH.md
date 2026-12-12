@@ -366,7 +366,7 @@ Local step-3 tracking runs on the user's machine only when a dedicated graphics 
 
 ## 11b. AI Live Commentary Captions & Timeline Mapping  {#TL-CAPTIONS}
 Governs automated first-person commentary narration, syllable-weighted timing, and timeline projection (`CaptionModel.cs`, `CaptionTimeline.cs`).
-* A line placed by the editorial selector carries `LimitVoiceToLine`. Its source endpoints travel with the words through trim, cuts, speed and merge mapping. The mapped caption end bounds the sound on the finished clock. Explicit timing edits move this window with the caption.
+* A line placed by the editorial selector carries `LimitVoiceToLine`. Its source endpoints travel with the words through trim, cuts, speed and merge mapping. The mapped caption end bounds the sound on the finished clock. This includes shorter readable windows and game sound review (AIGAMEREVIEW_01, 10 SYS-AIEDITORIAL). Explicit timing edits move this window with the caption.
 * **Source Frame of Reference Invariant:**
   AI generation services emit commentary lines (`CaptionLine`) and words (`CaptionWord`) referenced strictly to original source media seconds ($t_{\text{src}} \in [0, D_{\text{src}}]$).
 * **Syllable-Weighted Word Distribution:**

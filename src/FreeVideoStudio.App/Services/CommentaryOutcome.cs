@@ -8,6 +8,8 @@ public sealed record CommentaryOutcome(int Suggested, int Unsure, IReadOnlyList<
 {
     public const string Tag = "AIOUTCOME_01";
 
+    public int Skipped { get; init; }
+    public IReadOnlyList<string> Rejected { get; init; } = [];
     public int NoRoom => LeftOutReasons.Count(r => r.StartsWith(CommentaryEditorial.NoRoomReason, StringComparison.Ordinal));
 
     public static (string Title, string Message) DescribeNoCaptions(CommentaryResult result, bool selectedBlock, bool hadCaptions)
@@ -18,7 +20,13 @@ public sealed record CommentaryOutcome(int Suggested, int Unsure, IReadOnlyList<
         string calmer = selectedBlock
             ? "Try a calmer or longer speed block with \"Selected block only\"."
             : "Try a calmer part of the video: select a speed block there, then choose \"Selected block only\".";
-        if (o.Suggested == 0)
+        if (o.Suggested == 0 && o.Skipped > 0)
+        {
+            title = "No Space for a Caption";
+            what = $"Skipped {o.Skipped} part(s) because there was no readable gap before a scene change, the end of the selection or protected sound. No caption request was sent for those parts.";
+            next = calmer;
+        }
+        else if (o.Suggested == 0)
         {
             title = "The AI Suggested No Captions";
             what = result.FailedChunks > 0 ? "The AI suggested no captions for the parts it could check." : "The AI checked this part of the video and suggested no captions.";
@@ -45,6 +53,8 @@ public sealed record CommentaryOutcome(int Suggested, int Unsure, IReadOnlyList<
                 next = "Try another part of the video, or tell the AI what to look for in EXTRA NOTES FOR THE AI.";
             }
         }
+        if (o.Rejected.Count > 0)
+            what += "\n\nSuggestions left out\n" + string.Join("\n", o.Rejected.Select(t => "• " + (t.Length > 110 ? t[..107] + "…" : t)));
         if (result.FailedChunks > 0)
             what += $" {result.FailedChunks} of {result.TotalChunks} parts could not be checked, so running it again may help.";
         string kept = hadCaptions ? "Your existing captions were not changed." : "Nothing was added to your video.";

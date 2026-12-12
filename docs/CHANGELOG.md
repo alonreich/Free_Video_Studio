@@ -10,6 +10,8 @@ What people who use Free Video Studio read: plain-English notes about what chang
 
 ## Upcoming
 
+- **AI Commentary Over Game Sounds:** If no quiet gap fits, you can review captions over game effects and check for missed speech. Long lines can reach the voice shortener, and the app skips sections too short to read.
+
 - **Preview Before Opening:** Pick videos in a new window with a preview player, a clear Select File button, dates with times, a note when a folder has no videos, and Explorer keys like Alt+Left and Backspace. Pin folders and drag to select clips. Delete moves one video to the Recycle Bin and asks first for several.
 
 - **Names With An Apostrophe:** If your Windows user name has an apostrophe, like O'Neil, videos with captions, merger text or freeze sounds now export instead of failing.
@@ -38,8 +40,6 @@ What people who use Free Video Studio read: plain-English notes about what chang
 - **Merger And Music Fixes:** After two or more videos, a green MERGE VIDEOS button with the count sits on its own line. The Merger shows them at once and draws game overlay boxes in the right places. In Add Music, pressing Play before your part of the song no longer freezes the picture.
 
 - **Merger Titles And Quality:** NEW CANVAS TEXT replaces the old text at the top of tall videos with your own title or a blank strip. QUALITY lowers file size step by step (95% aims for 95% of the size) and describes how the result compares with your videos.
-
-- **AI Captions Tell The Story:** AI COMMENTARY sees the whole edit, including joined clips. It can wait for a quiet gap during a Fortnite escape or decision. Pick a video type and style, then review each line. The AI now knows where a line can fit. If none fits, the app says why and what to try.
 
 - **Captions That Talk:** Choose a Female or Male English voice that runs on your graphics card. Set its volume in previews and exports. It pauses at … and can stress a highlighted word. New spoken captions stay within their chosen gap. If fewer words still won’t fit, the line stays on screen silently.
 

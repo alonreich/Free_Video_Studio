@@ -353,6 +353,13 @@ public partial class GranularSpeedEditorWindow
         var examine = WholeEditExamine(pieces == null && _edit.IsMergeMode ? requestStartSec - startSec : 0);
         var probe = new CommentaryRequest(effectiveVideoPath, requestStartSec, durationSec, commentaryConfig.Vendor, model,
             Profile: dialogResult.Profile, Timeline: OutTimeline(), TimelineOffsetSec: timelineOffsetSec, Pieces: pieces, Examine: examine);
+        probe = probe with { Personality = dialogResult.EffectivePersonality, ForVoice = dialogResult.Voice != CaptionVoice.Off };
+        if (!CommentaryService.HasRoom(probe))
+        {
+            await ErrorReporter.ShowNoticeAsync(this, "No Space for a Caption",
+                $"Choose a longer section with at least {probe.EffectivePersonality.MinReadableSec:0.0} seconds of playback between cuts or clips. Nothing was sent to the AI.", "");
+            return;
+        }
         int storyStills = CommentaryService.StoryStillCount(probe);
         RuntimeLog.Info("AiCommentary", $"{WholeExamineTag}: examines {examine.StartSec:0.###}s + {examine.DurationSec:0.###}s ({storyStills} overview picture(s)); writes only {requestStartSec:0.###}s + {durationSec:0.###}s; profile {dialogResult.Profile}.");
         var sentParts = CommentaryService.SentParts(probe);
@@ -456,7 +463,7 @@ public partial class GranularSpeedEditorWindow
             Size: dialogResult.Size,
             ForVoice: dialogResult.Voice != CaptionVoice.Off,
             Pieces: pieces,
-            Examine: examine);
+            Examine: examine) { InteractiveReview = true };
 
         RuntimeLog.Info("AiCommentary",
             $"Run started: {(segmentOnly ? "selected block" : pieces != null ? $"all {pieces.Count} merged clips joined" : "whole video")} {startSec:0.###}s + {durationSec:0.###}s of source, " +
@@ -519,6 +526,15 @@ public partial class GranularSpeedEditorWindow
                 return;
             }
 
+            if (result.ReviewOverSound)
+            {
+                string voiceNote = dialogResult.Voice == CaptionVoice.Off ? "" : " The export lowers game sound while the voice speaks.";
+                bool review = await ConfirmDialogWindow.AskAsync(this,
+                    $"No quiet gap fit. You can preview {generatedTrack.Lines.Count} caption(s) over game sounds. The sound check can miss speech.{voiceNote}\n\n" +
+                    "Check the timing and edit or remove lines before keeping them. Your current captions stay unchanged until you apply.",
+                    "Review Over Game Sound?", "Review captions", "Discard");
+                if (!review) return;
+            }
             CaptionTrack finalTrack = generatedTrack;
             if (_edit.IsMergeMode && mergeClip != null && generatedTrack.Lines != null)
             {
