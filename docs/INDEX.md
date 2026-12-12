@@ -622,6 +622,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   VersionAndUpdaterTests.cs                  09 SYS-AUTOUPDATE | SYS-UPGRADEUX
   UpgradeProgressReportingTests.cs           09 SYS-UPGRADEUX
   Staging.cs                                 09
+  IlcCrashRetryTests.cs                      06 PROJ-AOTPOLICY (ILCCRASH_01)
   build/starter_meme/                        03 FFM-MEMELIB (STARTER_01, STARTERLIST_01) | 09
   CHANGELOG.md                               09 DIST-RELEASENOTES (user notes, `## Upcoming`, latest 5 releases)
   GitHubReleasePublisher.cs                  09 DIST-SPLIT | DIST-RELEASEGATE | DIST-RETENTION
@@ -1545,6 +1546,8 @@ D3D11Interop                                 06 PROJ-AOTPOLICY
 SIGNLOCAL_01                                 09 SYS-SIGNING
 SIGNLOCAL_02                                 09 SYS-SIGNING
 ILCCRASH_01                                  06 PROJ-AOTPOLICY
+NET11_01                                     06 PROJ-AOTPOLICY | 08 COMP-CI | 09 DIST-INSTALLER (CPU minimum)
+PIPEREAD_01                                  03 (PIPEDRAIN_01 section; ProcessWorker / MergerWorker pipe readers)
 RELEASEASSETS_01                             09 DIST-SPLIT
 GPUPRESENT_02                                04 UI-GPUPRESENT2
 GPUPRESENT_03                                04 UI-GPUPRESENT2 | 05 SYS-WINSTATE (WGL startup handoff and skipped frames)
