@@ -2,7 +2,7 @@
 
 Older release notes, moved here from `CHANGELOG.md` so it stays short (RELRECORD_01, `09_DISTRIBUTION_AND_RELEASE.md` DIST-RETENTION). Nothing here is ever deleted; the release build adds to the top of this file.
 
-> **RELRECORD_01 — the section v2026.11.23.0836 has NO tag and NO release on GitHub** (checked 2026-12-12). It was moved here from `CHANGELOG.md` so the `Release records` CI check passes; what it describes ships with the next real release.
+> **RELRECORD_01 — v2026.11.23.0836 WAS published on 2026-11-23, but its GitHub release and tag were later deleted** (checked 2026-12-12). Its release commit and its release-notes commit are on `main`, and FvsBuild promotes the notes only after a successful publish. Its installer is gone and cannot be rebuilt byte for byte. The section was moved here from `CHANGELOG.md` so the `Release records` CI check passes; it is kept as history (RETAINCOUNT_01).
 
 > **RELRECORD_01 — the sections v2026.10.04.1120, v2026.10.08.1415, v2026.10.11.1830 and v2026.10.13.2238 have NO tag and NO release on GitHub** (checked 2026-10-18: the only published release is `v2026.09.26.1215`). They were written under version headings before the release gate existed, so `CHANGELOG.md` described downloads that never existed. They are kept as history only; what they describe ships with the next real release.
 

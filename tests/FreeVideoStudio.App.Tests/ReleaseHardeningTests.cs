@@ -132,6 +132,53 @@ public sealed class ReleaseHardeningTests
     }
 
     [Fact]
+    public void Announce01_AnAvailableVersionIsAnnouncedOnce()
+    {
+        string stored = string.Empty;
+        Assert.True(UpdateService.ShouldAnnounce("v2026.12.12.1000", () => stored, v => stored = v));
+        Assert.Equal("v2026.12.12.1000", stored);
+        Assert.False(UpdateService.ShouldAnnounce("v2026.12.12.1000", () => stored, v => stored = v));
+        Assert.False(UpdateService.ShouldAnnounce("V2026.12.12.1000 ", () => stored, v => stored = v));
+        Assert.True(UpdateService.ShouldAnnounce("v2026.12.13.1000", () => stored, v => stored = v));
+    }
+
+    [Fact]
+    public void WhatsNewOnce01_TheFirstStartOfANewVersionShowsWhatIsNew()
+    {
+        Assert.True(UpgradeFinishedNotice.ShouldShowAfterUpdate("2026.12.01.2207", "2026.12.12.1000", hasNotes: false));
+        Assert.True(UpgradeFinishedNotice.ShouldShowAfterUpdate(string.Empty, "2026.12.12.1000", hasNotes: true));
+        Assert.False(UpgradeFinishedNotice.ShouldShowAfterUpdate(string.Empty, "2026.12.12.1000", hasNotes: false));
+        Assert.False(UpgradeFinishedNotice.ShouldShowAfterUpdate("2026.12.12.1000", "2026.12.12.1000", hasNotes: true));
+        Assert.False(UpgradeFinishedNotice.ShouldShowAfterUpdate("2026.12.13.1000", "2026.12.12.1000", hasNotes: true));
+
+        (string headline, string message) = UpgradeFinishedNotice.DescribeFirstStart("2026.12.01.2207", "2026.12.12.1000", hasNotes: false);
+        Assert.Equal("✓ Update complete", headline);
+        Assert.Contains("from version 2026.12.01.2207 to version 2026.12.12.1000", message, StringComparison.Ordinal);
+        Assert.Contains("What's new in this version", message, StringComparison.Ordinal);
+        Assert.Contains("ShowOnceAfterUpdate(desktop.MainWindow)", Source("src", "FreeVideoStudio.App", "AvaloniaApp.axaml.cs"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Rebrand03_EveryReleaseCarriesTheOldBrandInstallerName()
+    {
+        string publisher = Source("build", "FvsBuild", "GitHubReleasePublisher.cs");
+        Assert.Contains("Path.Combine(aliasDirectory, LegacyProductIdentity.DownloadName)", publisher, StringComparison.Ordinal);
+        Assert.Contains("PublishAssets([.. ReleaseAssets(exePath), legacyAlias]", publisher, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void UpgradeSmoke01_TheUpdateTestRunsBeforePublishing_AndHasNoStaleDefault()
+    {
+        string publisher = Source("build", "FvsBuild", "GitHubReleasePublisher.cs");
+        Assert.True(publisher.IndexOf("RunUpgradeSmoke(repo, plan, log)", StringComparison.Ordinal) <
+                    publisher.IndexOf("\"--draft=false\"", StringComparison.Ordinal));
+        string workflow = Source(".github", "workflows", "upgrade-smoke.yml");
+        Assert.DoesNotContain("default:", workflow, StringComparison.Ordinal);
+        Assert.Contains("-contains 'FreeVideoStudio.exe'", workflow, StringComparison.Ordinal);
+        Assert.Contains("CHANGELOG_03", Source(".github", "workflows", "ci.yml"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void NoBetaChannel_TheUpdaterReadsTheLatestReleaseOnly()
     {
         string src = File.ReadAllText(RepoRoot.SourcePath("src", "FreeVideoStudio.App", "Services", "UpdateService.cs"));

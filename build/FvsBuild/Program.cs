@@ -51,9 +51,9 @@ internal static class Program
         bool publish = !devMode && !stageOnly;
         if (publish && ReleaseGate.HasUnfinishedRelease(log))
         {
-            return RunResume(log, beta: false, assumeYes: true, started);
+            return RunResume(log, started);
         }
-        int exitCode = RunPipeline(log, publish, devMode, stageOnly, beta: false, assumeYes: true, started);
+        int exitCode = RunPipeline(log, publish, devMode, stageOnly, started);
         return exitCode;
     }
 
@@ -71,7 +71,7 @@ internal static class Program
         return Environment.CurrentDirectory;
     }
 
-    private static int RunPipeline(BuildLog log, bool publish, bool devMode, bool stageOnly, bool beta, bool assumeYes, DateTimeOffset started)
+    private static int RunPipeline(BuildLog log, bool publish, bool devMode, bool stageOnly, DateTimeOffset started)
     {
         string buildVersion = devMode ? ReleaseGate.NewDevVersion(DateTime.UtcNow) : ReleaseGate.NewVersion(DateTime.UtcNow);
         string tag = "v" + buildVersion;
@@ -83,7 +83,7 @@ internal static class Program
         ReleasePlan? plan = null;
         if (publish)
         {
-            plan = ReleaseGate.Preflight(buildVersion, beta, assumeYes, log);
+            plan = ReleaseGate.Preflight(buildVersion, log);
             if (plan is null)
             {
                 log.WriteVerdictAndClose(ExitBuildFailed, DateTimeOffset.Now - started);
@@ -189,7 +189,7 @@ internal static class Program
 
             log.Banner(string.Empty);
             log.Banner("###########################################################");
-            log.Banner(plan.Beta ? "PUBLISHING BETA TO GITHUB..." : "PUBLISHING RELEASE TO GITHUB...");
+            log.Banner("PUBLISHING RELEASE TO GITHUB...");
             log.Banner("###########################################################");
             if (!ReleaseGate.PushRelease(plan, log))
             {
@@ -202,13 +202,9 @@ internal static class Program
             if (published)
             {
                 SmartUpdateBuilder.MarkReleased(buildVersion, log);
-                if (!plan.Beta) ReleaseGate.RecordReleaseNotes(plan, log);
+                bool notesRecorded = ReleaseGate.RecordReleaseNotes(plan, log);
                 ReleaseChecklist.PrepareAndOpen(buildVersion, tag, Staging.CompiledExePath, log);
-            }
-            if (published)
-            {
-                log.WriteVerdictAndClose(ExitOk, DateTimeOffset.Now - started);
-                return ExitOk;
+                return FinishPublished(notesRecorded, tag, log, started);
             }
             log.Banner(string.Empty);
             log.Banner("###########################################################");
@@ -227,9 +223,9 @@ internal static class Program
         }
     }
 
-    private static int RunResume(BuildLog log, bool beta, bool assumeYes, DateTimeOffset started)
+    private static int RunResume(BuildLog log, DateTimeOffset started)
     {
-        ReleaseGate.ResumePlan? resume = ReleaseGate.PreflightResume(beta, assumeYes, log);
+        ReleaseGate.ResumePlan? resume = ReleaseGate.PreflightResume(log);
         if (resume is null)
         {
             log.WriteVerdictAndClose(ExitBuildFailed, DateTimeOffset.Now - started);
@@ -238,7 +234,7 @@ internal static class Program
         ReleasePlan plan = resume.Plan;
         if (resume.State != ReleaseGate.ResumeState.Published)
         {
-            log.Banner(plan.Beta ? "PUBLISHING BETA TO GITHUB (RESUMED)..." : "PUBLISHING RELEASE TO GITHUB (RESUMED)...");
+            log.Banner("PUBLISHING RELEASE TO GITHUB (RESUMED)...");
             if (!GitHubReleasePublisher.Publish(Staging.CompiledExePath, plan, log))
             {
                 log.Warn($"The release {plan.Tag} is still not published (reason above). Fix it and run build.cmd again.");
@@ -247,11 +243,27 @@ internal static class Program
             }
             SmartUpdateBuilder.MarkReleased(plan.Version, log);
         }
-        if (!plan.Beta && !resume.NotesAlreadyPromoted) ReleaseGate.RecordReleaseNotes(plan, log);
+        bool notesRecorded = resume.NotesCommitUnpushed ? ReleaseGate.PushReleaseNotes(plan, log)
+            : resume.NotesAlreadyPromoted || ReleaseGate.RecordReleaseNotes(plan, log);
         if (resume.State != ReleaseGate.ResumeState.Published)
             ReleaseChecklist.PrepareAndOpen(plan.Version, plan.Tag, Staging.CompiledExePath, log);
-        log.WriteVerdictAndClose(ExitOk, DateTimeOffset.Now - started);
-        return ExitOk;
+        return FinishPublished(notesRecorded, plan.Tag, log, started);
+    }
+
+    private static int FinishPublished(bool notesRecorded, string tag, BuildLog log, DateTimeOffset started)
+    {
+        if (notesRecorded)
+        {
+            log.WriteVerdictAndClose(ExitOk, DateTimeOffset.Now - started);
+            return ExitOk;
+        }
+        log.Banner(string.Empty);
+        log.Banner("###########################################################");
+        log.Warn($"RELEASE {tag} IS PUBLISHED - but its release notes are not on GitHub yet (reason above).");
+        log.Warn("Run build.cmd again: it saves the notes first, before any new release (RELNOTESPUSH_01).");
+        log.Banner("###########################################################");
+        log.WriteVerdictAndClose(ExitPublishIncomplete, DateTimeOffset.Now - started);
+        return ExitPublishIncomplete;
     }
 
     private static int FailRelease(ReleasePlan? plan, BuildLog log, DateTimeOffset started)

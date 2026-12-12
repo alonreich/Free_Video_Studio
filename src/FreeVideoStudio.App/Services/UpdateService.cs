@@ -40,6 +40,8 @@ internal static partial class UpdateService
     private const string LastCheckFile = "update_last_check_utc.txt";
     private const string SkippedTagFile = "update_skipped_tag.txt";
 
+    internal const string AnnouncedTagFile = "update_announced_tag.txt";
+
     private const string LastResultFile = "update_last_result.txt";
 
     private const double TypicalBytesPerSecond = 2.5 * 1024 * 1024;
@@ -186,6 +188,7 @@ internal static partial class UpdateService
                 const string reason = "automatic background downloads are turned off in Settings";
                 RuntimeLog.Info("UPDATE", $"Newer version {remote} is available; automatic background download skipped because {reason}.");
                 RecordResult($"Version {remote} is available. Download skipped because {reason}. You can check and download manually via Settings › About.");
+                if (!ShouldAnnounce(release.Tag)) return;
                 Dispatcher.UIThread.Post(() =>
                 {
                     FloatingNotice.Info(owner, $"Free Video Studio version {remote} is available. Go to Settings › About to download.");
@@ -208,6 +211,16 @@ internal static partial class UpdateService
     }
 
     internal const string PrivacyPolicyUrl = "https://github.com/alonreich/Free_Video_Studio/blob/main/PRIVACY.md";
+
+    internal static bool ShouldAnnounce(string tag) =>
+        ShouldAnnounce(tag, () => UiStateStore.ReadText(AnnouncedTagFile), value => UiStateStore.WriteText(AnnouncedTagFile, value));
+
+    internal static bool ShouldAnnounce(string tag, Func<string> readLastAnnounced, Action<string> remember)
+    {
+        if (string.Equals(readLastAnnounced().Trim(), tag.Trim(), StringComparison.OrdinalIgnoreCase)) return false;
+        remember(tag.Trim());
+        return true;
+    }
 
     private static async Task<bool> AskUpdateConsentAsync(Window owner)
     {

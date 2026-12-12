@@ -4,9 +4,8 @@ on:
   workflow_dispatch:
     inputs:
       old_tag:
-        description: 'Installed first (an older public release)'
+        description: 'Installed first (an older public release; build.cmd passes the current latest)'
         required: true
-        default: 'v2026.09.26.1215'
       new_tag:
         description: 'Updated to (a release or draft that carries FreeVideoStudio.exe)'
         required: true
@@ -24,11 +23,11 @@ jobs:
       OLD_TAG: ${{ inputs.old_tag }}
       NEW_TAG: ${{ inputs.new_tag }}
     steps:
-      - name: Download the old installer (its first .exe asset)
+      - name: Download the old installer
         shell: pwsh
         run: |
-          $assets = gh release view $env:OLD_TAG --repo $env:GITHUB_REPOSITORY --json assets --jq '.assets[].name'
-          $exe = ($assets | Where-Object { $_ -like '*.exe' } | Select-Object -First 1)
+          $assets = @(gh release view $env:OLD_TAG --repo $env:GITHUB_REPOSITORY --json assets --jq '.assets[].name')
+          $exe = if ($assets -contains 'FreeVideoStudio.exe') { 'FreeVideoStudio.exe' } else { $assets | Where-Object { $_ -like '*.exe' } | Select-Object -First 1 }
           if (-not $exe) { throw "$env:OLD_TAG has no .exe asset." }
           gh release download $env:OLD_TAG --repo $env:GITHUB_REPOSITORY --pattern $exe --dir old
           "OLD_EXE=$(Resolve-Path (Join-Path old $exe))" >> $env:GITHUB_ENV

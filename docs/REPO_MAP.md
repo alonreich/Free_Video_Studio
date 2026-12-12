@@ -109,7 +109,8 @@ Controlled folders:   .\src\FreeVideoStudio.Core\Infrastructure\ControlledFolder
 Release gate:         .\build\FvsBuild\ReleaseGate.cs (RELGATE_01: clean + pushed + linted notes + green CI + local
                       tests (RELQA_01) + protected root key (ROOTKEY_01) + no PUBLISH prompt (RELNOPROMPT_01), version commit + tag, undo
                       on failure; the next build.cmd finishes a failed publish, RELRESUME_02) -> GitHubReleasePublisher.cs
-                      (--verify-tag, RETAIN_01/02 old files removed, pages + notes kept, BETA_01 pre-releases).
+                      (--verify-tag, UPGRADESMOKE_01 CI update test before publishing, RETAIN_01/02 old files removed after
+                      PRUNEAFTERLATEST_01, pages + notes kept, RETAINCOUNT_01, old-brand alias asset, NOBETA_01).
                       Withdrawn signers: .\build\revoked-signers.txt (REVOKE_01). Upgrade smoke test:
                       .\.github\workflows\upgrade-smoke.yml (UPGRADESMOKE_01). Spec: docs/09 DIST-RELEASEGATE.
 Specs (docs/):        01 timeline · 02 audio · 03 FFmpeg export · 04 UI · 05 lifecycle & storage · 06 project document ·

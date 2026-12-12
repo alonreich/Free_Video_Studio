@@ -1,4 +1,4 @@
-using FreeVideoStudio.Core.Infrastructure;
+﻿using FreeVideoStudio.Core.Infrastructure;
 using FvsBuild;
 using Xunit;
 
@@ -119,7 +119,7 @@ public sealed class ReleaseChangelogTests : IDisposable
     }
 
     [Fact]
-    public void Retain01_KeepsFiveStableAndOnlyNewerBetas_AndNeverParsesDraftsOrNonVersions()
+    public void Retain01_KeepsFiveReleases_AndNeverTouchesPreReleasesDraftsOrNonVersions()
     {
         string json = """
             [
@@ -136,7 +136,80 @@ public sealed class ReleaseChangelogTests : IDisposable
             ]
             """;
         IReadOnlyList<string> doomed = GitHubReleasePublisher.ReleasesToPrune(json);
-        Assert.Equal(["v2026.10.10.0900", "v2026.10.15.0900"], doomed.OrderBy(t => t, StringComparer.Ordinal));
+        Assert.Equal(["v2026.10.10.0900"], doomed);
+    }
+
+    [Fact]
+    public void RetainCount01_CountsTheNewestFiveReleasesThatStillCarryTheInstaller()
+    {
+        string json = """
+            [
+              {"tag_name":"v2026.12.10.0900","draft":false,"prerelease":false,"assets":[{"name":"FreeVideoStudio.exe"}]},
+              {"tag_name":"v2026.12.09.0900","draft":false,"prerelease":false,"assets":[{"name":"update.json"}]},
+              {"tag_name":"localai-v1","draft":false,"prerelease":true,"assets":[{"name":"FreeVideoStudio.exe"}]},
+              {"tag_name":"v2026.12.11.0900","draft":true,"prerelease":false,"assets":[{"name":"FreeVideoStudio.exe"}]}
+            ]
+            """;
+        (int installable, IReadOnlyList<string> missing) = GitHubReleasePublisher.InstallableReleases(json, "FreeVideoStudio.exe");
+        Assert.Equal(1, installable);
+        Assert.Equal(["v2026.12.09.0900"], missing);
+    }
+
+    [Fact]
+    public void PruneAfterLatest01_OldFilesGoOnlyWhenGitHubAnswersTheNewReleaseAsLatest()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "fvs-latest-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            string file = Path.Combine(folder, "FreeVideoStudio.exe");
+            File.WriteAllText(file, "installer");
+            string digest = "sha256:" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(file)));
+            string Latest(string tag, string sha) => $$"""{"tag_name":"{{tag}}","assets":[{"name":"FreeVideoStudio.exe","digest":"{{sha}}"}]}""";
+            Assert.True(GitHubReleasePublisher.IsConfirmedLatest(Latest("v2", digest), "v2", [file]));
+            Assert.False(GitHubReleasePublisher.IsConfirmedLatest(Latest("v1", digest), "v2", [file]));
+            Assert.False(GitHubReleasePublisher.IsConfirmedLatest(Latest("v2", "sha256:00"), "v2", [file]));
+            Assert.False(GitHubReleasePublisher.IsConfirmedLatest("not json", "v2", [file]));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void UpgradeSmoke01_FindsTheRunStartedByThisRelease()
+    {
+        var requested = new DateTimeOffset(2026, 12, 12, 10, 0, 0, TimeSpan.Zero);
+        string runs = """
+            [
+              {"databaseId":101,"createdAt":"2026-12-12T09:59:00Z"},
+              {"databaseId":102,"createdAt":"2026-12-12T10:00:20Z"}
+            ]
+            """;
+        Assert.Equal("102", GitHubReleasePublisher.DispatchedRunId(runs, requested));
+        Assert.Null(GitHubReleasePublisher.DispatchedRunId("""[{"databaseId":101,"createdAt":"2026-12-12T09:59:00Z"}]""", requested));
+        Assert.Null(GitHubReleasePublisher.DispatchedRunId("oops", requested));
+    }
+
+    [Fact]
+    public void RelAvGate01_TheReleaseRunsTheFullAvGate()
+    {
+        string repo = AudioTempoFilterBuilderTests.FindRepoRoot();
+        Assert.Contains("tests/run-av-tests.ps1", ReleaseGate.AvGateCheck.Args);
+        Assert.Equal("full", ReleaseGate.AvGateCheck.Args[^1]);
+        Assert.True(File.Exists(Path.Combine(repo, "tests", "run-av-tests.ps1")));
+    }
+
+    [Fact]
+    public void NoBeta01_ReleaseNotesAndTitleNeverMentionABeta()
+    {
+        var plan = new ReleasePlan("2026.12.12.1000", "v2026.12.12.1000", "main", "abc", "- **A:** b.");
+        Assert.Equal("Free Video Studio v2026.12.12.1000", GitHubReleasePublisher.ReleaseTitle(plan));
+        Assert.Equal("docs: release notes for v2026.12.12.1000", ReleaseGate.NotesCommitSubject(plan.Tag));
+        string repo = AudioTempoFilterBuilderTests.FindRepoRoot();
+        foreach (string file in new[] { "Program.cs", "ReleaseGate.cs", "GitHubReleasePublisher.cs" })
+            Assert.DoesNotContain("beta", File.ReadAllText(Path.Combine(repo, "build", "FvsBuild", file)), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

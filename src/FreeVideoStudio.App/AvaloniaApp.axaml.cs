@@ -207,6 +207,10 @@ public partial class AvaloniaApp : Application
                     {
                         Services.UpgradeFinishedNotice.Attach(desktop, desktop.MainWindow, argsList);
                     }
+                    else
+                    {
+                        Services.UpgradeFinishedNotice.ShowOnceAfterUpdate(desktop.MainWindow);
+                    }
                 }
             }
         }

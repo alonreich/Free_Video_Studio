@@ -2,6 +2,7 @@
 using Avalonia.Controls.ApplicationLifetimes;
 using FreeVideoStudio.App.Controls;
 using FreeVideoStudio.App.ViewModels;
+using FreeVideoStudio.Core.Infrastructure;
 
 namespace FreeVideoStudio.App.Services;
 
@@ -12,6 +13,8 @@ internal static class UpgradeFinishedNotice
     public const string FromArgument = "--upgrade-from";
 
     private static readonly TimeSpan AutoClose = TimeSpan.FromSeconds(15);
+
+    internal const string ShownVersionFile = "whatsnew_shown_version.txt";
 
     public static void Attach(IClassicDesktopStyleApplicationLifetime desktop, Window window, string[] args)
     {
@@ -38,6 +41,7 @@ internal static class UpgradeFinishedNotice
             window.IsEnabled = true;
             (string headline, string message) = Describe(args);
             IReadOnlyList<string> whatsNew = UpdateService.WhatsNewForThisVersion(6);
+            UiStateStore.WriteText(ShownVersionFile, DeploymentLifecycle.GetCurrentVersion());
             vm.SetWhatsNew(whatsNew);
             vm.SetDone(headline, message);
             if (whatsNew.Count > 0) return;
@@ -45,6 +49,50 @@ internal static class UpgradeFinishedNotice
             try { if (card.IsVisible) card.Close(); }
             catch (InvalidOperationException ex) { RuntimeLog.Swallowed(ex); }
         };
+    }
+
+    public static void ShowOnceAfterUpdate(Window window)
+    {
+        if (DevelopmentEnvironment.IsActive) return;
+        string current = DeploymentLifecycle.GetCurrentVersion();
+        string last = UiStateStore.ReadText(ShownVersionFile).Trim();
+        if (string.Equals(last, current, StringComparison.OrdinalIgnoreCase)) return;
+        UiStateStore.WriteText(ShownVersionFile, current);
+        IReadOnlyList<string> whatsNew = UpdateService.WhatsNewForThisVersion(6);
+        if (!ShouldShowAfterUpdate(last, current, whatsNew.Count > 0)) return;
+        (string headline, string message) = DescribeFirstStart(last, current, whatsNew.Count > 0);
+        window.Opened += async (_, _) =>
+        {
+            var vm = new UpdateFinishedViewModel();
+            var card = new UpdateFinishedWindow { DataContext = vm };
+            vm.CloseRequested += () => card.Close();
+            vm.SetWhatsNew(whatsNew);
+            vm.SetDone(headline, message);
+            try
+            {
+                card.Show(window);
+                if (whatsNew.Count > 0) return;
+                await Task.Delay(AutoClose);
+                if (card.IsVisible) card.Close();
+            }
+            catch (InvalidOperationException ex) { RuntimeLog.Swallowed(ex); }
+        };
+    }
+
+    internal static bool ShouldShowAfterUpdate(string lastShown, string current, bool hasNotes)
+    {
+        if (string.Equals(lastShown.Trim(), current, StringComparison.OrdinalIgnoreCase)) return false;
+        if (lastShown.Trim().Length == 0) return hasNotes;
+        return DeploymentLifecycle.CompareVersions(current, lastShown.Trim()) > 0;
+    }
+
+    internal static (string Headline, string Message) DescribeFirstStart(string lastShown, string current, bool hasNotes)
+    {
+        string what = hasNotes
+            ? "Here is what is new."
+            : "Settings › About › What's new in this version lists everything that changed.";
+        string from = lastShown.Trim().Length > 0 ? $"Free Video Studio was updated from version {lastShown.Trim()} to version {current}." : $"You are now running Free Video Studio version {current}.";
+        return ("✓ Update complete", $"{from} {what} Your settings and projects are just as you left them.");
     }
 
     internal static (string Headline, string Message) Describe(string[] args)
