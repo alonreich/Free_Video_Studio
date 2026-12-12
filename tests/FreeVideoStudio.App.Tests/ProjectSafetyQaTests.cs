@@ -209,6 +209,28 @@ public sealed partial class ProjectSafetyQaTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void UndoBackToTheExportedVideo_IsCleanAgainSoClosingDoesNotAsk()
+    {
+        var (session, vm) = NewSession(NewFile("a.mp4"));
+        vm.Timeline.BaseSpeed = 1.5;
+        session.PushEdit("change speed");
+        vm.ExportedCleanSinceLastEdit = true;
+        session.MarkExported();
+        Assert.True(session.MatchesExport());
+
+        vm.ExportedCleanSinceLastEdit = false;
+        vm.Timeline.TrimEndMs = 8000;
+        vm.Timeline.IsTrimEndSet = true;
+        session.PushEdit("mark end");
+        Assert.False(session.MatchesExport());
+
+        session.Undo();
+        Assert.True(vm.ExportedCleanSinceLastEdit, "Undo landed exactly on the exported video, so Exit and Open Video must not ask to save.");
+        session.Redo();
+        Assert.False(vm.ExportedCleanSinceLastEdit, "Redo moved away from the exported video, so closing must ask again.");
+    }
+
+    [AvaloniaFact]
     public async Task OpeningAnOlderProjectWithMusic_UsesThatProjectsSong()
     {
         string video = NewFile("a.mp4");

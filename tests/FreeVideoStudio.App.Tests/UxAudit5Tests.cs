@@ -69,7 +69,7 @@ public sealed class UxAudit5Tests
             Assert.DoesNotContain(gone, all);
         Assert.Contains("\"Export complete.\"", all);
         Assert.Matches(new Regex(@"""Export failed\."", Controls\.NoticeKind\.Error\)"), all);
-        Assert.Matches(new Regex(@"""Music removed\."", Controls\.NoticeKind\.Success\)"), all);
+        Assert.Matches(new Regex(@"""Music removed\. Ctrl\+Z brings it back\."", Controls\.NoticeKind\.Success\)"), all);
         Assert.Matches(new Regex(@"""START must be before END\."", Controls\.NoticeKind\.Warning\)"), all);
         Assert.Contains("Start set at", all);
         Assert.Contains("End set at", all);

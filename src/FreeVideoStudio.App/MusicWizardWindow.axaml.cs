@@ -3213,6 +3213,10 @@ public partial class MusicWizardWindow : Window
         UpdateMusicEmptyState();
     }
 
+    internal static string DiscardMessage(bool editingExistingMusic) => editingExistingMusic
+        ? "Your changes to the music will be thrown away. The music you had before stays on the video."
+        : "The music you picked will not be added to your video.";
+
     private Button? _backBtn;
     private bool _discardConfirmed;
     private bool _askingDiscard;
@@ -3220,6 +3224,11 @@ public partial class MusicWizardWindow : Window
     protected override async void OnClosing(Avalonia.Controls.WindowClosingEventArgs e)
     {
         if (!_isSafeToClose && !_discardConfirmed && Result == null && _playlist.Count > 0
+            && e.CloseReason == WindowCloseReason.WindowClosing && !e.IsProgrammatic && !HasChangesSinceOpening)
+        {
+            RuntimeLog.Info("MUSIC_WIZARD", $"{OpenStateTag}: nothing changed since the wizard opened, so it closes without asking and the music stays as it was.");
+        }
+        else if (!_isSafeToClose && !_discardConfirmed && Result == null && _playlist.Count > 0
             && e.CloseReason == WindowCloseReason.WindowClosing && !e.IsProgrammatic)
         {
             e.Cancel = true;
@@ -3229,7 +3238,7 @@ public partial class MusicWizardWindow : Window
             {
                 StopPreview();
                 bool discard = await Controls.ConfirmDialogWindow.AskAsync(this,
-                    "The music you picked will not be added to your video.", "Discard changes?", "DISCARD", "KEEP EDITING", destructive: true);
+                    DiscardMessage(InitialState != null), "Discard changes?", "DISCARD", "KEEP EDITING", destructive: true);
                 RuntimeLog.Info("UI", discard ? "User discarded the Music Wizard changes." : "User kept editing in the Music Wizard.");
                 if (discard)
                 {

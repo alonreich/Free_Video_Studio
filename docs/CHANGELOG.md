@@ -29,7 +29,7 @@ What people who use Free Video Studio read: plain-English notes about what chang
 - **New Sound Effects:** Click sounds are evened out and follow the main volume. New sounds for undo, redo, snapping, starting an export, dropping a video and warnings. Pick a style in Settings, Sound & Music, and press play to hear each one. Sounds come back on their own when you plug in a speaker.
 
 
-- **Clearer Buttons, Fewer Questions:** PROCESS is now EXPORT, also in the File menu. Tools end with APPLY or BACK TO EDITOR and open without asking. The Speed Editor asks before X throws away changes; Merger Clear All can be undone. Choices say plainly what they do. Updates are tested first, then show what is new.
+- **Clearer Buttons, Fewer Questions:** PROCESS is now EXPORT. Tools open at once; right-click a tool button to remove its work. No save question after export, a volume change or undo back. Crop Finish & Save and Settings Cancel just act. Speed Editor X asks first; Merger Clear All undoes. Updates are tested first.
 - **Easier To Read Messages And Zoom Choice:** Messages are solid cards with an icon and a colour that says what happened, stay at least 3 seconds near the top, and use plain words. The zoom style box is bigger and readable in Light theme: Snap or Glide, with a preview when you point at one.
 
 - **Merger And Music Fixes:** After two or more videos, a green MERGE VIDEOS button with the count sits on its own line. The Merger shows them at once and draws game overlay boxes in the right places. In Add Music, pressing Play before your part of the song no longer freezes the picture.

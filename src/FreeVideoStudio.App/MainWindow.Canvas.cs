@@ -1579,7 +1579,7 @@ public partial class MainWindow
         SetMusicButtonActive(false);
         UpdateTimelineMarkers();
         SaveRecoveryState(label: "remove music");
-        ShowTacticalFeedback("Music removed.", Controls.NoticeKind.Success);
+        ShowTacticalFeedback("Music removed. Ctrl+Z brings it back.", Controls.NoticeKind.Success);
         RuntimeLog.Info("UI", $"User removed background music ({how}).");
     }
 }

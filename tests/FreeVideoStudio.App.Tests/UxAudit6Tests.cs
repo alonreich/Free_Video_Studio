@@ -35,7 +35,7 @@ public sealed class UxAudit6Tests
         bool answer = false;
         window.DiscardOnCloseDecisionSeam = () => { asked++; return Task.FromResult(answer); };
         window.Show();
-        EditOf(window).PendingStartMs = 100;
+        EditOf(window).BaseSpeed = 3.0;
         window.Close();
         await WaitUntil(() => asked == 1);
         Assert.Equal(1, asked);

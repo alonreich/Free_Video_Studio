@@ -732,6 +732,7 @@ public partial class CropToolWindow : Window, System.ComponentModel.INotifyDataE
             SetProfileGate(unlocked: true);
 
             await RehydrateSavedLayersAsync(validatedConfig);
+            if (!_edit.Dirty) _edit.MarkClean();
             UpdateComposerEmptyState();
 
             RefreshActionButtons();
@@ -3085,6 +3086,8 @@ public partial class CropToolWindow : Window, System.ComponentModel.INotifyDataE
         }
     }
 
+    internal const string FinishSaveTag = "CROPFINISH_01";
+
     private async Task SaveAndReturnAsync(object? sender)
     {
         if (_isSaving || _changingProfile) return;
@@ -3096,19 +3099,14 @@ public partial class CropToolWindow : Window, System.ComponentModel.INotifyDataE
             return;
         }
 
-        bool confirmed = await Controls.ConfirmDialogWindow.AskAsync(
-            this,
-            $"Save this layout to \"{targetProfile}\" and return to the main app?\n\n" +
-            "This updates the saved layout for this profile.",
-            "Save your changes?",
-            yesText: "Save changes",
-            noText: "Back to editing");
-
-        if (!confirmed)
+        if (!_edit.Dirty)
         {
-            SetStatus("Your changes are still here. Press Finish & Save when you are ready.");
+            RuntimeLog.Info("CROP", $"{FinishSaveTag}: Finish & Save with nothing changed - returning without saving or asking.");
+            await ReturnToMainAppAsync();
             return;
         }
+
+        RuntimeLog.Info("CROP", $"{FinishSaveTag}: Finish & Save pressed - saving \"{targetProfile}\" without a second question.");
 
         Button? button = sender as Button;
         if (button != null)
@@ -3247,7 +3245,7 @@ public partial class CropToolWindow : Window, System.ComponentModel.INotifyDataE
                 return false;
             }
 
-            _edit.Dirty = false;
+            _edit.MarkClean();
             RefreshActionButtons();
             RuntimeLog.Success("CROP", $"Saved crop coordinates successfully to '{targetProfile}'.");
             return true;

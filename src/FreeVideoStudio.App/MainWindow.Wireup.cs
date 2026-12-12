@@ -279,34 +279,7 @@ public partial class MainWindow
                 _openEditorAtMemeId = null;
 
                 if (_isGranularSpeedActive && focusMemeId == null)
-                {
-                    var choice = await ConfirmDialogWindow.AskEditOrRemoveAsync(
-                        this,
-                        "Edit Speed Changes?",
-                        "You already have speed changes on this video.\n\n" +
-                        "EDIT reopens the Speed Editor with every segment, freeze, zoom and cut still in place, so you can change them one at a time.\n" +
-                        "REMOVE deletes the speed segments and the freeze, putting the video back to a single speed. Any deleted parts stay deleted.\n" +
-                        "CANCEL changes nothing.");
-
-                    if (choice == ConfirmDialogWindow.EditOrRemoveChoice.Cancelled) return;
-
-                    if (choice == ConfirmDialogWindow.EditOrRemoveChoice.Remove)
-                    {
-                        _speedSegments.Clear();
-                        _freezeTimeMs = -1;
-                        SetGranularButtonActive(false);
-                        ForcePreviewSpeed();
-                        InvalidateVoiceOverRecordingForTimingChange();
-                        UpdateEstimatedQuality();
-                        ShowTacticalFeedback("Speed changes removed.", Controls.NoticeKind.Success);
-                        UpdateTimelineMarkers();
-                        SaveRecoveryState(label: "remove speed segments");
-                        RuntimeLog.Info("UI", "User removed all granular speed segments via the EDIT/REMOVE prompt.");
-                        return;
-                    }
-
-                    RuntimeLog.Info("UI", "User chose EDIT on existing granular speed segments.");
-                }
+                    RuntimeLog.Info("UI", $"{EditDirectTag}: reopening the Speed Editor on the existing speed changes without asking.");
 
                 if (string.IsNullOrWhiteSpace(_loadedVideoPath))
                 {
@@ -478,24 +451,7 @@ public partial class MainWindow
                 if (string.IsNullOrEmpty(_loadedVideoPath)) return;
 
                 if (_voiceOverResult != null)
-                {
-                    var choice = await ConfirmDialogWindow.AskEditOrRemoveAsync(
-                        this,
-                        "Edit Voice Over?",
-                        "You already have voice-over takes on this video.\n\n" +
-                        "EDIT reopens the studio with your takes still there, so you can add, trim, mute or delete individual takes.\n" +
-                        "REMOVE throws all of them away.\n" +
-                        "CANCEL changes nothing.");
-
-                    if (choice == ConfirmDialogWindow.EditOrRemoveChoice.Cancelled) return;
-
-                    if (choice == ConfirmDialogWindow.EditOrRemoveChoice.Remove)
-                    {
-                        ApplyVoiceOverState(null);
-                        ShowTacticalFeedback("Voice over removed.", Controls.NoticeKind.Success);
-                        return;
-                    }
-                }
+                    RuntimeLog.Info("UI", $"{EditDirectTag}: reopening the Voice Over studio on the existing takes without asking.");
 
                 EnsureTrimPointsSet();
 
@@ -659,30 +615,8 @@ public partial class MainWindow
                 bool resumeExistingMusic = false;
                 if (_isMusicActive)
                 {
-                    var choice = await ConfirmDialogWindow.AskEditOrRemoveAsync(
-                        this,
-                        "Edit Background Music?",
-                        "This video already has background music.\n\n" +
-                        "EDIT reopens the wizard on the final step with your song, start point, volumes and settings still there.\n" +
-                        "REMOVE takes the music off the video.\n" +
-                        "CANCEL changes nothing.");
-
-                    if (choice == ConfirmDialogWindow.EditOrRemoveChoice.Cancelled) return;
-
-                    if (choice == ConfirmDialogWindow.EditOrRemoveChoice.Remove)
-                    {
-                        _musicWizardResult = null;
-                        SetMusicButtonActive(false);
-                        UpdateEstimatedQuality();
-                        ShowTacticalFeedback("Music removed.", Controls.NoticeKind.Success);
-                        UpdateTimelineMarkers();
-                        SaveRecoveryState(label: "remove music");
-                        RuntimeLog.Info("UI", "User removed background music via the EDIT/REMOVE prompt.");
-                        return;
-                    }
-
                     resumeExistingMusic = true;
-                    RuntimeLog.Info("UI", "User chose EDIT on the existing background music.");
+                    RuntimeLog.Info("UI", $"{EditDirectTag}: reopening the Music Wizard on the existing music without asking.");
                 }
 
                 EnsureTrimPointsSet();
@@ -746,12 +680,7 @@ public partial class MainWindow
         var portraitTextInput = PortraitTextInputCtl;
         if (portraitTextInput != null) portraitTextInput.TextChanged += (s, e) => { UpdatePortraitOverlay(); ScheduleRecoveryStateSave(); };
 
-        var volSliderForRecovery = VolumeSliderCtl;
-        if (volSliderForRecovery != null) volSliderForRecovery.PropertyChanged += (s, e) =>
-        {
-            if (e.Property == Slider.ValueProperty) ScheduleRecoveryStateSave();
-        };
-
+        InstallQuickRemoveMenus();
         UpdateTooltips();
         AddHandler(InputElement.KeyDownEvent, GlobalKeyDownHandler, RoutingStrategies.Tunnel);
         AddHandler(InputElement.KeyUpEvent, GlobalKeyUpHandler, RoutingStrategies.Tunnel);

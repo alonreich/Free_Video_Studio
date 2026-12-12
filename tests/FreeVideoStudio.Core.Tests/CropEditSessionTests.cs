@@ -98,6 +98,43 @@ public class CropEditSessionTests
     }
 
     [Fact]
+    public void CropClean_UndoBackToTheSavedLayoutIsNotAChange()
+    {
+        var s = New();
+        Place(s, "loot", new CropSourceRect(1500, 900, 160, 80));
+        Place(s, "stats", new CropSourceRect(1700, 20, 200, 200));
+        s.MarkClean();
+        Assert.False(s.Dirty);
+
+        s.Layers.Single(l => l.RoleKey == "stats").X += 25;
+        s.Dirty = true;
+        s.Record(CropHistoryLabels.MoveCrop);
+        Assert.True(s.Dirty);
+
+        s.Step(undo: true);
+        Assert.False(s.Dirty);
+        s.Step(undo: false);
+        Assert.True(s.Dirty);
+    }
+
+    [Fact]
+    public void CropClean_IgnoresThumbnailPathsAndStaysDirtyWhenNeverSaved()
+    {
+        var s = New();
+        Place(s, "loot", new CropSourceRect(1500, 900, 160, 80));
+        s.MarkClean();
+        s.Layers.Single().CropImagePath = "refreshed-thumb.png";
+        Assert.True(s.MatchesCleanLayout());
+
+        var fresh = New();
+        Place(fresh, "loot", new CropSourceRect(1500, 900, 160, 80));
+        Place(fresh, "stats", new CropSourceRect(1700, 20, 200, 200));
+        fresh.Step(undo: true);
+        Assert.True(fresh.Dirty);
+        Assert.Equal("CROPCLEAN_01", CropEditSession.CleanBaselineTag);
+    }
+
+    [Fact]
     public void T10_SelectionIsIdentity_SurvivesARestoreThatRebuildsEveryLayer()
     {
         var s = New();

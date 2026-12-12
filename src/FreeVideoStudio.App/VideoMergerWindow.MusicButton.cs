@@ -19,28 +19,10 @@ public partial class VideoMergerWindow
         }
 
         MusicWizardResult? resume = null;
-        if (_musicResult != null && !_musicIsStale)
-        {
-            var choice = await ConfirmDialogWindow.AskEditOrRemoveAsync(
-                this,
-                "Edit Background Music?",
-                "Your merged video already has background music.\n\n" +
-                "EDIT MUSIC reopens the music screen with your songs, where each one plays, and your volumes still there.\n" +
-                "REMOVE takes the music off the video.\n" +
-                "CANCEL changes nothing.",
-                editText: "EDIT MUSIC");
-
-            if (choice == ConfirmDialogWindow.EditOrRemoveChoice.Cancelled) return;
-            if (choice == ConfirmDialogWindow.EditOrRemoveChoice.Remove)
-            {
-                RemoveMergerMusic();
-                return;
-            }
-            resume = _musicResult;
-        }
-        else if (_musicResult != null && _musicIsStale)
+        if (_musicResult != null)
         {
             resume = _musicResult;
+            RuntimeLog.Info("UI", $"{MainWindow.EditDirectTag}: reopening the merger music without asking.");
         }
 
         await EnsureTimelineReadyAsync();
@@ -74,8 +56,18 @@ public partial class VideoMergerWindow
         NoteEdlChanged();
         UpdateQueueState();
         UpdateEstimatedSize();
-        Controls.FloatingNotice.Show(this, "Music removed");
-        RuntimeLog.Info("UI", "User removed the merger's background music via the EDIT/REMOVE prompt.");
+        Controls.FloatingNotice.Show(this, "Music removed. Ctrl+Z brings it back.", Controls.NoticeKind.Success);
+        RuntimeLog.Info("UI", $"{MainWindow.EditDirectTag}: merger music removed from the button's right-click menu.");
+    }
+
+    private void InstallMusicRemoveMenu(Avalonia.Controls.Button button)
+    {
+        var item = new Avalonia.Controls.MenuItem { Header = "Remove music" };
+        Avalonia.Automation.AutomationProperties.SetName(item, "Remove music");
+        item.Click += (_, _) => { if (_musicResult != null) RemoveMergerMusic(); };
+        var menu = new Avalonia.Controls.ContextMenu { Items = { item } };
+        menu.Opening += (_, e) => { if (_musicResult == null) e.Cancel = true; };
+        button.ContextMenu = menu;
     }
 
     private static string DescribeMusicForButton(MusicWizardResult r)

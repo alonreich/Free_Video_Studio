@@ -120,6 +120,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   UxAudit3Tests.cs                           04 UI-SAFEGUARDS | 04 UI-THEME (HWSTATUS_01, RAILCONTRAST_01, SHEETFOCUS_01, EXPORTCANCEL_02, MAINWORDING_01)
   UxAudit4Tests.cs                           04 UI-SAFEGUARDS (UIWORDS_03, ERRDETAILS_01, MERGERCLEARUNDO_01, NOMASKGUARD_01, TOOLSWITCHNOASK_01, KILLREADABLE_01, OPENKEYS_01, SETAITOP_01, SETSAVEDNOW_01, TIMELINETAB_01, RDPBADGE_01)
   UxAudit5Tests.cs                           04 UI-SAFEGUARDS | 04 UI-GRANULAR (NOTICESOLID_01, NOTICEKINDS_01, ZOOMSTYLEPREVIEW_01, ZOOMGLIDEWARN_01)
+  UnneededPromptTests.cs                     04 UI-SAFEGUARDS | 06 PROJ-CLOSEGUARD (EDITDIRECT_01, EXPORTMATCH_01, VOTIMING_02, MUSICOPENSTATE_01, CROPFINISH_01, SETCANCEL_01, FINISHNOASK_01)
   UxAudit6Tests.cs                           04 UI-SAFEGUARDS (SPEEDCLOSEASK_01, FINISHWORDS_01, FINISHWARN_01, ERRNEXT_01, EXPORTMENU_01, SETCOPY_03, HUDHINTWRAP_01, CROPZOOMNAMES_01, GRAPHTOKENS_01)
   SettingsAudit7Tests.cs                     04 UI-SETTINGS-ABOUT (SETCOPY_04)
   AiFrameSequenceExtractor.cs                10 SYS-AISETTINGS
@@ -197,6 +198,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   MainWindow.Export.cs                       03 | 05 SYS-RECOVERY (MERGESESSIONVIDEOS_01)
   MainWindow.SizeEstimate.cs                 03
   MainWindow.Shortcuts.cs                    01
+  MainWindow.QuickRemove.cs                  02 AUD-VOICEOVER | 07 (EDITDIRECT_01)
 ⚠ MainWindow.ToolReturn.cs                   05 08
   MainWindow.Wireup.cs                       01
 ⚠ MainWindow.axaml.cs                        01 02 04
@@ -1648,6 +1650,14 @@ FREEZESFX_05                                 02 AUD-FREEZESFX
 VIDEOBROWSER_05                              03 04 05   [VideoBrowserPictures.Prepare, WorkAsync, Pause, ApplicationPaths.VideoBrowserCacheDirectory]
 VIDEOBROWSER_06                              02 04   [VideoBrowserWindow.BuildAudio, InstallMarquee, MarqueeSelection, RebuildHeaders]
 VIDEOBROWSER_07                              04 | 05   [VideoBrowserWindow.HandleKeysAsync, Describe, EmptyText, FailureText, SelectionText, FormatDate, PromptNameAsync]
+EDITDIRECT_01                                02 AUD-VOICEOVER | 07   [MainWindow.QuickRemove.cs, VideoMergerWindow.InstallMusicRemoveMenu]
+EXPORTMATCH_01                               06 PROJ-CLOSEGUARD   [ProjectSession.MarkExported, MatchesExport, RefreshExportedClean]
+VOTIMING_02                                  02 AUD-VOICEOVER   [MainWindow.VoiceTimingNotice, ResolveVoiceTimingChangeAsync]
+MUSICOPENSTATE_01                            04 UI-MUSICWIZARD   [MusicWizardWindow.HasChangesSinceOpening, DiscardMessage]
+CROPFINISH_01                                04 UI-SAFEGUARDS   [CropToolWindow.SaveAndReturnAsync]
+CROPCLEAN_01                                 04 UI-SAFEGUARDS   [CropEditSession.MarkClean, MatchesCleanLayout]
+LONEMARK_01                                  04 UI-SAFEGUARDS   [GranularEditSession.IsDirty]
+FINISHNOASK_01                               04 UI-SAFEGUARDS   [FinishedDialogWindow.OnUploadNewClicked, OnExitClicked]
 VIDEOBROWSER_04                              04 | 05   [MpvVideoView.ReleaseClosedBrowserSurface, PendingImport.ClaimForDisposal]
 VIDEOBROWSER_02                              04 | 05   [VideoBrowserWindow.CloseAfterPreviewAsync, MayCloseAfterFailedPreview, VideoBrowser.Existing, SkippedNotice]
 FREEZEBELL_01                                02 AUD-FREEZESFX
@@ -1843,7 +1853,8 @@ SETUPDCOPY_01                                04 UI-SETTINGS-ABOUT
 SETZOOMCAP_01                                04 UI-SETTINGS-ABOUT
 SETNOMETERED_01                              04 UI-SETTINGS-ABOUT
 SETNAMEWARN_01                               04 UI-SETTINGS-ABOUT
-SETRESTORECONFIRM_01                         04 UI-SETTINGS-ABOUT
+SETRESTORECONFIRM_01                         04 UI-SETTINGS-ABOUT   (retired 2026-12-12: no question)
+SETCANCEL_01                                 04 UI-SETTINGS-ABOUT   [SettingsWindow.OnCancelClicked]
 SETLABELFIT_01                               04 UI-SETTINGS-ABOUT
 SETDECLUTTER_01                              04 UI-SETTINGS-ABOUT
 SETUPDATEONE_01                              04 UI-SETTINGS-ABOUT

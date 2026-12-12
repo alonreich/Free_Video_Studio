@@ -56,6 +56,10 @@ public sealed class ProjectSession
 
     private bool _applying;
 
+    private ProjectDocument? _exportedDocument;
+
+    public const string ExportMatchTag = "EXPORTMATCH_01";
+
     public ProjectSession(
         IProjectStore store,
         IFilePickerService picker,
@@ -126,6 +130,7 @@ public sealed class ProjectSession
         CurrentPath = null;
         _dirty = false;
         _savedDocument = null;
+        _exportedDocument = null;
         _unknownFields = null;
         _createdUtc = null;
         _history = new UndoStack<ProjectDocument>(Capture());
@@ -149,6 +154,24 @@ public sealed class ProjectSession
 
     public void EndGesture() => _history?.EndGesture();
 
+    public void MarkExported() => _exportedDocument = _history?.Current;
+
+    internal bool MatchesExport()
+    {
+        if (_exportedDocument is null || _history is null) return false;
+        ProjectDocument current = _history.Current;
+        return ReferenceEquals(current, _exportedDocument) || current.Equals(_exportedDocument with { Source = current.Source });
+    }
+
+    private void RefreshExportedClean()
+    {
+        if (_exportedDocument is null) return;
+        bool clean = MatchesExport();
+        if (clean == _viewModel.ExportedCleanSinceLastEdit) return;
+        _viewModel.ExportedCleanSinceLastEdit = clean;
+        RuntimeLog.Info("RECOVERY", $"{ExportMatchTag}: undo/redo {(clean ? "is back on the exported video, so closing will not ask" : "moved away from the exported video")}.");
+    }
+
     public void MarkRecovered()
     {
         _dirty = true;
@@ -171,6 +194,7 @@ public sealed class ProjectSession
 
         Apply(previous);
         HistoryStepped?.Invoke(true);
+        RefreshExportedClean();
         _notifier.Notify($"Undid: {_history.NextRedoLabel ?? "last change"} — Ctrl+Y to redo", NoticeKind.Info);
     }
 
@@ -187,6 +211,7 @@ public sealed class ProjectSession
 
         Apply(next);
         HistoryStepped?.Invoke(false);
+        RefreshExportedClean();
         _notifier.Notify($"Redid: {_history.NextUndoLabel ?? "last change"}", NoticeKind.Info);
     }
 

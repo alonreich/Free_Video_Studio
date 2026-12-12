@@ -246,6 +246,7 @@ public partial class MainWindow
             ClearOverlayTextForNextVideo("the video finished processing");
 
             _exportedCleanSinceLastEdit = true;
+            _projectSession?.MarkExported();
             if (!string.IsNullOrWhiteSpace(result.OutputPath)) _sessionExports.Add(result.OutputPath);
             _recovery.ClearState();
             RuntimeLog.Info("RECOVERY", "Export completed successfully - recovery state cleared; no crash prompt is due for this session.");

@@ -26,9 +26,11 @@ public partial class SettingsWindow
         _ => "General",
     };
 
-    private void OnRestoreTab(object? sender, RoutedEventArgs e) => RestoreTabAsync().Forget();
+    private void OnRestoreTab(object? sender, RoutedEventArgs e) => RestoreTab();
 
-    private async System.Threading.Tasks.Task RestoreTabAsync()
+    internal const string CancelDiscardsTag = "SETCANCEL_01";
+
+    private void RestoreTab()
     {
         var section = CurrentSection;
         if (section == SettingsSection.About)
@@ -36,11 +38,6 @@ public partial class SettingsWindow
             SetFooterStatus("The About tab has nothing to restore.");
             return;
         }
-        bool ok = await ConfirmDialogWindow.AskAsync(this,
-            $"Put every setting on the '{SectionName(section)}' tab back to how it was when the app was installed?\n\n" +
-            "Your other tabs are not touched. Nothing changes until you press SAVE.",
-            "Restore this tab?", "RESTORE TAB", "CANCEL", destructive: false);
-        if (!ok) return;
         Vm.RestoreSection(section);
         Vm.OutputFilesStatus = "";
         SetFooterStatus($"'{SectionName(section)}' is back to the original settings.{KeptCompanyNote()} Press SAVE to keep this, or CANCEL to undo.");
@@ -50,15 +47,10 @@ public partial class SettingsWindow
         ? $" The AI company stays {Services.AiVisionProviders.DisplayName(v)}, because that is the one you have a key for."
         : "";
 
-    private void OnResetAllSettings(object? sender, RoutedEventArgs e) => ResetAllSettingsAsync().Forget();
+    private void OnResetAllSettings(object? sender, RoutedEventArgs e) => ResetAllSettings();
 
-    private async System.Threading.Tasks.Task ResetAllSettingsAsync()
+    private void ResetAllSettings()
     {
-        bool ok = await ConfirmDialogWindow.AskAsync(this,
-            "Put EVERY setting on every tab back to how it was when the app was installed?\n\n" +
-            "Your AI keys are kept. Nothing changes until you press SAVE.",
-            "Reset all settings?", "RESET ALL", "CANCEL", destructive: true);
-        if (!ok) return;
         Vm.RestoreAll();
         SetFooterStatus($"All settings are back to the original values.{KeptCompanyNote()} Press SAVE to keep this, or CANCEL to undo.");
     }
