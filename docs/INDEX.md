@@ -1547,6 +1547,7 @@ SIGNLOCAL_01                                 09 SYS-SIGNING
 SIGNLOCAL_02                                 09 SYS-SIGNING
 ILCCRASH_01                                  06 PROJ-AOTPOLICY
 NET11_01                                     06 PROJ-AOTPOLICY | 08 COMP-CI | 09 DIST-INSTALLER (CPU minimum)
+INSTALLCPU_01                                09 DIST-INSTALLER (installer SSE4.2 check)
 PIPEREAD_01                                  03 (PIPEDRAIN_01 section; ProcessWorker / MergerWorker pipe readers)
 RELEASEASSETS_01                             09 DIST-SPLIT
 GPUPRESENT_02                                04 UI-GPUPRESENT2

@@ -282,8 +282,14 @@ installer, upgrade path, signing story.
   is missing one or more of the baseline instruction sets"). The .NET 9 build still ran on v1: its default
   publish was byte-for-byte the size of an explicit `IlcInstructionSet=x86-x64` build, not of the `x86-x64-v2` one.
   So the move drops Windows 10 PCs with pre-v2 CPUs, about pre-2009 (Intel Core 2, AMD Phenom II / Athlon II).
-  The owner accepted this. Windows 11 already requires newer CPUs. No machine without v2 was tested. The installer
-  does not yet check the CPU before it unpacks.
+  The owner accepted this. Windows 11 already requires newer CPUs. No machine without v2 was tested.
+  **INSTALLCPU_01:** `InitializeSetup` in `FreeVideoStudio.iss` refuses before unpacking anything when
+  `IsProcessorFeaturePresent(PF_SSE4_2_INSTRUCTIONS_AVAILABLE)` (38) is false on Windows build 19041 or later,
+  with a plain message (suppressed under `/SUPPRESSMSGBOXES`; Setup then exits non-zero). Windows only reports
+  that flag from 10 version 2004 (build 19041), so older builds are not refused on a guess; there the program
+  itself stops with .NET's message. POPCNT has no flag; every CPU this rule drops lacks SSE4.2 as well.
+  Checked on an i9-14900K with a compiled probe of the same function (SSE4.2 → allowed, AVX-512F → refused);
+  `AotSafetyRuleTests.InstallerRefusesCpusBelowTheDotNet11Baseline` pins it.
   End users need no .NET runtime: the program is self-contained Native AOT (06 PROJ-AOTPOLICY).
 * **Build requirement.** Inno Setup 6.3 or newer (free): `winget install JRSoftware.InnoSetup`, or set
   `FVS_ISCC` to `ISCC.exe`. Missing → the build fails with that instruction. A build without the

@@ -1474,3 +1474,4 @@ RECOVERKEEPGRAN_01=src/FreeVideoStudio.Core/Infrastructure/RecoveryManager.cs
 RECOVERPIDTICKS_01=src/FreeVideoStudio.Core/Infrastructure/RecoveryManager.cs
 RECOVERMARKER_01=src/FreeVideoStudio.Core/Infrastructure/RecoveryManager.cs
 NET11_01=tests/FreeVideoStudio.App.Tests/AotSafetyRuleTests.cs#ReleaseAndCiNativeAotPublishesFailOnAnyWarning
+INSTALLCPU_01=build/installer/FreeVideoStudio.iss#CpuLacksX64V2Baseline

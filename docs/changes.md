@@ -11,6 +11,7 @@ What ENGINEERS and AI agents read: every change, in technical terms, as it happe
 
 ## Unreleased
 
+- 2026-12-12 · INSTALLCPU_01 · Inno InitializeSetup refuses with a plain message when IsProcessorFeaturePresent(PF_SSE4_2=38) is false on Windows build ≥19041 (flag unreported before 2004, so no guess there), so PCs below the .NET 11 x86-64-v2 baseline get no unusable install; verified with a compiled probe (09 DIST-INSTALLER; FreeVideoStudio.iss, AotSafetyRuleTests)
 - 2026-12-12 · RELRECORD_01 · Moved the untagged, unreleased `## v2026.11.23.0836` section from CHANGELOG.md to CHANGELOG_ARCHIVE.md (with a no-tag note) so the CI Release records tag check passes again (09 DIST-RETENTION; docs only)
 - 2026-12-12 · NET11_01 / PIPEREAD_01 / ILCCRASH_01 · All 14 projects on net11.0[-windows], default C# 15; CI uses SDK 11.0.x and its AOT publish now fails on warnings like Staging. CA2024 EndOfStream loops fixed; ILC retry check tested. Strict AOT: 0 warnings, no CLR header, exe 99.2→75.2 MB (06 PROJ-AOTPOLICY, 08 COMP-CI; csproj, ci.yml, Staging.cs, ProcessWorker.cs, MergerWorker.cs)
 - 2026-12-12 · QAAUDIT_04 · Removed the unused Core QaKnownDefectFactAttribute (no Core QA known-defect tests remain); the App QaKnownDefect attributes and FVS_QA_RUN_KNOWN_DEFECTS are unchanged.

@@ -151,6 +151,27 @@ public sealed class AotSafetyRuleTests
     }
 
     [Fact]
+    public void InstallerRefusesCpusBelowTheDotNet11Baseline()
+    {
+        string iss = File.ReadAllText(Path.Combine(RepoRoot.Path, "build", "installer", "FreeVideoStudio.iss"));
+        Assert.Contains("ArchitecturesAllowed=x64compatible", iss);
+        Assert.Contains("MinVersion=10.0", iss);
+        Assert.Matches(@"PF_SSE4_2_INSTRUCTIONS_AVAILABLE\s*=\s*38;", iss);
+        Assert.Matches(@"FirstBuildReportingSse42\s*=\s*19041;", iss);
+        Assert.Contains("external 'IsProcessorFeaturePresent@kernel32.dll stdcall'", iss);
+        var check = Regex.Match(iss, @"function CpuLacksX64V2Baseline: Boolean;(?<body>.*?)\nend;", RegexOptions.Singleline);
+        Assert.True(check.Success, "The installer no longer checks the CPU.");
+        Assert.Matches(@"Version\.Build\s*>=\s*FirstBuildReportingSse42", check.Groups["body"].Value);
+        Assert.Matches(@"IsProcessorFeaturePresent\(PF_SSE4_2_INSTRUCTIONS_AVAILABLE\)\s*=\s*0", check.Groups["body"].Value);
+        var setup = Regex.Match(iss, @"function InitializeSetup: Boolean;(?<body>.*?)\nend;", RegexOptions.Singleline);
+        Assert.True(setup.Success, "InitializeSetup is missing, so nothing stops an unsupported PC.");
+        string body = setup.Groups["body"].Value;
+        Assert.Contains("if CpuLacksX64V2Baseline then", body);
+        Assert.Contains("SuppressibleMsgBox(", body);
+        Assert.True(body.IndexOf("Result := False", System.StringComparison.Ordinal) > body.IndexOf("if CpuLacksX64V2Baseline then", System.StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void UnusedAvaloniaControlPackagesStayOutOfRelease()
     {
         string text = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "FreeVideoStudio.App", "FreeVideoStudio.App.csproj"));
