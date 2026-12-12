@@ -166,7 +166,8 @@ UI/UX audit tests:    tests\FreeVideoStudio.App.Tests\UxAuditTests.cs (04 EXPORT
                       UxAudit3Tests.cs (04 HWSTATUS_01, RAILCONTRAST_01, SHEETFOCUS_01, EXPORTCANCEL_02, MAINWORDING_01),
                       UxAudit4Tests.cs (04 UI audit 4: UIWORDS_03, ERRDETAILS_01, MERGERCLEARUNDO_01, TOOLSWITCHNOASK_01, OPENKEYS_01, SETAITOP_01),
                       UxAudit5Tests.cs (04 NOTICESOLID_01, NOTICEKINDS_01, ZOOMSTYLEPREVIEW_01, ZOOMGLIDEWARN_01),
-                      UxAudit6Tests.cs (04 UI audit 6: SPEEDCLOSEASK_01, FINISHWORDS_01, FINISHWARN_01, ERRNEXT_01, EXPORTMENU_01, GRAPHTOKENS_01).
+                      UxAudit6Tests.cs (04 UI audit 6: SPEEDCLOSEASK_01, FINISHWORDS_01, FINISHWARN_01, ERRNEXT_01, EXPORTMENU_01, GRAPHTOKENS_01),
+                      SettingsAudit7Tests.cs (04 Settings audit 7: SETCOPY_04).
                       tests\FreeVideoStudio.App.Tests\UiAuditFixTests.cs (04 THEMETOKENS_01, FONTTOKENS_01, CAPTIONEDIT_01, ERRPLAIN_01; 02 VOFAST_01).
                       Plain-English errors: src\FreeVideoStudio.App\Infrastructure\UserFacingError.cs (04 UI-SAFEGUARDS).
 Legacy identity:      .\src\FreeVideoStudio.Core\Infrastructure\LegacyAppDataNames.txt (migration only)
