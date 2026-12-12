@@ -14,10 +14,12 @@ namespace FreeVideoStudio.App.Controls;
 internal sealed partial class VideoBrowserWindow
 {
     private static readonly int[] DisplayOrder = [0, 2, 1, 3];
-    private static readonly string[] Labels = ["NAME", "DATE MODIFIED", "SIZE", "DATE CREATED"];
-    private readonly int[] _widths = [340, 166, 90, 166];
+    private static readonly string[] Labels = ["Name", "Date modified", "Size", "Date created"];
+    internal static readonly string[] DateFormats = ["DD/MM/YYYY", "MM/DD/YYYY", "DD Month YYYY", "Windows format"];
+    private readonly TextBlock _empty = new() { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, IsVisible = false, IsHitTestVisible = false };
+    private readonly int[] _widths = [340, 180, 90, 180];
     private int _visible = 15;
-    private int _dateFormat;
+    private int _dateFormat = 3;
     private static void Compact(Button button)
     {
         button.MinWidth = 0;
@@ -72,8 +74,9 @@ internal sealed partial class VideoBrowserWindow
     private Button ColumnMenu()
     {
         var menu = new StackPanel { Spacing = 5 };
-        var columns = new Button { Content = "Columns & dates", Flyout = new Flyout { Content = menu } };
+        var columns = new Button { Content = "View", Flyout = new Flyout { Content = menu } };
         Compact(columns);
+        ToolTip.SetTip(columns, "Choose columns and the date format");
         columns.HorizontalContentAlignment = HorizontalAlignment.Right;
         foreach (int id in DisplayOrder)
         {
@@ -93,10 +96,12 @@ internal sealed partial class VideoBrowserWindow
             };
             menu.Children.Add(check);
         }
-        var dates = new ComboBox { ItemsSource = new[] { "DD/MM/YYYY", "MM/DD/YYYY", "DD/MMMM/YYYY" }, SelectedIndex = _dateFormat };
+        menu.Children.Add(new TextBlock { Text = "Date format", Margin = new Thickness(0,6,0,0) });
+        var dates = new ComboBox { ItemsSource = DateFormats, SelectedIndex = _dateFormat };
+        Avalonia.Automation.AutomationProperties.SetName(dates, "Date format");
         dates.SelectionChanged += async (_, _) =>
         {
-            _dateFormat = Math.Clamp(dates.SelectedIndex, 0, 2);
+            _dateFormat = Math.Clamp(dates.SelectedIndex, 0, DateFormats.Length - 1);
             await RefreshListAsync();
         };
         menu.Children.Add(dates);
@@ -143,8 +148,35 @@ internal sealed partial class VideoBrowserWindow
             Place(_headers, grip, index);
         }
     }
-    internal static string FormatDate(DateTime value, int format) =>
-        value.ToLocalTime().ToString(format switch { 1 => "MM/dd/yyyy", 2 => "dd/MMMM/yyyy", _ => "dd/MM/yyyy" }, CultureInfo.InvariantCulture);
+    internal static string FormatDate(DateTime value, int format) => format == 3
+        ? value.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)
+        : value.ToLocalTime().ToString(format switch { 1 => "MM/dd/yyyy HH:mm", 2 => "dd MMMM yyyy HH:mm", _ => "dd/MM/yyyy HH:mm" }, CultureInfo.InvariantCulture);
+    internal static string FormatSize(long bytes) => bytes >= 1073741824 ? $"{bytes / 1073741824d:N1} GB" : $"{bytes / 1048576d:N1} MB";
+    internal static string Describe(VideoBrowserEntry item, int format) => item.Folder
+        ? $"Folder, {item.Name}, modified {FormatDate(item.Modified, format)}"
+        : $"Video, {item.Name}, {FormatSize(item.Size)}, modified {FormatDate(item.Modified, format)}";
+    internal static string EmptyText(VideoBrowserMode mode, string query, bool folders) =>
+        query.Length > 0 ? $"No videos match “{query}”.\nClear the search to see everything here."
+        : (folders ? "No videos in this folder.\nOpen a subfolder or choose another place." : "No videos in this folder.\nChoose another place on the left.") +
+          $"\nSupported: {string.Join(", ", VideoBrowser.Patterns(mode).Select(pattern => pattern[2..].ToUpperInvariant()))}.";
+    private TextBlock BuildEmptyNotice()
+    {
+        _empty.Bind(TextBlock.ForegroundProperty, _empty.GetResourceObservable("AppTextMutedBrush"));
+        _empty.Margin = new Thickness(16, 40, 16, 16);
+        _empty.VerticalAlignment = VerticalAlignment.Top;
+        _empty.HorizontalAlignment = HorizontalAlignment.Center;
+        Avalonia.Automation.AutomationProperties.SetLiveSetting(_empty, Avalonia.Automation.AutomationLiveSetting.Polite);
+        return _empty;
+    }
+    private void ShowEmptyNotice(VideoBrowserEntry[] shown, string query)
+    {
+        bool videos = shown.Any(item => !item.Folder);
+        _empty.IsVisible = !videos;
+        if (videos) return;
+        _empty.Text = EmptyText(_mode, query, shown.Length > 0);
+        Grid.SetRow(_empty, shown.Length == 0 ? 2 : 3);
+        _empty.Margin = shown.Length == 0 ? new Thickness(16, 40, 16, 16) : new Thickness(16, 12, 16, 8);
+    }
     private Grid BuildRow(VideoBrowserEntry item)
     {
         var row = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
@@ -157,7 +189,7 @@ internal sealed partial class VideoBrowserWindow
             string text = id switch
             {
                 0 => item.Folder ? "▸ " + item.Name : item.Name,
-                2 => item.Folder ? "" : $"{item.Size / 1048576d:N1} MB",
+                2 => item.Folder ? "" : FormatSize(item.Size),
                 _ => FormatDate(id == 1 ? item.Modified : item.Created, _dateFormat)
             };
             var cell = new Border
@@ -174,7 +206,7 @@ internal sealed partial class VideoBrowserWindow
     private void RestoreLayout()
     {
         int[] values = UiStateStore.ReadText(LayoutFile).Split(',').Select(value => int.TryParse(value, out var n) ? n : 0).ToArray();
-        if (values.Length is not (5 or 9))
+        if (values.Length is not (5 or 9 or 10))
         {
             Opened += (_, _) =>
             {
@@ -196,8 +228,9 @@ internal sealed partial class VideoBrowserWindow
         _widths[0] = Math.Clamp(values[5], 78, 1400);
         _widths[3] = Math.Clamp(values[6], 78, 1400);
         _visible = Math.Clamp(values[7], 1, 15);
-        _dateFormat = Math.Clamp(values[8], 0, 2);
+        _dateFormat = Math.Clamp(values[8], 0, DateFormats.Length - 1);
+        if (values.Length == 10) _level.Value = Math.Clamp(values[9], 0, 100);
     }
     private void SaveLayout() => UiStateStore.WriteText(LayoutFile, string.Join(",", _sort, _descending ? 1 : 0,
-        _widths[1], _widths[2], (int)_body.ColumnDefinitions[3].ActualWidth, _widths[0], _widths[3], _visible, _dateFormat));
+        _widths[1], _widths[2], (int)_body.ColumnDefinitions[3].ActualWidth, _widths[0], _widths[3], _visible, _dateFormat, (int)Math.Round(_level.Value)));
 }

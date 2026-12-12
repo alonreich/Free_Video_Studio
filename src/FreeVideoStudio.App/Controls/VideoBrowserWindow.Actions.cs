@@ -15,12 +15,25 @@ internal sealed partial class VideoBrowserWindow
     private enum FileAction { Play, Cut, Copy, Paste, Rename, NewFolder, Delete }
     private string[] _cut = [];
     private bool _busy;
+    private sealed class ActionMessage(string text) : Exception(text);
+    internal static string FailureText(Exception ex, bool delete) => ex switch
+    {
+        ActionMessage message => message.Message,
+        UnauthorizedAccessException => "Windows did not allow this here. The file or folder may be read-only.",
+        FileNotFoundException or DirectoryNotFoundException => "The file is no longer there. The list has been refreshed.",
+        IOException io when (io.HResult & 0xFFFF) is 32 or 33 => "The video is open in another program. Close it and try again.",
+        IOException io when (io.HResult & 0xFFFF) is 39 or 112 => "There is not enough free space here.",
+        _ when delete => "Could not move every video to the Recycle Bin. Close open videos and try again. Only videos on this PC's own drives can be recycled.",
+        _ => "Could not finish. Check the file and the folder, then try again."
+    };
     private void InstallFileActions()
     {
         var menu = new ContextMenu();
-        void Add(FileAction action, string label, string geometry)
+        void Add(FileAction action, string text, string geometry)
         {
-            var item = new MenuItem { Header = label, Icon = Glyph(geometry, action == FileAction.Delete) };
+            string[] parts = text.Split("    ");
+            var item = new MenuItem { Header = parts[0], Icon = Glyph(geometry, action == FileAction.Delete) };
+            if (parts.Length > 1) item.InputGesture = KeyGesture.Parse(parts[1]);
             item.Click += async (_, _) => await RunActionAsync(action);
             menu.Items.Add(item);
         }
@@ -30,7 +43,7 @@ internal sealed partial class VideoBrowserWindow
         Add(FileAction.Paste, "Paste    Ctrl+V", "M5 2H8V0H14V2H19V22H3V2Z M5 5V20H17V5H14V7H8V5Z");
         Add(FileAction.Rename, "Rename    F2", "M1 16L15 2 20 7 6 21 0 22Z M17 0L22 5 21 6 16 1Z");
         Add(FileAction.NewFolder, "New folder", "M0 3H8L11 6H23V21H0Z M10 9V12H7V15H10V18H13V15H16V12H13V9Z");
-        Add(FileAction.Delete, "Delete    Del", "M2 3H8V0H14V3H20V5H2Z M4 7H18L17 22H5Z M8 9V19H10V9Z M12 9V19H14V9Z");
+        Add(FileAction.Delete, "Delete    Delete", "M2 3H8V0H14V3H20V5H2Z M4 7H18L17 22H5Z M8 9V19H10V9Z M12 9V19H14V9Z");
         _files.ContextMenu = menu;
         _files.AddHandler(PointerPressedEvent, (_, e) =>
         {
@@ -59,7 +72,8 @@ internal sealed partial class VideoBrowserWindow
     }
     private async Task RunActionAsync(FileAction action)
     {
-        if (_busy || _checking || _folder.Length == 0 || _navigation != null) return;
+        if (_busy) { _status.Text = "Still working on the last file action…"; return; }
+        if (_checking || _folder.Length == 0 || _navigation != null) return;
         var selection = Selected();
         string[] paths = selection.Where(item => !item.Folder).Select(item => item.Path).ToArray();
         if (action is not (FileAction.NewFolder or FileAction.Paste) && (paths.Length == 0 || paths.Length != selection.Length))
@@ -91,7 +105,7 @@ internal sealed partial class VideoBrowserWindow
                 }
                 await Clipboard!.SetDataAsync(data);
                 _cut = action == FileAction.Cut ? paths : [];
-                _status.Text = "Choose a folder and press Ctrl+V to paste.";
+                _status.Text = $"{(action == FileAction.Cut ? "Cut" : "Copied")} {Count(paths.Length, "video")}. Open a folder and press Ctrl+V to paste.";
                 return;
             }
             if (action == FileAction.Delete && paths.Length > 1 && !await ConfirmDialogWindow.AskAsync(this,
@@ -100,7 +114,7 @@ internal sealed partial class VideoBrowserWindow
             string? destination = null;
             if (action is FileAction.Rename or FileAction.NewFolder)
             {
-                string? name = await PromptNameAsync(action == FileAction.Rename ? Path.GetFileName(paths[0]) : null);
+                string? name = await PromptNameAsync(action == FileAction.Rename ? Path.GetFileName(paths[0]) : null, folder);
                 if (name == null) return;
                 destination = Path.Combine(folder, name);
             }
@@ -110,78 +124,120 @@ internal sealed partial class VideoBrowserWindow
             await _playerGate.WaitAsync();
             _playerGate.Release();
             if (_closing || _closed) return;
+            string done = "";
             if (action == FileAction.Delete)
             {
                 nint handle = this.TryGetPlatformHandle()!.Handle;
                 if (!await VideoBrowserShell.OnSta(() => VideoBrowserShell.Recycle(selection, handle)))
-                    throw new IOException("Windows cancelled the recycle operation.");
+                    throw new ActionMessage("Recycling was stopped. Check the list for what is left.");
+                done = paths.Length == 1 ? $"Moved {Path.GetFileName(paths[0])} to the Recycle Bin." : $"Moved {paths.Length} videos to the Recycle Bin.";
             }
-            else if (action == FileAction.Rename) await Task.Run(() => File.Move(paths[0], destination!));
-            else if (action == FileAction.NewFolder) await Task.Run(() => Directory.CreateDirectory(destination!));
-            else if (action == FileAction.Paste) await PasteAsync(folder);
+            else if (action == FileAction.Rename)
+            {
+                await Task.Run(() => File.Move(paths[0], destination!));
+                done = $"Renamed to {Path.GetFileName(destination)}.";
+            }
+            else if (action == FileAction.NewFolder)
+            {
+                await Task.Run(() => Directory.CreateDirectory(destination!));
+                done = $"Created the folder {Path.GetFileName(destination)}.";
+            }
+            else if (action == FileAction.Paste) done = await PasteAsync(folder);
+            _notice = done;
             if (!_closing && !_closed && folder == _folder) await NavigateAsync(folder);
         }
         catch (Exception ex)
         {
-            RuntimeLog.Swallowed(ex);
+            if (ex is not ActionMessage) RuntimeLog.Swallowed(ex);
+            _notice = "";
             if (!_closing && !_closed && folder == _folder) await NavigateAsync(folder);
-            _status.Text = action == FileAction.Delete
-                ? "Could not recycle every video. Check for changed or open files. Recycling requires a local fixed drive."
-                : "Could not finish the file action. Check for a duplicate name, an open video or a read-only folder.";
+            _status.Text = FailureText(ex, action == FileAction.Delete);
         }
         finally { _busy = false; }
     }
-    private async Task PasteAsync(string folder)
+    private async Task<string> PasteAsync(string folder)
     {
         var items = await Clipboard!.TryGetFilesAsync();
         string[] paths = items?.OfType<IStorageFile>().Select(file => file.TryGetLocalPath()).OfType<string>().Where(path => VideoBrowser.Supports(path, _mode)).ToArray() ?? [];
-        if (paths.Length == 0) throw new IOException("No supported videos.");
+        if (paths.Length == 0) throw new ActionMessage("Nothing to paste. Copy or cut a video first.");
         bool move = paths.SequenceEqual(_cut, StringComparer.OrdinalIgnoreCase);
-        foreach (string source in paths)
+        int done = 0;
+        for (int i = 0; i < paths.Length; i++)
         {
+            string source = paths[i];
             string target = Path.Combine(folder, Path.GetFileName(source));
             if (await Task.Run(() => File.Exists(target)))
             {
-                string? name = await PromptNameAsync(Path.GetFileName(source));
+                string? name = await PromptNameAsync(Path.GetFileName(source), folder);
                 if (name == null) continue;
                 target = Path.Combine(folder, name);
             }
+            _status.Text = $"{(move ? "Moving" : "Copying")} {i + 1} of {paths.Length}: {Path.GetFileName(source)}…";
             await Task.Run(() =>
             {
                 if (move) File.Move(source, target);
                 else File.Copy(source, target);
             });
+            done++;
         }
         _cut = [];
+        return done == 0 ? "Nothing was pasted." : $"{(move ? "Moved" : "Copied")} {Count(done, "video")} here.";
     }
-    private async Task<string?> PromptNameAsync(string? current)
+    private async Task<string?> PromptNameAsync(string? current, string folder)
     {
         var input = new TextBox { Text = current ?? "New folder" };
+        var label = new TextBlock { Text = "Name", FontWeight = Avalonia.Media.FontWeight.SemiBold };
+        Avalonia.Automation.AutomationProperties.SetLabeledBy(input, label);
+        Avalonia.Automation.AutomationProperties.SetName(input, "Name");
         var error = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        error.Bind(TextBlock.ForegroundProperty, error.GetResourceObservable("AppDangerTextBrush"));
+        Avalonia.Automation.AutomationProperties.SetLiveSetting(error, Avalonia.Automation.AutomationLiveSetting.Assertive);
         var panel = new StackPanel { Margin = new Thickness(18), Spacing = 10 };
-        var dialog = new Window { Title = current == null ? "New folder" : "Choose a file name", Width = 440,
-            SizeToContent = SizeToContent.Height, Content = panel, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+        var dialog = new Window { Title = current == null ? "New folder" : "Rename video", Width = 440, CanResize = false,
+            SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ExtendClientAreaToDecorationsHint = true, ExtendClientAreaTitleBarHeightHint = 30 };
         dialog.Bind(BackgroundProperty, dialog.GetResourceObservable("AppSurfaceBrush"));
+        var title = new Border { Height = 30, Child = new TextBlock { Text = dialog.Title, Classes = { "WindowTitleText" } } };
+        title.Bind(Border.BackgroundProperty, title.GetResourceObservable("TitleBarBackground"));
+        ((TextBlock)title.Child).Bind(TextBlock.ForegroundProperty, title.Child.GetResourceObservable("TitleBarForeground"));
+        var frame = new Border { BorderThickness = new Thickness(3), Child = new StackPanel { Children = { title, panel } } };
+        frame.Bind(Border.BorderBrushProperty, frame.GetResourceObservable("WindowTitleBorder"));
+        dialog.Content = frame;
+        panel.Children.Add(label);
         panel.Children.Add(input);
         panel.Children.Add(error);
-        var save = new Button { Content = current == null ? "Create folder" : "Use name", IsDefault = true };
-        save.Click += (_, _) =>
+        var save = new Button { Content = current == null ? "Create Folder" : "Rename", IsDefault = true };
+        save.Classes.Add("Primary");
+        save.Click += async (_, _) =>
         {
             string name = input.Text?.Trim() ?? "";
-            if (name.Length == 0 || name is "." or ".." || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
-                current != null && !string.Equals(Path.GetExtension(name), Path.GetExtension(current), StringComparison.OrdinalIgnoreCase))
+            if (name.Length == 0 || name is "." or ".." || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             {
-                error.Text = "Use a valid name and keep the original file extension.";
+                error.Text = "Use a name without \\ / : * ? \" < > |.";
                 return;
             }
+            if (current != null && !string.Equals(Path.GetExtension(name), Path.GetExtension(current), StringComparison.OrdinalIgnoreCase))
+            {
+                error.Text = $"Keep the {Path.GetExtension(current)} ending.";
+                return;
+            }
+            string target = Path.Combine(folder, name);
+            if (!string.Equals(name, current, StringComparison.Ordinal) && await Task.Run(() => File.Exists(target) || Directory.Exists(target)))
+            {
+                error.Text = "That name is already used here. Pick another name.";
+                return;
+            }
+            if (string.Equals(name, current, StringComparison.Ordinal)) { dialog.Close(); return; }
             dialog.Close(name);
         };
-        var buttons = new WrapPanel();
+        var buttons = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 10, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right };
         buttons.Children.Add(save);
         var cancel = new Button { Content = "Cancel", IsCancel = true };
+        cancel.Classes.Add("Secondary");
         cancel.Click += (_, _) => dialog.Close();
         buttons.Children.Add(cancel);
         panel.Children.Add(buttons);
+        DialogFit.Apply(dialog, this);
         dialog.Opened += (_, _) =>
         {
             input.Focus();

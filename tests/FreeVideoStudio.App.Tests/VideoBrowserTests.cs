@@ -76,4 +76,67 @@ public sealed class VideoBrowserTests
         Assert.DoesNotContain("Directory.Exists(_folder) ?", window);
         Assert.Contains("Task.Run(() => VideoBrowser.Existing(", window);
     }
+    [Fact]
+    public void DatesShowTheTimeAndRowsDescribeThemselvesForScreenReaders()
+    {
+        var when = new DateTime(2026, 12, 12, 19, 40, 0, DateTimeKind.Utc);
+        string local = when.ToLocalTime().ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+        Assert.EndsWith(local, VideoBrowserWindow.FormatDate(when, 0));
+        Assert.EndsWith(local, VideoBrowserWindow.FormatDate(when, 1));
+        Assert.Contains("December", VideoBrowserWindow.FormatDate(when, 2));
+        Assert.Equal(when.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture), VideoBrowserWindow.FormatDate(when, 3));
+        Assert.Equal(4, VideoBrowserWindow.DateFormats.Length);
+        Assert.StartsWith($"Video, match.mp4, {2d:N1} GB, modified ", VideoBrowserWindow.Describe(new("C:\\v\\match.mp4", false, when, 2147483648), 0));
+        Assert.StartsWith("Folder, clips, modified ", VideoBrowserWindow.Describe(new("C:\\v\\clips", true, when, 0), 0));
+        Assert.Equal($"{1.5:N1} MB", VideoBrowserWindow.FormatSize(1572864));
+    }
+    [Fact]
+    public void EmptyFoldersAndSearchesSayWhyNothingIsListed()
+    {
+        Assert.StartsWith("No videos in this folder.", VideoBrowserWindow.EmptyText(VideoBrowserMode.Editor, "", false));
+        Assert.Contains("MP4, MKV, AVI, MOV", VideoBrowserWindow.EmptyText(VideoBrowserMode.Editor, "", false));
+        Assert.Contains("WEBM, M4V", VideoBrowserWindow.EmptyText(VideoBrowserMode.Crop, "", true));
+        Assert.Contains("subfolder", VideoBrowserWindow.EmptyText(VideoBrowserMode.Editor, "", true));
+        Assert.StartsWith("No videos match \u201cboss\u201d.", VideoBrowserWindow.EmptyText(VideoBrowserMode.Merger, "boss", false));
+    }
+    [Fact]
+    public void WordingNamesTheRealButtonAndCountsCorrectly()
+    {
+        Assert.Equal("Select File", VideoBrowserWindow.OpenLabel(VideoBrowserMode.Editor));
+        Assert.Equal("Select File", VideoBrowserWindow.OpenLabel(VideoBrowserMode.Crop));
+        Assert.Equal("Add Videos", VideoBrowserWindow.OpenLabel(VideoBrowserMode.Merger));
+        Assert.Contains("Add Videos", VideoBrowserWindow.PreviewFailedText(VideoBrowserMode.Merger));
+        Assert.DoesNotContain("editor", VideoBrowserWindow.PreviewFailedText(VideoBrowserMode.Crop));
+        Assert.Contains("ADD VIDEO", VideoBrowserWindow.FailureText(VideoBrowserMode.Merger));
+        Assert.Contains("Crop Tool", VideoBrowserWindow.FailureText(VideoBrowserMode.Crop));
+        Assert.Equal("1 video", VideoBrowserWindow.Count(1, "video"));
+        Assert.Equal("3 videos", VideoBrowserWindow.Count(3, "video"));
+        Assert.Equal("2 videos selected.", VideoBrowserWindow.SelectionText(VideoBrowserMode.Merger, 2, ["a.mp4", "b.mp4"], false));
+        Assert.Equal("Selected: a.mp4", VideoBrowserWindow.SelectionText(VideoBrowserMode.Editor, 1, ["C:\\a.mp4"], false));
+        Assert.Contains("newest", VideoBrowserWindow.SelectionText(VideoBrowserMode.Editor, 2, ["C:\\b.mp4"], false));
+        Assert.DoesNotContain("(s)", VideoBrowserWindow.SelectionText(VideoBrowserMode.Merger, 1, ["a.mp4"], false));
+    }
+    [Fact]
+    public void FileActionErrorsNameTheRealCause()
+    {
+        Assert.Contains("read-only", VideoBrowserWindow.FailureText(new UnauthorizedAccessException(), false));
+        Assert.Contains("another program", VideoBrowserWindow.FailureText(new IOException("locked", unchecked((int)0x80070020)), false));
+        Assert.Contains("free space", VideoBrowserWindow.FailureText(new IOException("full", unchecked((int)0x80070070)), false));
+        Assert.Contains("no longer there", VideoBrowserWindow.FailureText(new FileNotFoundException(), false));
+        Assert.Contains("Recycle Bin", VideoBrowserWindow.FailureText(new IOException("x"), true));
+    }
+    [Fact]
+    public void BrowserSourceUsesThemeTokensAndSharedWindowParts()
+    {
+        string root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "FreeVideoStudio.sln"))) root = Path.GetDirectoryName(root)!;
+        string controls = Path.Combine(root, "src", "FreeVideoStudio.App", "Controls");
+        string all = string.Concat(Directory.GetFiles(controls, "VideoBrowserWindow*.cs").Select(File.ReadAllText));
+        Assert.DoesNotContain("DodgerBlue", all);
+        Assert.DoesNotContain("Color.FromArgb", all);
+        Assert.Contains("WindowResizeGrip.Attach(this", all);
+        Assert.Contains("ExtendClientAreaToDecorationsHint = true", all);
+        Assert.DoesNotContain("BeginResizeDrag", all);
+        Assert.DoesNotContain("ActionButton(\"Go\"", all);
+    }
 }

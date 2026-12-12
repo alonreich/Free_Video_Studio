@@ -1647,6 +1647,7 @@ PREVIEWLAYERS_01                             02 AUD-PREVIEWSYNC
 FREEZESFX_05                                 02 AUD-FREEZESFX
 VIDEOBROWSER_05                              03 04 05   [VideoBrowserPictures.Prepare, WorkAsync, Pause, ApplicationPaths.VideoBrowserCacheDirectory]
 VIDEOBROWSER_06                              02 04   [VideoBrowserWindow.BuildAudio, InstallMarquee, MarqueeSelection, RebuildHeaders]
+VIDEOBROWSER_07                              04 | 05   [VideoBrowserWindow.HandleKeysAsync, Describe, EmptyText, FailureText, SelectionText, FormatDate, PromptNameAsync]
 VIDEOBROWSER_04                              04 | 05   [MpvVideoView.ReleaseClosedBrowserSurface, PendingImport.ClaimForDisposal]
 VIDEOBROWSER_02                              04 | 05   [VideoBrowserWindow.CloseAfterPreviewAsync, MayCloseAfterFailedPreview, VideoBrowser.Existing, SkippedNotice]
 FREEZEBELL_01                                02 AUD-FREEZESFX

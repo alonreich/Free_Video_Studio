@@ -60,7 +60,7 @@ internal sealed class VideoBrowserSmoke : AvaloniaApp
                 {
                     await UntilAsync(() => HasItem(list, folder));
                     Select(list, folder);
-                    Press(dialog, "Open");
+                    Press(dialog, "Select File");
                 }
                 await UntilAsync(() => HasItem(list, first));
                 if (cancel)
@@ -76,10 +76,10 @@ internal sealed class VideoBrowserSmoke : AvaloniaApp
                         Avalonia.Automation.AutomationProperties.GetName(button) == "Play / Pause"))
                         throw new InvalidOperationException("Transport visible without a selected video.");
                     Press(dialog, "Pin folder");
-                    Press(dialog, "DATE CREATED");
-                    Press(dialog, "SIZE");
-                    Press(dialog, "DATE MODIFIED");
-                    Press(dialog, "NAME");
+                    Press(dialog, "Date created");
+                    Press(dialog, "Size");
+                    Press(dialog, "Date modified");
+                    Press(dialog, "Name");
                     if (list.Items.OfType<VideoBrowserEntry>().First().Path != newest) throw new InvalidOperationException("Name sort failed.");
                 }
                 else await UntilAsync(() => dialog.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "recordings"));
@@ -146,9 +146,9 @@ internal sealed class VideoBrowserSmoke : AvaloniaApp
                 if (mute.Value != "yes") throw new InvalidOperationException("Browser playback is audible.");
                 Press(dialog, "Play / Pause");
                 await UntilAsync(() => ipc.IsPaused);
-                Press(dialog, "+20 s");
+                Press(dialog, "Forward 20 seconds");
                 await UntilAsync(() => ipc.CurrentTime > 8);
-                Press(dialog, "−20 s");
+                Press(dialog, "Back 20 seconds");
                 await UntilAsync(() => ipc.CurrentTime < 1);
                 if (mode != VideoBrowserMode.Crop)
                     list.SelectedItems!.Add(list.Items.OfType<VideoBrowserEntry>().Single(item => item.Path == first));
@@ -163,7 +163,7 @@ internal sealed class VideoBrowserSmoke : AvaloniaApp
                     File.Move(vanished, first);
                     dialog.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });
                 }
-                else Press(dialog, mode == VideoBrowserMode.Merger ? "Add videos" : "Open");
+                else Press(dialog, mode == VideoBrowserMode.Merger ? "Add Videos" : "Select File");
                 var paths = await pick.WaitAsync(TimeSpan.FromSeconds(12));
                 if (cancel && paths.Length != 0 || !cancel && (paths.Length != (mode == VideoBrowserMode.Merger ? 2 : 1) || !paths.Contains(newest)))
                     throw new InvalidOperationException("Picker returned the wrong clips.");

@@ -1489,6 +1489,7 @@ VIDEOBROWSER_04=src/FreeVideoStudio.App/MpvVideoView.cs#ReleaseClosedBrowserSurf
 VIDEOBROWSER_03=src/FreeVideoStudio.App/Controls/VideoBrowserWindow.Table.cs#RebuildHeaders
 VIDEOBROWSER_01=src/FreeVideoStudio.App/Controls/VideoBrowserWindow.cs#PickAsync
 VIDEOBROWSER_02=src/FreeVideoStudio.App/Controls/VideoBrowserWindow.Preview.cs#MayCloseAfterFailedPreview
+VIDEOBROWSER_07=src/FreeVideoStudio.App/Controls/VideoBrowserWindow.cs#HandleKeysAsync
 CICOVER_01=tests/FreeVideoStudio.App.Tests/AotSafetyRuleTests.cs#CiBuildsEveryProjectAndLaunchesTheNativeProgram
 NUGETAUDIT_01=tests/FreeVideoStudio.App.Tests/AotSafetyRuleTests.cs#NoProjectTurnsOffNuGetVulnerabilityAuditing
 SPEEDCLOSEASK_01=src/FreeVideoStudio.App/GranularSpeedEditorWindow.axaml.cs#AskDiscardThenCloseAsync

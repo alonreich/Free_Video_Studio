@@ -17,31 +17,39 @@ internal sealed partial class VideoBrowserWindow
     private readonly MpvVideoView _video = new() { Opacity = 0, IsBrowserPreview = true };
     private readonly Image _poster = new() { Name = "BrowserPoster", Stretch = Stretch.Uniform, IsHitTestVisible = false };
     private CancellationTokenSource? _selection;
+    private readonly StackPanel _idle = new() { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
     private readonly TextBlock _previewMessage = new() { TextWrapping = TextWrapping.Wrap };
     private readonly SemaphoreSlim _playerGate = new(1);
     private string? _requested;
     private int _generation;
     private Action<bool>? _onPause;
     private readonly StackPanel _transport = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center,
-        IsVisible = false, Spacing = 22, Margin = new Thickness(0,8,0,0) };
+        IsVisible = false, Spacing = 32 };
     private Grid BuildPreview()
     {
-        var panel = new Grid { Margin = new Thickness(6,0,0,0), RowDefinitions = new("Auto,Auto,Auto"), VerticalAlignment = VerticalAlignment.Top };
+        var panel = new Grid { Margin = new Thickness(6,0,0,0), RowDefinitions = new("Auto,Auto,Auto,Auto"), VerticalAlignment = VerticalAlignment.Top };
         var viewport = new Grid { ClipToBounds = true };
         var frame = new Border { BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(5), Child = viewport, ClipToBounds = true };
         frame.Bind(Border.BorderBrushProperty, frame.GetResourceObservable("AppBorderBrush"));
-        panel.SizeChanged += (_, _) => frame.Height = Math.Clamp(panel.Bounds.Width * 9 / 16, 100, Math.Max(100, _body.Bounds.Height - 144));
-        _body.SizeChanged += (_, _) => frame.Height = Math.Clamp(panel.Bounds.Width * 9 / 16, 100, Math.Max(100, _body.Bounds.Height - 144));
-        var empty = Glyph("M2 2H22V20H2Z M4 4V18H20V4Z M9 6L17 11 9 16Z");
-        empty.Width = 48;
-        empty.Height = 48;
-        empty.Opacity = 0.35;
+        frame.Bind(Border.BackgroundProperty, frame.GetResourceObservable("AppVideoSurfaceBrush"));
+        panel.SizeChanged += (_, _) => frame.Height = Math.Clamp(panel.Bounds.Width * 9 / 16, 100, Math.Max(100, _body.Bounds.Height - 260));
+        _body.SizeChanged += (_, _) => frame.Height = Math.Clamp(panel.Bounds.Width * 9 / 16, 100, Math.Max(100, _body.Bounds.Height - 260));
+        var empty = _idle;
+        var mark = Glyph("M2 2H22V20H2Z M4 4V18H20V4Z M9 6L17 11 9 16Z");
+        mark.Width = 44;
+        mark.Height = 44;
+        mark.Bind(ForegroundProperty, mark.GetResourceObservable("AppTextMutedBrush"));
+        var hint = new TextBlock { Text = "Select a video to preview it here", HorizontalAlignment = HorizontalAlignment.Center };
+        hint.Bind(TextBlock.ForegroundProperty, hint.GetResourceObservable("AppTextMutedBrush"));
+        empty.Children.Add(mark);
+        empty.Children.Add(hint);
         Place(viewport, empty, 0);
         Place(viewport, _video, 0);
         Place(viewport, _poster, 0);
         Place(viewport, BuildAudio(), 0);
         Place(panel, frame, 0);
         Place(panel, _previewMessage, 0, 1);
+        _previewMessage.Margin = new Thickness(2,6,2,0);
         var controls = _transport;
         var back = ActionButton("", () => SeekAsync(-20));
         var toggle = ActionButton("", async () =>
@@ -50,15 +58,41 @@ internal sealed partial class VideoBrowserWindow
                 await player.SetPropertyAsync("pause", player.IsPaused ? "no" : "yes");
         });
         var forward = ActionButton("", () => SeekAsync(20));
-        IconButton(back, "−20 s", "M12 1L0 10 12 19Z M24 1L12 10 24 19Z", true);
-        IconButton(forward, "+20 s", "M0 1L12 10 0 19Z M12 1L24 10 12 19Z", true);
-        void ShowPlay(bool paused) => IconButton(toggle, "Play / Pause", paused ? "M3 1L21 12 3 23Z" : "M2 1H9V23H2Z M15 1H22V23H15Z", true);
-        ShowPlay(true);
+        Transport(back, "Back 20 seconds", "M12 1L0 10 12 19Z M24 1L12 10 24 19Z");
+        Transport(forward, "Forward 20 seconds", "M0 1L12 10 0 19Z M12 1L24 10 12 19Z");
+        Transport(toggle, "Play / Pause", "M3 1L21 12 3 23Z");
+        void ShowPlay(bool paused) => ((PathIcon)toggle.Content!).Data = Geometry.Parse(paused ? "M3 1L21 12 3 23Z" : "M2 1H9V23H2Z M15 1H22V23H15Z");
         _onPause = paused => Avalonia.Threading.Dispatcher.UIThread.Post(() => ShowPlay(paused));
         controls.Children.Add(back);
         controls.Children.Add(toggle);
         controls.Children.Add(forward);
-        Place(panel, controls, 0, 2); return panel;
+        var slot = new Panel { Height = 44, Margin = new Thickness(0,10,0,0), Children = { controls } };
+        Place(panel, slot, 0, 2);
+        var choices = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0,28,0,8) };
+        _open.MinWidth = 150;
+        _open.MinHeight = 40;
+        _open.HorizontalContentAlignment = HorizontalAlignment.Center;
+        var cancel = ActionButton("Cancel", () => { Close(); return Task.CompletedTask; });
+        cancel.Classes.Add("Danger");
+        cancel.MinWidth = 150;
+        cancel.MinHeight = 40;
+        cancel.HorizontalContentAlignment = HorizontalAlignment.Center;
+        ToolTip.SetTip(cancel, "Close without choosing a video (Esc)");
+        choices.Children.Add(_open);
+        choices.Children.Add(cancel);
+        Place(panel, choices, 0, 3);
+        return panel;
+    }
+    private static void Transport(Button button, string name, string data)
+    {
+        IconButton(button, name, data);
+        button.Classes.Add("Secondary");
+        button.ClearValue(BackgroundProperty);
+        button.ClearValue(Button.BorderThicknessProperty);
+        button.Width = 64;
+        button.Height = 40;
+        ((PathIcon)button.Content!).Width = 20;
+        ((PathIcon)button.Content!).Height = 18;
     }
     private async Task SeekAsync(int seconds)
     {
@@ -104,6 +138,7 @@ internal sealed partial class VideoBrowserWindow
         _transport.IsVisible = false;
         _video.Opacity = 0;
         _previewMessage.Text = entry == null ? "" : "Opening…";
+        _idle.IsVisible = entry == null;
         int generation = ++_generation;
         _selection = new CancellationTokenSource();
         if (entry != null) ShowPosterAsync(entry, generation, _selection.Token).Forget();
@@ -151,7 +186,7 @@ internal sealed partial class VideoBrowserWindow
         catch (Exception ex)
         {
             RuntimeLog.Swallowed(ex);
-            if (generation == _generation) _previewMessage.Text = "Preview unavailable. Choose another clip or use Open to try it in the editor.";
+            if (generation == _generation) _previewMessage.Text = PreviewFailedText(_mode);
             return;
         }
         finally { _playerGate.Release(); }
@@ -169,8 +204,9 @@ internal sealed partial class VideoBrowserWindow
             await Task.Delay(20);
         }
         if (generation == _generation)
-            _previewMessage.Text = "Preview unavailable. Choose another clip or use Open to try it in the editor.";
+            _previewMessage.Text = PreviewFailedText(_mode);
     }
+    internal static string PreviewFailedText(VideoBrowserMode mode) => $"No preview for this clip. You can still press {OpenLabel(mode)}.";
     internal const int MaxPreviewCloseAttempts = 2;
     private int _closeAttempts;
     private void HandleClosing(object? sender, WindowClosingEventArgs e)
@@ -234,7 +270,10 @@ internal sealed partial class VideoBrowserWindow
         VideoBrowserEntry[] Selected() => files.SelectedItems?.OfType<VideoBrowserEntry>().ToArray() ?? [];
         var overlay = new Canvas { IsHitTestVisible = false, ClipToBounds = true };
         Place(center, overlay, 0, 2);
-        var box = new Border { BorderBrush = Brushes.DodgerBlue, BorderThickness = new Thickness(1), Background = new SolidColorBrush(Color.FromArgb(40, 30, 140, 240)), IsVisible = false };
+        var fill = new Border { Opacity = 0.18 };
+        fill.Bind(BackgroundProperty, fill.GetResourceObservable("AppAccentBrush"));
+        var box = new Border { BorderThickness = new Thickness(1), Child = fill, IsVisible = false };
+        box.Bind(Border.BorderBrushProperty, box.GetResourceObservable("AppAccentBrush"));
         overlay.Children.Add(box);
         Point? origin = null;
         VideoBrowserEntry[] initial = [];

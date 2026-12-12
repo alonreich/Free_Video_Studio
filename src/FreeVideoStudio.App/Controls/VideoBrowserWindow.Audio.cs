@@ -33,14 +33,11 @@ internal sealed partial class VideoBrowserWindow
             Fill = Brushes.Transparent, StrokeThickness = 1.5, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round,
             Width = 20, Height = 20, Stretch = Stretch.Uniform, IsHitTestVisible = false
         };
-        icon.Bind(Avalonia.Controls.Shapes.Shape.StrokeProperty, icon.GetResourceObservable("AppSurfaceBrush"));
-        var speaker = new Button { Content = icon, Name = "BrowserSpeaker", HorizontalContentAlignment = HorizontalAlignment.Center };
-        Compact(speaker);
-        speaker.Width = 36;
-        speaker.Height = 36;
-        speaker.CornerRadius = new CornerRadius(18);
-        speaker.HorizontalAlignment = HorizontalAlignment.Center;
-        speaker.Bind(BackgroundProperty, speaker.GetResourceObservable("AppInfoBrush"));
+        icon.Bind(Avalonia.Controls.Shapes.Shape.StrokeProperty, icon.GetResourceObservable("AppOnRailInfoBrush"));
+        var speaker = new Button { Content = icon, Name = "BrowserSpeaker", HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center, MinWidth = 44, MinHeight = 44, Width = 44, Height = 44, Padding = new Thickness(0),
+            HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0,0,0,4) };
+        speaker.Classes.Add("Secondary");
         _level.Bind(ForegroundProperty, _level.GetResourceObservable("AppInfoBrush"));
         Avalonia.Automation.AutomationProperties.SetName(_level, "Preview volume");
         void Paint()
@@ -48,7 +45,7 @@ internal sealed partial class VideoBrowserWindow
             icon.Data = _muted || _level.Value == 0 ? MasterVolumeUi.SpeakerMuted : MasterVolumeUi.SpeakerOn;
             string action = _muted ? "Unmute preview" : "Mute preview";
             Avalonia.Automation.AutomationProperties.SetName(speaker, action);
-            ToolTip.SetTip(speaker, action);
+            ToolTip.SetTip(speaker, _muted ? "Preview sound is off. Click to turn it on." : "Click to turn the preview sound off.");
         }
         var idle = new System.Diagnostics.Stopwatch();
         void Reveal()

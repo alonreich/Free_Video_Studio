@@ -6,9 +6,11 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
@@ -24,11 +26,12 @@ internal sealed partial class VideoBrowserWindow : Window
     private readonly TextBox _location = new() { Watermark = "Folder path" };
     private readonly TextBox _search = new() { Watermark = "Search this folder" };
     private readonly ListBox _files = new();
-    private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _open = new() { IsEnabled = false };
     private readonly Button _back = new() { Content = "Back", IsEnabled = false };
     private readonly Button _forward = new() { Content = "Forward", IsEnabled = false };
-    private readonly Grid _body = new() { ColumnDefinitions = new("178,*,22,460"), RowDefinitions = new("Auto,*"), RowSpacing = 8 };
+    private readonly Button _pin = new();
+    private readonly Grid _body = new() { ColumnDefinitions = new("178,*,16,460"), RowDefinitions = new("Auto,*,Auto"), RowSpacing = 8 };
     private readonly Grid _headers = new();
     private readonly List<string> _history = [];
     private VideoBrowserEntry[] _entries = [];
@@ -39,6 +42,7 @@ internal sealed partial class VideoBrowserWindow : Window
     private bool _descending;
     private string _folder = "";
     private string _skippedNotice = "";
+    private string _notice = "";
     private string[] _result = [];
     private bool _native;
     private bool _closed;
@@ -65,13 +69,14 @@ internal sealed partial class VideoBrowserWindow : Window
                     return Directory.Exists(folder) ? folder : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
                 });
                 if (dialog._history.Count == 0 && dialog._navigation == null && !dialog._closing && !dialog._closed) await dialog.NavigateAsync(first);
+                if (!dialog._closing && !dialog._closed) dialog._files.Focus(NavigationMethod.Tab);
             };
             await dialog.ShowDialog(owner);
             return dialog._native ? await dialog.OpenNativeAsync(owner) : dialog._result;
         }
         catch (Exception ex)
         {
-            FreeVideoStudio.Core.Abstractions.Faults.Degraded("VIDEO_BROWSER", "The video browser could not open this selection. Try Open Video again.", ex);
+            FreeVideoStudio.Core.Abstractions.Faults.Degraded("VIDEO_BROWSER", FailureText(mode), ex);
             return [];
         }
         finally
@@ -79,6 +84,13 @@ internal sealed partial class VideoBrowserWindow : Window
             if (resume) await editor!.SetPropertyAsync("pause", "no");
         }
     }
+    internal static string FailureText(VideoBrowserMode mode) => mode switch
+    {
+        VideoBrowserMode.Merger => "The video browser could not open. Press ADD VIDEO to try again.",
+        VideoBrowserMode.Crop => "The video browser could not open. Press OPEN VIDEO in the Crop Tool to try again.",
+        _ => "The video browser could not open. Press OPEN VIDEO to try again."
+    };
+    internal static string OpenLabel(VideoBrowserMode mode) => mode == VideoBrowserMode.Merger ? "Add Videos" : "Select File";
     private async Task<string[]> OpenNativeAsync(Window owner)
     {
         var storage = owner.StorageProvider;
@@ -103,48 +115,51 @@ internal sealed partial class VideoBrowserWindow : Window
         _key = key;
         _writer = writer;
         Title = mode switch { VideoBrowserMode.Merger => "Add Videos to Merger", VideoBrowserMode.Crop => "Open Reference Video", _ => "Open Video" };
-        Width = 1120; Height = 670; MinWidth = 640; MinHeight = 420;
+        Width = 1120; Height = 670; MinWidth = 720; MinHeight = 460;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         CanResize = true;
+        ExtendClientAreaToDecorationsHint = true;
+        ExtendClientAreaTitleBarHeightHint = 30;
         WindowBoundsHelper.Track(this, "VideoBrowserBounds", fitDisplayOnFirstRun: true);
         Bind(BackgroundProperty, this.GetResourceObservable("AppSurfaceBrush"));
         _files.Bind(BackgroundProperty, _files.GetResourceObservable("AppSurfaceBrush"));
         _files.Padding = new Thickness(0);
         _files.BorderThickness = new Thickness(0);
+        AutomationProperties.SetName(_location, "Folder path");
+        AutomationProperties.SetName(_search, "Search this folder");
+        AutomationProperties.SetName(_files, "Videos and folders");
+        AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
         RestoreLayout();
         _body.ColumnDefinitions[1].MinWidth = 245;
-        _body.ColumnDefinitions[3].MinWidth = 162;
-        _body.SizeChanged += (_, _) => _body.ColumnDefinitions[3].MaxWidth = Math.Max(162, _body.Bounds.Width - 450);
-        var root = new Grid { Margin = new Thickness(12), RowSpacing = 8, RowDefinitions = new("*,Auto,Auto") };
+        _body.ColumnDefinitions[3].MinWidth = 240;
+        _body.SizeChanged += (_, _) => _body.ColumnDefinitions[3].MaxWidth = Math.Max(240, _body.Bounds.Width - 450);
         var nav = new Grid { ColumnDefinitions = new("*,*,*"), ColumnSpacing = 4, VerticalAlignment = VerticalAlignment.Top };
-        IconButton(_back, "Back", "M20 10H5L12 3 10 1 0 11 10 21 12 19 5 12H20Z");
-        IconButton(_forward, "Forward", "M0 10H15L8 3 10 1 20 11 10 21 8 19 15 12H0Z");
+        IconButton(_back, "Back (Alt+Left)", "M20 10H5L12 3 10 1 0 11 10 21 12 19 5 12H20Z");
+        IconButton(_forward, "Forward (Alt+Right)", "M0 10H15L8 3 10 1 20 11 10 21 8 19 15 12H0Z");
         _location.TextWrapping = TextWrapping.Wrap;
         _location.HorizontalAlignment = HorizontalAlignment.Stretch;
         _location.MaxHeight = 90;
         Place(nav, _back, 0); Place(nav, _forward, 1);
         _back.Click += async (_, _) => await GoHistoryAsync(-1);
         _forward.Click += async (_, _) => await GoHistoryAsync(1);
-        var up = ActionButton("Up", async () => { if (_folder.Length > 0 && Directory.GetParent(_folder) is { } parent) await NavigateAsync(parent.FullName); });
-        IconButton(up, "Up one folder", "M10 20V5L3 12 1 10 11 0 21 10 19 12 12 5V20Z");
+        var up = ActionButton("Up", GoUpAsync);
+        IconButton(up, "Up one folder (Alt+Up)", "M10 20V5L3 12 1 10 11 0 21 10 19 12 12 5V20Z");
         Place(nav, up, 2);
         _location.KeyDown += async (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; await NavigateAsync(_location.Text ?? ""); } };
-        Place(root, _body, 0);
         Place(_body, nav, 0);
-        Place(_body, BuildPlaces(), 0, 1);
-        var center = new Grid { Margin = new Thickness(7,0), RowDefinitions = new("0,Auto,*") };
+        var places = BuildPlaces();
+        Place(_body, places, 0, 1);
+        Grid.SetRowSpan(places, 2);
+        var center = new Grid { Margin = new Thickness(7,0), RowDefinitions = new("0,Auto,*,Auto") };
         Place(_body, center, 1, 1);
-        Place(_body, Splitter(), 2, 1);
+        Grid.SetRowSpan(center, 2);
+        var splitter = Splitter();
+        Place(_body, splitter, 2, 1);
+        Grid.SetRowSpan(splitter, 2);
         var filters = new Grid { Margin = new Thickness(7,0), ColumnDefinitions = new("*,Auto"), RowDefinitions = new("Auto,Auto"), RowSpacing = 6, ColumnSpacing = 8 };
-        var actions = new Grid { ColumnDefinitions = new("Auto,*"), ColumnSpacing = 4 };
-        var go = ActionButton("Go", () => NavigateAsync(_location.Text ?? ""));
-        Compact(go);
-        var pin = ActionButton("Pin folder", PinFolderAsync);
-        Compact(pin);
-        Place(actions, go, 0);
-        Place(actions, pin, 1);
+        BuildPinButton();
         Place(filters, _location, 0);
-        Place(filters, actions, 1);
+        Place(filters, _pin, 1);
         Place(filters, _search, 0, 1);
         Place(filters, ColumnMenu(), 1, 1);
         Place(_body, filters, 1);
@@ -159,35 +174,67 @@ internal sealed partial class VideoBrowserWindow : Window
         center.SizeChanged += (_, _) => filters.Width = Math.Min(filters.MaxWidth, Math.Max(230, center.Bounds.Width));
         InstallTable(center);
         _files.ItemTemplate = new FuncDataTemplate<VideoBrowserEntry>((item, _) => item == null ? null : BuildRow(item));
+        _files.ContainerPrepared += (_, e) =>
+        {
+            if (e.Container is ContentControl { Content: VideoBrowserEntry entry }) AutomationProperties.SetName(e.Container, Describe(entry, _dateFormat));
+        };
         _files.SelectionMode = SelectionMode.Multiple;
         _files.SelectionChanged += (_, _) => UpdateSelection();
         InstallFileActions();
         _files.DoubleTapped += async (_, e) => { if (RowAt(e.Source) != null) await ActivateAsync(); };
         _files.KeyDown += async (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; await ActivateAsync(); } };
         Place(center, _files, 0, 2);
+        Place(center, BuildEmptyNotice(), 0, 2);
         InstallMarquee(center, _files);
         _search.TextChanged += async (_, _) => await RefreshListAsync();
-        Place(_body, BuildPreview(), 3, 1); Place(root, _status, 0, 1);
-        var footer = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
-        footer.Children.Add(ActionButton("Show in File Explorer", RevealAsync));
-        footer.Children.Add(ActionButton("Use Windows file picker", () => { _native = true; Close(); return Task.CompletedTask; }));
-        footer.Children.Add(ActionButton("Cancel", () => { Close(); return Task.CompletedTask; }));
-        _open.Content = mode == VideoBrowserMode.Merger ? "Add videos" : "Open";
+        Place(_body, BuildPreviewHeader(), 3);
+        Place(_body, BuildPreview(), 3, 1);
+        Place(_body, BuildStatusBar(), 3, 2);
+        _open.Content = OpenLabel(mode);
+        _open.Classes.Add("Success");
         _open.Click += async (_, _) => await ActivateAsync();
-        footer.Children.Add(_open);
-        var grip = new Grid { Width = 32, Height = 32, Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.BottomRightCorner), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Bottom };
-        for (int y = 0; y < 3; y++)
-            for (int x = 0; x <= y; x++)
-            {
-                var dot = new Border { Width = 4, Height = 4, CornerRadius = new CornerRadius(2), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0,0,7*x,7*(2-y)) };
-                dot.Bind(BackgroundProperty, dot.GetResourceObservable("AppTextPrimaryBrush"));
-                grip.Children.Add(dot);
-            }
-        grip.PointerPressed += (_, e) => BeginResizeDrag(WindowEdge.SouthEast, e);
-        footer.Children.Add(grip);
-        Place(root, footer, 0, 2); Content = root;
-        KeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; Close(); } };
+        var root = new Grid { Margin = new Thickness(12,12,22,16) };
+        root.Children.Add(_body);
+        var title = new Border { Child = new TextBlock { Classes = { "WindowTitleText" }, TextTrimming = TextTrimming.CharacterEllipsis } };
+        title.Bind(Border.BackgroundProperty, title.GetResourceObservable("TitleBarBackground"));
+        var titleText = (TextBlock)title.Child;
+        titleText.Bind(TextBlock.TextProperty, this.GetObservable(TitleProperty));
+        titleText.Bind(TextBlock.ForegroundProperty, titleText.GetResourceObservable("TitleBarForeground"));
+        var shell = new Grid { RowDefinitions = new("30,*") };
+        Place(shell, title, 0);
+        Place(shell, root, 0, 1);
+        var frame = new Border { BorderThickness = new Thickness(3), Child = shell };
+        frame.Bind(Border.BorderBrushProperty, frame.GetResourceObservable("WindowTitleBorder"));
+        Content = new Grid { Children = { frame } };
+        WindowResizeGrip.Attach(this, "Drag to resize this window");
+        AddHandler(KeyDownEvent, async (_, e) => await HandleKeysAsync(e), RoutingStrategies.Tunnel);
         Closing += HandleClosing;
+    }
+    private Grid BuildPreviewHeader()
+    {
+        var header = new Grid { RowDefinitions = new("Auto,Auto"), RowSpacing = 6, Margin = new Thickness(6,0,0,0) };
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right };
+        var reveal = ActionButton("Show in File Explorer", RevealAsync);
+        reveal.Classes.Add("Secondary");
+        ToolTip.SetTip(reveal, "Show the selected video or this folder in Windows File Explorer.");
+        var native = ActionButton("Windows File Explorer", () => { _native = true; Close(); return Task.CompletedTask; });
+        native.Classes.Add("Secondary");
+        ToolTip.SetTip(native, "Pick the video with the standard Windows window instead.");
+        tools.Children.Add(reveal);
+        tools.Children.Add(native);
+        Place(header, tools, 0);
+        var caption = new TextBlock { Text = "Preview Player", FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(2,0,0,0) };
+        Place(header, caption, 0, 1);
+        return header;
+    }
+    private Border BuildStatusBar()
+    {
+        var bar = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Padding = new Thickness(10,6), MinHeight = 34,
+            Margin = new Thickness(6,0,0,0), Child = _status };
+        bar.Bind(Border.BackgroundProperty, bar.GetResourceObservable("AppPanelBrush"));
+        bar.Bind(Border.BorderBrushProperty, bar.GetResourceObservable("AppBorderBrush"));
+        _status.Bind(TextBlock.ForegroundProperty, _status.GetResourceObservable("AppTextPrimaryBrush"));
+        return bar;
     }
     private static Button ActionButton(string label, Func<Task> action)
     {
@@ -195,20 +242,59 @@ internal sealed partial class VideoBrowserWindow : Window
         button.Click += async (_, _) => await action();
         return button;
     }
+    private Task GoUpAsync() => _folder.Length > 0 && Directory.GetParent(_folder) is { } parent ? NavigateAsync(parent.FullName) : Task.CompletedTask;
+    private async Task HandleKeysAsync(KeyEventArgs e)
+    {
+        bool typing = e.Source is TextBox || FocusManager?.GetFocusedElement() is TextBox;
+        Func<Task>? action = (e.KeyModifiers, e.Key) switch
+        {
+            (KeyModifiers.Alt, Key.Left) => () => GoHistoryAsync(-1),
+            (KeyModifiers.Alt, Key.Right) => () => GoHistoryAsync(1),
+            (KeyModifiers.Alt, Key.Up) => GoUpAsync,
+            (KeyModifiers.None, Key.Back) when !typing => GoUpAsync,
+            (KeyModifiers.None, Key.F5) => () => _folder.Length > 0 ? NavigateAsync(_folder) : Task.CompletedTask,
+            (KeyModifiers.Control, Key.F) or (KeyModifiers.None, Key.F3) => () => { _search.Focus(); _search.SelectAll(); return Task.CompletedTask; },
+            (KeyModifiers.Control, Key.L) or (KeyModifiers.Alt, Key.D) => () => { _location.Focus(); _location.SelectAll(); return Task.CompletedTask; },
+            (KeyModifiers.None, Key.Escape) => () =>
+            {
+                if (_search.IsFocused && !string.IsNullOrEmpty(_search.Text)) _search.Text = "";
+                else Close();
+                return Task.CompletedTask;
+            },
+            _ => null
+        };
+        if (action == null) return;
+        e.Handled = true;
+        await action();
+    }
     private static GridSplitter Splitter()
     {
         var splitter = new GridSplitter { ResizeDirection = GridResizeDirection.Columns, ResizeBehavior = GridResizeBehavior.PreviousAndNext,
-            HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch, Cursor = new Cursor(StandardCursorType.SizeWestEast) };
-        ToolTip.SetTip(splitter, "Drag to resize the preview");
-        splitter.Template = new FuncControlTemplate<GridSplitter>((_, _) =>
+            HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch, Cursor = new Cursor(StandardCursorType.SizeWestEast),
+            Background = Brushes.Transparent };
+        ToolTip.SetTip(splitter, "Drag to resize the list and the preview");
+        AutomationProperties.SetName(splitter, "Resize the list and the preview");
+        splitter.Template = new FuncControlTemplate<GridSplitter>((owner, _) =>
         {
             var track = new Grid { Background = Brushes.Transparent };
-            var line = new Border { Width = 2, CornerRadius = new CornerRadius(1) };
-            line.Bind(BackgroundProperty, line.GetResourceObservable("AppBorderBrush"));
+            var line = new Border { Width = 1, HorizontalAlignment = HorizontalAlignment.Center };
+            var handle = new Border { Width = 8, Height = 44, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            var dots = new StackPanel { Spacing = 4, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            for (int i = 0; i < 3; i++) dots.Children.Add(new Border { Width = 2, Height = 2, CornerRadius = new CornerRadius(1) });
+            handle.Child = dots;
+            void Paint(bool hot)
+            {
+                string accent = hot ? "AppAccentBrush" : "AppBorderBrush";
+                line.Bind(BackgroundProperty, line.GetResourceObservable(accent));
+                handle.Bind(Border.BorderBrushProperty, handle.GetResourceObservable(accent));
+                handle.Bind(BackgroundProperty, handle.GetResourceObservable(hot ? "AppHoverOverlayBrush" : "AppSurfaceBrush"));
+                foreach (var dot in dots.Children.OfType<Border>()) dot.Bind(BackgroundProperty, dot.GetResourceObservable(hot ? "AppAccentBrush" : "AppTextMutedBrush"));
+            }
+            Paint(false);
+            owner.PointerEntered += (_, _) => Paint(true);
+            owner.PointerExited += (_, _) => Paint(false);
             track.Children.Add(line);
-            var handle = new Border { Width = 21, Height = 62, CornerRadius = new CornerRadius(9), Child = new TextBlock { Text = "‹›", FontSize = 19, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
-            handle.Bind(BackgroundProperty, handle.GetResourceObservable("AppInfoBrush"));
-            ((TextBlock)handle.Child).Bind(ForegroundProperty, handle.GetResourceObservable("AppSurfaceBrush"));
             track.Children.Add(handle);
             return track;
         });
@@ -241,9 +327,10 @@ internal sealed partial class VideoBrowserWindow : Window
             {
                 _history.RemoveRange(_index + 1, _history.Count - _index - 1); _history.Add(path); _index++;
             }
+            if (!string.Equals(path, _folder, StringComparison.OrdinalIgnoreCase)) _notice = "";
             _folder = path; _location.Text = path; _entries = entries; _search.Text = "";
             VideoBrowserPictures.Prepare(entries);
-            Remember(path); await RefreshListAsync(); _back.IsEnabled = _index > 0; _forward.IsEnabled = _index + 1 < _history.Count;
+            Remember(path); UpdatePinButton(); await RefreshListAsync(); _back.IsEnabled = _index > 0; _forward.IsEnabled = _index + 1 < _history.Count;
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { return; }
         catch (Exception ex) { if (!request.IsCancellationRequested) { _location.Text = _folder; RuntimeLog.Swallowed(ex); _status.Text = "This folder could not be opened. Check the path or choose another folder."; } }
@@ -278,18 +365,24 @@ internal sealed partial class VideoBrowserWindow : Window
         var ordered = entries.Length > 1000 ? await Task.Run(Sorted) : Sorted();
         if (version != _listingVersion || _closing || _closed) return;
         _files.ItemsSource = ordered;
+        ShowEmptyNotice(ordered, query);
         UpdateSelection();
     }
     private VideoBrowserEntry[] Selected() => _files.SelectedItems?.OfType<VideoBrowserEntry>().ToArray() ?? [];
+    internal static string Count(int count, string one) => count == 1 ? $"1 {one}" : $"{count} {one}s";
+    internal static string SelectionText(VideoBrowserMode mode, int selected, string[] paths, bool folder) =>
+        folder ? "Press Enter to open this folder." : paths.Length == 0 ? "Select a video." :
+        mode == VideoBrowserMode.Merger ? $"{Count(paths.Length, "video")} selected." :
+        selected > 1 ? $"{selected} selected. {Path.GetFileName(paths[0])} is the newest and will be used." : $"Selected: {Path.GetFileName(paths[0])}";
     private void UpdateSelection()
     {
         var selection = Selected();
         var paths = VideoBrowser.Choose(selection, _mode);
         bool folder = selection is [{ Folder: true }];
         _open.IsEnabled = !_checking && (paths.Length > 0 || folder);
-        string text = folder ? "Open folder" : paths.Length == 0 ? "Select a video" :
-            _mode == VideoBrowserMode.Merger ? $"Add {paths.Length} selected video(s)" : $"{selection.Length} selected · Open will load {Path.GetFileName(paths[0])}";
-        _status.Text = _skippedNotice.Length == 0 ? text : text + " · " + _skippedNotice;
+        if (selection.Length > 0) _notice = "";
+        string text = _notice.Length > 0 ? _notice : SelectionText(_mode, selection.Length, paths, folder);
+        _status.Text = _skippedNotice.Length == 0 ? text : text + " " + _skippedNotice;
         QueuePreview(selection.FirstOrDefault(item => !item.Folder));
     }
     private async Task ActivateAsync()
@@ -306,13 +399,13 @@ internal sealed partial class VideoBrowserWindow : Window
         string[] existing;
         try
         {
-            _status.Text = "Checking the selected video(s)…";
+            _status.Text = "Checking…";
             existing = await Task.Run(() => VideoBrowser.Existing(paths, CancellationToken.None));
         }
         catch (Exception ex)
         {
             RuntimeLog.Swallowed(ex);
-            _status.Text = "The selected video(s) could not be checked. Try again or choose another folder.";
+            _status.Text = "The selected videos could not be checked. Try again or choose another folder.";
             return;
         }
         finally { _checking = false; _open.IsEnabled = !_closing && !_closed && Selected().Length > 0; }

@@ -13,9 +13,9 @@ namespace FreeVideoStudio.App.Tests;
 public sealed class VideoBrowserPictureTests
 {
     [Theory]
-    [InlineData(0, "23/09/2026")]
-    [InlineData(1, "09/23/2026")]
-    [InlineData(2, "23/September/2026")]
+    [InlineData(0, "23/09/2026 00:15")]
+    [InlineData(1, "09/23/2026 00:15")]
+    [InlineData(2, "23 September 2026 00:15")]
     public void DatesUseTheChosenLocalFormat(int format, string expected)
     {
         var local = new DateTime(2026, 9, 23, 0, 15, 0, DateTimeKind.Local);
