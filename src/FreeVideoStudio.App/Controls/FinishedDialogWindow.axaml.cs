@@ -109,6 +109,17 @@ public partial class FinishedDialogWindow : Window
         }
     }
 
+    public void SetExportWarning(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message)) return;
+        RuntimeLog.Info("UI", $"{ShareFeedbackTag}: export warning shown on the finished screen: {message}");
+        if (this.FindNameScope()?.Find("ShareStatusText") is TextBlock status)
+        {
+            status.Text = "⚠ " + message;
+            status.IsVisible = true;
+        }
+    }
+
     private async System.Threading.Tasks.Task ShareAsync(string site, string url, bool withCredit)
     {
         if (withCredit && !string.IsNullOrEmpty(_attributionText))
@@ -158,9 +169,9 @@ public partial class FinishedDialogWindow : Window
     private async void OnUploadNewClicked(object? sender, RoutedEventArgs e)
     {
         if (Infrastructure.SettingsManager.Instance.ConfirmFinishedDialogExit
-            && !await ConfirmAsync("Start a New File",
-                                   "Discard the current project and start a new one?\nThe file you just exported is safe on disk.",
-                                   "YES, START NEW"))
+            && !await ConfirmAsync("Open Another Video",
+                                   "Close this project and open another video?\nThe file you just exported is safe on disk.",
+                                   "OPEN VIDEO"))
         {
             return;
         }

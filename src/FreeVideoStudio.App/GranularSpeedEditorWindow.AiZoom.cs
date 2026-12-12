@@ -1879,7 +1879,7 @@ public partial class GranularSpeedEditorWindow
             if (overlay != null) overlay.IsVisible = false;
             EmitUsage();
             await ErrorReporter.ShowAsync(this, "Following on This PC Failed",
-                $"This PC could not follow the target:\n{ex.Message}\n\n" +
+                "This PC could not follow the target.\n\n" +
                 LocalAiFailureAdvice(LocalAiPackService.IsReady) +
                 $"\n\n{usage.PlainSummary()}", ex.ToString());
         }
@@ -2347,7 +2347,7 @@ public partial class GranularSpeedEditorWindow
                         consoleLog($"{blockTag} failed: {ex.Message}");
                         var onErr = await ConfirmDialogWindow.AskThreeWayAsync(this,
                             $"{blockTag} Failed",
-                            $"{ex.Message}\n\nRetry this block, skip it and continue, or stop the batch?",
+                            $"{UserFacingError.Describe(ex)}\n\nRetry this block, skip it and continue, or stop the batch?",
                             "Retry block", "Skip block", completed.Count > 0 ? "Review completed" : "Cancel");
                         if (onErr == ConfirmDialogWindow.ConfirmDialogResult.Yes) { retryBlock = true; }
                         else if (onErr == ConfirmDialogWindow.ConfirmDialogResult.Alt) { }

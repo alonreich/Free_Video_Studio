@@ -574,7 +574,8 @@ public partial class GranularSpeedEditorWindow
                 await ErrorReporter.ShowAsync(
                     this,
                     "AI Commentary Stopped",
-                    $"AI Commentary could not finish:\n\n{ex.Message}\n\n{usage.PlainSummary()}" + usage.ReferenceSuffix,
+                    $"AI Commentary could not finish.\n\n{UserFacingError.Describe(ex)}\n\n{usage.PlainSummary()}" + usage.ReferenceSuffix,
+                    FreeVideoStudio.Core.Diagnostics.SecretRedactor.RedactSecrets(ex.Message),
                     usageDetail: $"{u}\n{a}");
         }
         finally

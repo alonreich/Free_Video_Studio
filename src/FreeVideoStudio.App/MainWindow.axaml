@@ -56,9 +56,10 @@
                         </MenuItem>
                         <MenuItem Name="MenuSaveProject" Header="_Save Project" InputGesture="Ctrl+S" ToolTip.Tip="Save your edits to the project file." Click="OnMenuSaveProjectClick" />
                         <MenuItem Name="MenuSaveProjectAs" Header="Save Project _As..." InputGesture="Ctrl+Shift+S" ToolTip.Tip="Save your edits to a new project file." Click="OnMenuSaveProjectAsClick" />
+                        <MenuItem Name="MenuExportVideo" Header="_Export Video..." InputGesture="Ctrl+E" IsEnabled="{Binding #ProcessButton.IsEnabled}" ToolTip.Tip="Make the finished video file, like the EXPORT button." Click="OnMenuExportVideoClick" />
                         <Separator />
-                        <MenuItem Name="MenuExportConfig" Header="Backup Settings..." ToolTip.Tip="Save all your settings to one file, for example to move them to a new computer. Your AI keys are left out on purpose." />
-                        <MenuItem Name="MenuImportConfig" Header="Import Settings..." ToolTip.Tip="Load your settings from a backup file. You can look them over first: nothing changes until you press SAVE." />
+                        <MenuItem Name="MenuExportConfig" Header="Back Up Settings..." ToolTip.Tip="Save all your settings to one file, for example to move them to a new computer. Your AI keys are left out on purpose." />
+                        <MenuItem Name="MenuImportConfig" Header="Restore Settings..." ToolTip.Tip="Load your settings from a backup file. You can look them over first: nothing changes until you press SAVE." />
                         <Separator />
                         <MenuItem Name="MenuSettingsBtn" Header="_Settings" ToolTip.Tip="Change how the app works." />
                         <Separator />
@@ -369,7 +370,7 @@
                                                             <StackPanel VerticalAlignment="Center" Margin="0,0,6,0">
                                                                 <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="{Binding FontSize}" FontWeight="SemiBold"
                                                                            ToolTip.Tip="{Binding Label}"/>
-                                                                <TextBlock Name="HudToggleHint" Text="{Binding Hint}" IsVisible="{Binding HasHint}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize10}"
+                                                                <TextBlock Name="HudToggleHint" Text="{Binding Hint}" IsVisible="{Binding HasHint}" TextWrapping="Wrap" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize10}"
                                                                            ToolTip.Tip="The app checked this video for teammates by itself. Flip the switch to choose yourself; your choice is kept for this video."/>
                                                             </StackPanel>
                                                             <LayoutTransformControl Grid.Column="1" VerticalAlignment="Center">

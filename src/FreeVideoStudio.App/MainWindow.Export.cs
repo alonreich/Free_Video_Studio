@@ -105,7 +105,7 @@ public partial class MainWindow
 
         if (post.UnreadableVideo)
         {
-            await ErrorReporter.ShowAsync(this, "Could not read the video", "Please reload the video and try again.", "");
+            await ErrorReporter.ShowAsync(this, UnreadableVideoTitle, UnreadableVideoMessage, "");
             return;
         }
 
@@ -118,12 +118,8 @@ public partial class MainWindow
             var sessionClips = SessionExportsStillOnDisk();
             dlg.SetMergerOffer(sessionClips.Count);
             if (!string.IsNullOrEmpty(post.Attribution)) dlg.SetAttributionText(post.Attribution);
+            if (result.Warning != null) dlg.SetExportWarning(result.Warning);
             await dlg.ShowDialog(this);
-
-            if (result.Warning != null && dlg.DialogResult != 1)
-            {
-                await ErrorReporter.ShowAsync(this, "Thumbnail not created", result.Warning, "");
-            }
 
             if (dlg.DialogResult == 1) Close();
             else if (dlg.DialogResult == 3)
@@ -143,9 +139,13 @@ public partial class MainWindow
         }
         else
         {
-            await ErrorReporter.ShowAsync(this, "Export failed", "The video could not be exported.", result.ErrorMessage);
+            await ErrorReporter.ShowAsync(this, "Export failed", ExportFailedMessage, result.ErrorMessage);
         }
     }
+
+    internal const string UnreadableVideoTitle = "Can't read this video";
+    internal const string UnreadableVideoMessage = "Open the video again with OPEN VIDEO, or pick another file.";
+    internal const string ExportFailedMessage = "The video was not exported. Check that the drive has free space, then press EXPORT again. If it fails again, use Show Logs.";
 
     private async Task<(ExportOutcome Outcome, PostExportUi? PostUi)> ProcessVideoCoreAsync(System.Threading.CancellationToken processToken)
     {

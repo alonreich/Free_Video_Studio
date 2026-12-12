@@ -2198,35 +2198,39 @@ public class HardwareGraphControl : Control
     public List<int> GpuData { get; set; } = new();
     public List<int> MemData { get; set; } = new();
 
-    private static readonly IBrush BackgroundBrush = new SolidColorBrush(Color.Parse("#780b141d")).ToImmutable();
-    private static readonly IBrush BarBackgroundBrush = new SolidColorBrush(Color.Parse("#501f3545")).ToImmutable();
-    private static readonly IBrush CpuBrush = new SolidColorBrush(Color.Parse("#3498db")).ToImmutable();
-    private static readonly IBrush GpuBrush = new SolidColorBrush(Color.Parse("#e74c3c")).ToImmutable();
-    private static readonly IBrush MemBrush = new SolidColorBrush(Color.Parse("#2ecc71")).ToImmutable();
-    private static readonly IPen SeparatorPen = new Pen(new SolidColorBrush(Color.Parse("#3C10B981")).ToImmutable(), 2).ToImmutable();
-    private static readonly Typeface MetricTypeface = new("Segoe UI", FontStyle.Normal, FontWeight.Bold);
+    internal const string GraphTokensTag = "GRAPHTOKENS_01";
+    private static readonly IBrush BackgroundFallback = new SolidColorBrush(Color.Parse("#780b141d")).ToImmutable();
+    private static readonly IBrush BarBackgroundFallback = new SolidColorBrush(Color.Parse("#501f3545")).ToImmutable();
+    private static readonly IBrush CpuFallback = new SolidColorBrush(Color.Parse("#38bdf8")).ToImmutable();
+    private static readonly IBrush GpuFallback = new SolidColorBrush(Color.Parse("#a83232")).ToImmutable();
+    private static readonly IBrush MemFallback = new SolidColorBrush(Color.Parse("#3f9c6b")).ToImmutable();
+    private static readonly IBrush TextFallback = new SolidColorBrush(Color.Parse("#f1f5f9")).ToImmutable();
+
+    private IBrush Token(string key, IBrush fallback) => FreeVideoStudio.App.Infrastructure.ThemeResources.Brush(this, key, fallback);
 
     public override void Render(DrawingContext context)
     {
         base.Render(context);
 
         var bounds = Bounds;
-        context.FillRectangle(BackgroundBrush, bounds);
+        context.FillRectangle(Token("AppOverlayBrush", BackgroundFallback), bounds);
 
-        DrawMetric(context, CpuData, CpuBrush, "CPU", 0, bounds.Width);
-        DrawMetric(context, GpuData, GpuBrush, "GPU", 60, bounds.Width);
-        DrawMetric(context, MemData, MemBrush, "MEM", 120, bounds.Width);
+        var typeface = new Typeface(Avalonia.Controls.Documents.TextElement.GetFontFamily(this), FontStyle.Normal, FontWeight.Bold);
+        var textBrush = Token("AppOnOverlayTextBrush", TextFallback);
+        var barBackground = Token("AppScrimSoftBrush", BarBackgroundFallback);
+        var separator = new Pen(Token("AppBorderBrush", BarBackgroundFallback), 2);
+        DrawMetric(context, CpuData, Token("AppInfoBrush", CpuFallback), "CPU", 0, bounds.Width, typeface, textBrush, barBackground, separator);
+        DrawMetric(context, GpuData, Token("AppDangerBrush", GpuFallback), "GPU", 60, bounds.Width, typeface, textBrush, barBackground, separator);
+        DrawMetric(context, MemData, Token("AppSuccessBrush", MemFallback), "MEM", 120, bounds.Width, typeface, textBrush, barBackground, separator);
     }
 
-    private void DrawMetric(DrawingContext ctx, List<int> data, IBrush barBrush, string label, double yOffset, double width)
+    private static void DrawMetric(DrawingContext ctx, List<int> data, IBrush barBrush, string label, double yOffset, double width,
+        Typeface typeface, IBrush textBrush, IBrush bgBarBrush, IPen separatorPen)
     {
-        var textBrush = Brushes.White;
-        var bgBarBrush = BarBackgroundBrush;
-
         int curVal = data.Count > 0 ? data[data.Count - 1] : 0;
 
-        var fmtLabel = new FormattedText(label, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, MetricTypeface, 12, textBrush);
-        var fmtVal = new FormattedText($"{curVal}%", System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, MetricTypeface, 12, barBrush);
+        var fmtLabel = new FormattedText(label, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, 12, textBrush);
+        var fmtVal = new FormattedText($"{curVal}%", System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, 12, textBrush);
 
         ctx.DrawText(fmtLabel, new Point(5, yOffset + 10));
         ctx.DrawText(fmtVal, new Point(5, yOffset + 25));
@@ -2251,6 +2255,6 @@ public class HardwareGraphControl : Control
             ctx.FillRectangle(barBrush, new Rect(x, yOffset + maxH - fillH, stickW, fillH));
         }
 
-        ctx.DrawLine(SeparatorPen, new Point(0, yOffset + 55), new Point(width, yOffset + 55));
+        ctx.DrawLine(separatorPen, new Point(0, yOffset + 55), new Point(width, yOffset + 55));
     }
 }

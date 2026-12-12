@@ -115,15 +115,23 @@ public partial class MainWindow
         if (e.Key == Key.E && !shift)
         {
             e.Handled = true;
-            if (ProcessButtonCtl is { IsEffectivelyEnabled: true, IsVisible: true } export)
-            {
-                RuntimeLog.Info("UI", $"{OpenExportKeysTag}: Ctrl+E starts the export.");
-                export.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            }
+            StartExportFromCommand("Ctrl+E");
             return true;
         }
         return false;
     }
+
+    internal const string ExportMenuTag = "EXPORTMENU_01";
+
+    private bool StartExportFromCommand(string source)
+    {
+        if (ProcessButtonCtl is not { IsEffectivelyEnabled: true, IsVisible: true } export) return false;
+        RuntimeLog.Info("UI", $"{OpenExportKeysTag}: {source} starts the export.");
+        export.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        return true;
+    }
+
+    private void OnMenuExportVideoClick(object? sender, RoutedEventArgs e) => StartExportFromCommand($"{ExportMenuTag} File › Export Video");
 
     private void GlobalKeyDownHandler(object? sender, KeyEventArgs e)
     {
