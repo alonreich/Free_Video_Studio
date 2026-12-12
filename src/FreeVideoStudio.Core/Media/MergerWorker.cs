@@ -703,8 +703,7 @@ public class MergerWorker : IDisposable
                     string assPath = Path.Combine(tempJobDir, "captions_merge.ass");
                     await File.WriteAllTextAsync(assPath, assContent, cancellationToken).ConfigureAwait(false);
 
-                    string escapedAssPath = assPath.Replace('\\', '/').Replace(":", @"\:");
-                    filters.Add($"{vOutputLabel}subtitles=filename='{escapedAssPath}'[v_subtitled]");
+                    filters.Add($"{vOutputLabel}subtitles=filename={FfmpegFilterPath.Quoted(assPath)}[v_subtitled]");
                     vOutputLabel = "[v_subtitled]";
                     CoreLogger.Info("Captions", $"AICAPTION_EXPORT_01: Merger burn-in captions track ({trackToBurn.Lines?.Count ?? 0} line(s)) via ASS subtitle filter; {(isPortrait ? CaptionHudRects?.Count ?? 0 : 0)} HUD area(s) avoided.");
                 }

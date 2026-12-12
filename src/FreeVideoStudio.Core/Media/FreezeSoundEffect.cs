@@ -345,8 +345,7 @@ public static class FreezeSoundEffect
         return path;
     }
 
-    public static string FilterPath(string path) =>
-        path.Replace('\\', '/').Replace(":", "\\:").Replace("'", "'\\''");
+    public static string FilterPath(string path) => FfmpegFilterPath.Escape(path);
 
     public static string Source(double durationSec, string outLabel, FreezeSound? sound = null, long delaySamples = 0, double gainDb = 0)
     {

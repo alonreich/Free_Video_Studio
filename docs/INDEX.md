@@ -212,6 +212,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
 ⚠ MainWindow.PreviewMix.cs                   01 02
   RenderedMixGate.cs                         02
 ⚠ FreezeSoundEffect.cs                       02 AUD-FREEZESFX (FREEZESFX_05) | 03
+  FfmpegFilterPath.cs                        03 FFM-CAPTIONS (FILTERPATH_01)
   FreezeSoundPreview.cs                      02
 ⚠ AudioLayout.cs                            02 AUD-LAYOUT (AUDIOLAYOUT_01) | 03 FFM-AUDIOLAYOUT
   AudioStreamInfo.cs                         02 AUD-LAYOUT (AUDIOTRACK_01)
@@ -448,6 +449,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   SettingsWindow.Behavior.cs                 04 UI-SETTINGS-ABOUT (SETCHIPS_01, SETREVEAL_01, FILEBACKUP_01)
   SettingsWindow.Save.cs                     04 UI-SETTINGS-ABOUT; 05 SETTX_01
   FreezeSoundEffectTests.cs                  02 AUD-FREEZESFX
+  FfmpegFilterPathTests.cs                   03 FFM-CAPTIONS (FILTERPATH_01)
   Church_Bell.wav, Church_Bell_Mid.wav, Church_Bell_Late.wav, Cinematic_Dramatic_Slow-Down.wav      02 AUD-FREEZESFX (FREEZESFX_05, FREEZEBELL_01)
   VideoLoudnessCache.cs                      02 AUD-FREEZESFX (FREEZELEVEL_01)
   S44_S45_FreezeSoundAndMusicDipTests.cs     README GOV-AVGATE | 02 AUD-FREEZESFX
@@ -1647,6 +1649,7 @@ MusicWizardViewModel                         04 UI-MUSICWIZARD
 PreviewAudioSync                             02 AUD-PREVIEWSYNC
 PREVIEWLAYERS_01                             02 AUD-PREVIEWSYNC
 FREEZESFX_05                                 02 AUD-FREEZESFX
+FILTERPATH_01                                03 FFM-CAPTIONS   [FfmpegFilterPath.Escape, Quoted; FreezeSoundEffect.FilterPath, MergerCanvasText.Filters, ProcessWorker, MergerWorker]
 VIDEOBROWSER_05                              03 04 05   [VideoBrowserPictures.Prepare, WorkAsync, Pause, ApplicationPaths.VideoBrowserCacheDirectory]
 VIDEOBROWSER_06                              02 04   [VideoBrowserWindow.BuildAudio, InstallMarquee, MarqueeSelection, RebuildHeaders]
 VIDEOBROWSER_07                              04 | 05   [VideoBrowserWindow.HandleKeysAsync, Describe, EmptyText, FailureText, SelectionText, FormatDate, PromptNameAsync]
@@ -1832,6 +1835,8 @@ SETSOUNDTAB_01                               04 UI-SETTINGS-ABOUT
 SETBACKUPCLOSE_01                            04 UI-SETTINGS-ABOUT
 SETCLICKPREVIEW_01                           04 UI-SETTINGS-ABOUT
 SETCOPY_02                                   04 UI-SETTINGS-ABOUT
+SETCOPY_03                                   04 UI-SETTINGS-ABOUT | 04 UI-SAFEGUARDS
+SETCOPY_04                                   04 UI-SETTINGS-ABOUT | 04 UI-SAFEGUARDS
 SETSAVEFAIL_01                               04 UI-SETTINGS-ABOUT
 SETTIPS_01                                   04 UI-SETTINGS-ABOUT
 SETDEPS_01                                   04 UI-SETTINGS-ABOUT
@@ -1840,8 +1845,6 @@ SETZOOM_01                                   04 UI-SETTINGS-ABOUT  [retired → 
 SETGAME_01                                   04 UI-SETTINGS-ABOUT
 SETMUSICDIR_01                               04 UI-SETTINGS-ABOUT
 MEMEPENDING_01                               04 UI-SETTINGS-ABOUT
-SETCOPY_03                                   04 UI-SETTINGS-ABOUT | 04 UI-SAFEGUARDS
-SETCOPY_04                                   04 UI-SETTINGS-ABOUT | 04 UI-SAFEGUARDS
 SETSEARCH_01                                 04 UI-SETTINGS-ABOUT
 SETBACKUP_01                                 04 UI-SETTINGS-ABOUT
 SETABOUTSAVE_01                              04 UI-SETTINGS-ABOUT
@@ -2092,6 +2095,7 @@ CROPUNSAVED_01                               04 UI-SAFEGUARDS | 06 PROJ-DISK
 UNSAVEDPROJ_01                               06 PROJ-CLOSEGUARD | 04 UI-SAFEGUARDS
 PROJECTLABEL_01                              06 PROJ-CLOSEGUARD
 EXPORTCLOSE_01                               04 UI-SAFEGUARDS   [StopExportDecisionSeam]
+SPEEDCLOSEASK_01                             04 UI-SAFEGUARDS   [DiscardOnCloseDecisionSeam]
 DIALOGTIP_01                                 04 UI-SAFEGUARDS   [ConfirmDialogWindow.SetButtonText]
 CROPSAVEERR_01                               04 UI-SAFEGUARDS   [CropToolWindow.DescribeSaveFailure]
 SEGROWTHEME_01                               04 UI-THEME        [GranularSpeedEditorWindow.PaintToken]
@@ -2100,7 +2104,6 @@ HWSTATUS_01                                  04 UI-SAFEGUARDS | 03 FFM-HWENC   [
 RAILCONTRAST_01                              04 UI-SAFEGUARDS | 04 UI-THEME   [AppOnRailInfoBrush]
 SHEETFOCUS_01                                04 UI-SAFEGUARDS   [MainWindow.ToggleShortcutSheet]
 EXPORTCANCEL_02                              04 UI-SAFEGUARDS   [PhaseOverlayControl KeepExportingButton]
-SPEEDCLOSEASK_01                             04 UI-SAFEGUARDS   [DiscardOnCloseDecisionSeam]
 MAINWORDING_01                               04 UI-SAFEGUARDS
 UNDOMENU_01                                  04 UI-SAFEGUARDS | 07   [MainWindow.OnMenuEditOpened]
 SPEEDPRESETS_01                              04 UI-SAFEGUARDS   [SpeedPresetButtons.BuildPresetMap]

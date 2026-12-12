@@ -8,8 +8,8 @@ Session lifecycle:    MainWindow.Project.cs, VideoMergerWindow.Session.cs, Servi
                       tests NewVideoCleanTests.cs, UnneededPromptTests.cs (no needless prompts)
                       (NEWVIDEOGUARD_01, DONECLEAN_01, RECOVERYFULL_01, NEWVIDEOCLEAN_01).
                       Spec: docs/05 SYS-RECOVERY, docs/06 NEWVIDEOGUARD_01, docs/08 COMP-ROOT.
-Video import browser: see [CUSTOM_FILE_DIALOG.md](../CUSTOM_FILE_DIALOG.md) for migration history, preferences and preview behavior. VideoBrowserWindow.Table, .Places, .Actions and VideoBrowserShell implement the table, local pins and file commands.  `App/Controls/VideoBrowser*.cs` serves the editor, merger and crop tool. Tests live in `VideoBrowserTests.cs`, `VideoBrowserResilienceTests.cs`, `DesktopPreviewSmoke/VideoBrowserSmoke.cs` and `DesktopPreviewSmoke/VideoBrowserStress.cs` (desktop switches `--video-browser` and optional `--soak`). MpvVideoView owns browser GPU teardown under VIDEOBROWSER_04. VideoBrowserPictures uses a bounded JPEG cache, VideoBrowserWindow.Audio controls local preview sound and VideoBrowserPictureTests covers gestures and cache behavior.
 
+Video import browser: see [CUSTOM_FILE_DIALOG.md](../CUSTOM_FILE_DIALOG.md) for migration history, preferences and preview behavior. VideoBrowserWindow.Table, .Places, .Actions and VideoBrowserShell implement the table, local pins and file commands.  `App/Controls/VideoBrowser*.cs` serves the editor, merger and crop tool. Tests live in `VideoBrowserTests.cs`, `VideoBrowserResilienceTests.cs`, `DesktopPreviewSmoke/VideoBrowserSmoke.cs` and `DesktopPreviewSmoke/VideoBrowserStress.cs` (desktop switches `--video-browser` and optional `--soak`). MpvVideoView owns browser GPU teardown under VIDEOBROWSER_04. VideoBrowserPictures uses a bounded JPEG cache, VideoBrowserWindow.Audio controls local preview sound and VideoBrowserPictureTests covers gestures and cache behavior.
 
 GPU preview texture lifetime: `MpvVideoView.cs` and `PreviewShutdownTests.cs` cover live texture rebuilds ([GPU presentation](04_UI_UX_AVALONIA_SPEC.md#UI-GPUPRESENT2)).
 
@@ -249,6 +249,7 @@ UI cue sounds:        App/UiSoundEffect.cs + App/Assets/Sounds/*.wav (Current) +
 Audio layout/tracks:  Core/Media/AudioLayout.cs, AudioStreamInfo.cs, AudioTrackChoice.cs + App/Controls/AudioTrackDialogWindow (AUDIOLAYOUT_01 /
                       AUDIOTRACK_01, docs/02 AUD-LAYOUT, docs/03 FFM-AUDIOLAYOUT; gate AV S49); Windows mixer: Infrastructure/WindowsAudioSessionSync.cs +
                       SessionVolumeMirror.cs (VOLSYNC_01, AUDIODUCK_01). Live music fades: Core/Media/MusicPreviewEnvelope.cs (MUSICPREVIEWFADE_01, AV S48).
+FFmpeg filter paths:  Core/Media/FfmpegFilterPath.cs, one escaping rule for every path inside a filtergraph (FILTERPATH_01, docs/03 FFM-CAPTIONS).
 Freeze sound:         Core/Media/FreezeSoundEffect.cs + Core/Assets/FreezeSounds/*.wav (Church_Bell with ring-out, default, plus Church_Bell_Mid / Church_Bell_Late; Cinematic_Dramatic_Slow-Down
                       spliced to the hold; picked in Settings › Sound & Music; one render for export and preview; music duck/carve/underwater,
                       FREEZESFX_05 / FREEZEMUSIC_01, docs/02 AUD-FREEZESFX; gate AV S44-S45);

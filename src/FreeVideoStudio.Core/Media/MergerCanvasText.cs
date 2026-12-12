@@ -34,10 +34,9 @@ public static class MergerCanvasText
         string box = $"drawbox=x={strip.X.ToString(ci)}:y={strip.Y.ToString(ci)}:w={strip.W.ToString(ci)}:h={strip.H.ToString(ci)}:color=black:t=fill";
         if (string.IsNullOrEmpty(textPngPath))
             return [$"{inLabel}{box}{outLabel}"];
-        string png = textPngPath.Replace('\\', '/').Replace("'", @"'\''").Replace(":", @"\:");
         return
         [
-            $"movie=filename='{png}':loop=0,setpts=N/({fps.ToString(ci)}*TB),format=rgba,scale={strip.W.ToString(ci)}:{strip.H.ToString(ci)}[{uniq}_t]",
+            $"movie=filename={FfmpegFilterPath.Quoted(textPngPath)}:loop=0,setpts=N/({fps.ToString(ci)}*TB),format=rgba,scale={strip.W.ToString(ci)}:{strip.H.ToString(ci)}[{uniq}_t]",
             $"{inLabel}{box}[{uniq}_b]",
             $"[{uniq}_b][{uniq}_t]overlay=x={strip.X.ToString(ci)}:y={strip.Y.ToString(ci)}:shortest=1:format=auto{outLabel}",
         ];

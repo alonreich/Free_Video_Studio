@@ -131,7 +131,7 @@ public sealed class FreezeSoundEffectTests
     [Fact]
     public void FilterPath_EscapesTheDriveColonAndQuotes()
     {
-        Assert.Equal(@"C\:/Users/O'\''Neil/a b/x.wav", FreezeSoundEffect.FilterPath(@"C:\Users\O'Neil\a b\x.wav"));
+        Assert.Equal(@"C\:/Users/O\'\''Neil/a b/x.wav", FreezeSoundEffect.FilterPath(@"C:\Users\O'Neil\a b\x.wav"));
     }
 
     [Fact]

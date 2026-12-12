@@ -23,6 +23,8 @@ What ENGINEERS and AI agents read: every change, in technical terms, as it happe
 - VIDEOBROWSER_04 releases pending GPU imports and the browser drawing surface on close. The desktop soak checks cumulative resource growth across 72 dialogs.
 - VideoBrowserResilienceTests and VideoBrowserStress exercise large selections, cancellation, repeated open and close, idle CPU, memory retention, native handles and preference growth.
 - VIDEOBROWSER_03 adds theme-aware first-fit layout, adjustable date and file columns, vector navigation and transport, private Quick Access pins and confirmed Windows Shell file actions.
+
+- 2026-12-12 · FILTERPATH_01 · New FfmpegFilterPath.Escape/Quoted escapes filtergraph file paths at both FFmpeg levels (option: \' \:, graph: '\''). The old one-level form dropped apostrophes, so subtitles/movie/amovie failed under O'Neil-style profiles; checked with bundled FFmpeg (03 FFM-CAPTIONS; FfmpegFilterPath.cs, ProcessWorker.cs, MergerWorker.cs, MergerCanvasText.cs, FreezeSoundEffect.cs, tests)
 - 2026-12-12 · VIDEOBROWSER_02 · Browser close is no longer async void and gives up after 2 failed preview stops (Faults.Degraded) instead of trapping the modal. Unreadable folder items are counted and logged, and file existence checks run off the UI thread (04, 05; VideoBrowser.cs, VideoBrowserWindow*.cs, VideoBrowserTests.cs)
 - VIDEOBROWSER_01 routes main, merger and crop video imports through an Avalonia browser with isolated muted libmpv playback, per-tool folder memory, native fallback and caller-specific selection.
 
