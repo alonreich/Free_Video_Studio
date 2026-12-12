@@ -1499,6 +1499,7 @@ CROPCLEAN_01=src/FreeVideoStudio.Core/Editing/CropEditSession.cs#MatchesCleanLay
 LONEMARK_01=src/FreeVideoStudio.Core/Editing/GranularEditSession.cs#IsDirty
 SETCANCEL_01=src/FreeVideoStudio.App/Controls/SettingsWindow.Tools.cs#CancelDiscardsTag
 FINISHNOASK_01=src/FreeVideoStudio.App/Controls/FinishedDialogWindow.axaml.cs#OnUploadNewClicked
+FILTERPATH_01=src/FreeVideoStudio.Core/Media/FfmpegFilterPath.cs#Escape
 CICOVER_01=tests/FreeVideoStudio.App.Tests/AotSafetyRuleTests.cs#CiBuildsEveryProjectAndLaunchesTheNativeProgram
 NUGETAUDIT_01=tests/FreeVideoStudio.App.Tests/AotSafetyRuleTests.cs#NoProjectTurnsOffNuGetVulnerabilityAuditing
 SPEEDCLOSEASK_01=src/FreeVideoStudio.App/GranularSpeedEditorWindow.axaml.cs#AskDiscardThenCloseAsync

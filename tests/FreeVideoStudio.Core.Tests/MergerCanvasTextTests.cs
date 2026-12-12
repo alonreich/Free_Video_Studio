@@ -30,7 +30,7 @@ public sealed class MergerCanvasTextTests
         Assert.Equal("[v0_keeptext]drawbox=x=0:y=0:w=1080:h=150:color=black:t=fill[v0]", Assert.Single(blank));
         var text = MergerCanvasText.Filters("[v0_keeptext]", "[v0]", strip, @"C:\Temp\job\it's.png", "ct0");
         Assert.Equal(3, text.Count);
-        Assert.Contains(@"movie=filename='C\:/Temp/job/it'\''s.png':loop=0", text[0]);
+        Assert.Contains(@"movie=filename='C\:/Temp/job/it\'\''s.png':loop=0", text[0]);
         Assert.EndsWith("[ct0_t]", text[0]);
         Assert.StartsWith("[v0_keeptext]drawbox", text[1]);
         Assert.Equal("[ct0_b][ct0_t]overlay=x=0:y=0:shortest=1:format=auto[v0]", text[2]);

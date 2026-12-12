@@ -1315,8 +1315,7 @@ public class ProcessWorker : IDisposable
                     string assPath = Path.Combine(tempJobDir, "captions.ass");
                     await File.WriteAllTextAsync(assPath, assContent, cancellationToken).ConfigureAwait(false);
 
-                    string escapedAssPath = assPath.Replace('\\', '/').Replace(":", @"\:");
-                    coreFilters.Add($"{vOutputFinal}subtitles=filename='{escapedAssPath}'[v_subtitled]");
+                    coreFilters.Add($"{vOutputFinal}subtitles=filename={FfmpegFilterPath.Quoted(assPath)}[v_subtitled]");
                     vOutputFinal = "[v_subtitled]";
                     CoreLogger.Info("Captions", $"AICAPTION_EXPORT_01: Burn-in captions track ({CaptionTrack.Lines.Count} line(s)) via ASS subtitle filter; {captionHud?.Count ?? 0} HUD area(s) avoided, {captionSplices.Count} meme splice(s) accounted for.");
                 }

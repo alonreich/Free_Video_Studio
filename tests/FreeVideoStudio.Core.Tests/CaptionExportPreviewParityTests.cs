@@ -83,11 +83,9 @@ public sealed class CaptionExportPreviewParityTests
     public void Ffmpeg_SubtitlesFilterPathEscaping_FormatsCorrectSyntax()
     {
         string windowsPath = @"C:\Users\User\AppData\Local\Temp\captions.ass";
-        string escaped = windowsPath.Replace('\\', '/').Replace(":", @"\:");
-        string filter = $"subtitles=filename='{escaped}'";
+        string filter = $"subtitles=filename={FfmpegFilterPath.Quoted(windowsPath)}";
 
         Assert.Equal(@"subtitles=filename='C\:/Users/User/AppData/Local/Temp/captions.ass'", filter);
-        Assert.DoesNotContain(@"\", escaped.Replace(@"\:", ""));
     }
 
     [Fact]
