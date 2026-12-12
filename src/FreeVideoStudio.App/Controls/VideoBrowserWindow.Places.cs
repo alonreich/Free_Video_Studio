@@ -67,6 +67,33 @@ internal sealed partial class VideoBrowserWindow
             if (!_pins.Contains(path, StringComparer.OrdinalIgnoreCase)) _pins.Add(path);
         RenderPins(imported || _pinsChanged);
     }
+    private const string PinGeometry = "M3 0H17V2H15V9L19 13V15H11V22L9 24V15H1V13L5 9V2H3Z";
+    private static PathIcon PinGlyph()
+    {
+        var icon = Glyph(PinGeometry);
+        icon.Width = 10;
+        icon.Height = 12;
+        return icon;
+    }
+    private void BuildPinButton()
+    {
+        var content = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6 };
+        content.Children.Add(PinGlyph());
+        content.Children.Add(new TextBlock { Text = "Pin folder", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
+        _pin.Content = content;
+        Compact(_pin);
+        _pin.HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+        _pin.Click += async (_, _) => await PinFolderAsync();
+        UpdatePinButton();
+    }
+    private void UpdatePinButton()
+    {
+        bool pinned = _folder.Length > 0 && _pins.Contains(_folder, StringComparer.OrdinalIgnoreCase);
+        _pin.IsEnabled = _folder.Length > 0 && !pinned;
+        string tip = pinned ? "This folder is already in Quick access" : "Add this folder to Quick access";
+        ToolTip.SetTip(_pin, tip);
+        Avalonia.Automation.AutomationProperties.SetName(_pin, "Pin folder");
+    }
     private Task PinFolderAsync()
     {
         if (_folder.Length > 0 && !_pins.Contains(_folder, StringComparer.OrdinalIgnoreCase))
@@ -95,14 +122,13 @@ internal sealed partial class VideoBrowserWindow
                 RenderPins(true);
                 return Task.CompletedTask;
             });
-            IconButton(unpin, "Unpin", "M3 0H17V2H15V9L19 13V15H11V22L9 24V15H1V13L5 9V2H3Z");
-            unpin.Width = 26;
-            ((PathIcon)unpin.Content!).Width = 12;
-            ((PathIcon)unpin.Content!).Height = 14;
-            ToolTip.SetTip(unpin, "Unpin " + name);
+            IconButton(unpin, "Unpin " + name, PinGeometry);
+            unpin.Content = PinGlyph();
+            unpin.Width = 24;
             Place(row, link, 0);
             Place(row, unpin, 1);
             _shortcuts.Children.Add(row);
         }
+        UpdatePinButton();
     }
 }
