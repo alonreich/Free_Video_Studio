@@ -1,4 +1,5 @@
-﻿using System.Security.Cryptography;
+﻿using System.Globalization;
+using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using FreeVideoStudio.Core.Infrastructure;
 
@@ -8,7 +9,9 @@ internal static class GitHubReleasePublisher
 {
     internal const int StableReleasesKept = 5;
 
-    internal const int BetaReleasesKept = 3;
+    internal const string UpgradeSmokeWorkflow = "upgrade-smoke.yml";
+
+    private static readonly TimeSpan UpgradeSmokeStartWait = TimeSpan.FromMinutes(3);
 
     public static bool Publish(string exePath, ReleasePlan plan, BuildLog log)
     {
@@ -33,7 +36,9 @@ internal static class GitHubReleasePublisher
 
             string notesFile = Path.Combine(aliasDirectory, "release-notes.md");
             File.WriteAllText(notesFile, plan.Notes);
-            return PublishAssets(ReleaseAssets(exePath), plan, notesFile, repo, exePath, log);
+            string legacyAlias = Path.Combine(aliasDirectory, LegacyProductIdentity.DownloadName);
+            if (!HardLink.TryCreate(legacyAlias, exePath)) File.Copy(exePath, legacyAlias, overwrite: true);
+            return PublishAssets([.. ReleaseAssets(exePath), legacyAlias], plan, notesFile, repo, exePath, log);
         }
         finally
         {
@@ -66,7 +71,6 @@ internal static class GitHubReleasePublisher
         List<string> create = ["release", "create", tag];
         create.AddRange(assets);
         create.AddRange(["--repo", repo, "--title", ReleaseTitle(plan), "--notes-file", notesFile, "--draft", "--verify-tag"]);
-        if (plan.Beta) create.Add("--prerelease");
         if (Cli.RunStreaming("gh", create, log) != 0)
         {
             log.Warn("[PUBLISH] Draft upload failed. The existing latest release is still available.");
@@ -78,23 +82,104 @@ internal static class GitHubReleasePublisher
             log.Warn("[PUBLISH] Asset verification failed. The draft was kept unpublished for inspection.");
             return false;
         }
-        List<string> publish = ["release", "edit", tag, "--repo", repo, "--draft=false"];
-        publish.Add(plan.Beta ? "--prerelease" : "--latest");
-        if (Cli.RunStreaming("gh", publish, log) != 0)
+        if (!RunUpgradeSmoke(repo, plan, log))
+        {
+            log.Warn("[PUBLISH] The upgrade test did not pass. The draft was kept unpublished; users still get the previous release.");
+            return false;
+        }
+        if (Cli.RunStreaming("gh", ["release", "edit", tag, "--repo", repo, "--draft=false", "--latest"], log) != 0)
         {
             log.Warn("[PUBLISH] The verified draft could not be published. Previous releases were preserved.");
             return false;
         }
-        log.Success(plan.Beta
-            ? $"SUCCESS: verified beta {tag} is published (Beta-channel users get it; Stable users do not)."
-            : $"SUCCESS: verified release {tag} is now latest.");
-        log.Info($"Download: https://github.com/{repo}/releases/{(plan.Beta ? "tag/" + tag : "latest/download/" + Path.GetFileName(exePath))}");
-        PruneOldReleases(repo, log);
+        log.Success($"SUCCESS: verified release {tag} is now latest.");
+        log.Info($"Download: https://github.com/{repo}/releases/latest/download/{Path.GetFileName(exePath)}");
+        if (Cli.TryCapture("gh", ["api", $"repos/{repo}/releases/latest"], out var latest) &&
+            IsConfirmedLatest(string.Join('\n', latest), tag, assets))
+        {
+            PruneOldReleases(repo, log);
+        }
+        else
+        {
+            log.Warn($"[PUBLISH] GitHub does not yet answer {tag} with all its files as the latest release. Older downloads were NOT removed.");
+        }
+        ReportInstallableReleases(repo, log);
         return true;
     }
 
-    internal static string ReleaseTitle(ReleasePlan plan) =>
-        plan.Beta ? $"Free Video Studio {plan.Tag} (Beta)" : $"Free Video Studio {plan.Tag}";
+    internal static string ReleaseTitle(ReleasePlan plan) => $"Free Video Studio {plan.Tag}";
+
+    internal static bool IsConfirmedLatest(string latestReleaseJson, string tag, IEnumerable<string> assets)
+    {
+        try
+        {
+            return string.Equals(JsonNode.Parse(latestReleaseJson)?["tag_name"]?.GetValue<string>(), tag, StringComparison.Ordinal)
+                   && VerifyAssets(assets, latestReleaseJson);
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
+    private static bool RunUpgradeSmoke(string repo, ReleasePlan plan, BuildLog log)
+    {
+        if (!Cli.TryCapture("gh", ["release", "view", "--repo", repo, "--json", "tagName", "--jq", ".tagName"], out var previous) ||
+            previous.Count != 1 || previous[0].Length == 0 || previous[0] == plan.Tag)
+        {
+            log.Warn("[PUBLISH] No earlier release to update from, so the upgrade test was skipped.");
+            return true;
+        }
+        string oldTag = previous[0];
+        log.Info($"[PUBLISH] Testing on a clean Windows machine that {oldTag} updates to {plan.Tag} (about 15 minutes)...");
+        DateTimeOffset requested = DateTimeOffset.UtcNow.AddSeconds(-30);
+        if (Cli.RunQuiet("gh", ["workflow", "run", UpgradeSmokeWorkflow, "--repo", repo, "--ref", plan.Branch,
+                "-f", "old_tag=" + oldTag, "-f", "new_tag=" + plan.Tag]) != 0)
+        {
+            log.Warn("[PUBLISH] The upgrade test could not be started (gh workflow run).");
+            return false;
+        }
+        string? runId = null;
+        DateTimeOffset giveUp = DateTimeOffset.UtcNow + UpgradeSmokeStartWait;
+        while (runId is null && DateTimeOffset.UtcNow < giveUp)
+        {
+            Thread.Sleep(TimeSpan.FromSeconds(5));
+            if (Cli.TryCapture("gh", ["run", "list", "--repo", repo, "--workflow", UpgradeSmokeWorkflow, "--event", "workflow_dispatch",
+                    "--limit", "10", "--json", "databaseId,createdAt"], out var runs))
+                runId = DispatchedRunId(string.Join('\n', runs), requested);
+        }
+        if (runId is null)
+        {
+            log.Warn("[PUBLISH] The upgrade test was requested but did not start within 3 minutes.");
+            return false;
+        }
+        log.Info($"[PUBLISH] Upgrade test: https://github.com/{repo}/actions/runs/{runId}");
+        Cli.RunQuiet("gh", ["run", "watch", runId, "--repo", repo, "--interval", "30"]);
+        bool passed = Cli.TryCapture("gh", ["run", "view", runId, "--repo", repo, "--json", "conclusion", "--jq", ".conclusion"], out var conclusion) &&
+                      conclusion.Count == 1 && conclusion[0] == "success";
+        if (passed) log.Success($"[PUBLISH] Upgrade test passed: {oldTag} updated to {plan.Tag}.");
+        else log.Warn($"[PUBLISH] Upgrade test failed ({(conclusion.Count == 1 ? conclusion[0] : "unknown")}).");
+        return passed;
+    }
+
+    internal static string? DispatchedRunId(string runListJson, DateTimeOffset requestedAfter)
+    {
+        try
+        {
+            return (JsonNode.Parse(runListJson)?.AsArray() ?? [])
+                .Select(r => (Id: r?["databaseId"]?.ToString(), Created: r?["createdAt"]?.GetValue<string>()))
+                .Where(r => !string.IsNullOrEmpty(r.Id) &&
+                            DateTimeOffset.TryParse(r.Created, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out DateTimeOffset at) &&
+                            at >= requestedAfter)
+                .OrderByDescending(r => r.Created, StringComparer.Ordinal)
+                .Select(r => r.Id)
+                .FirstOrDefault();
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
 
     internal static void PruneOldReleases(string repo, BuildLog log)
     {
@@ -124,7 +209,7 @@ internal static class GitHubReleasePublisher
                 }
             }
             if (pruned == 0)
-                log.Info($"[PUBLISH] Retention policy: files of the newest {StableReleasesKept} stable / {BetaReleasesKept} beta releases kept. Nothing to remove.");
+                log.Info($"[PUBLISH] Retention policy: files of the newest {StableReleasesKept} releases kept. Nothing to remove.");
         }
         catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException or IOException)
         {
@@ -132,21 +217,49 @@ internal static class GitHubReleasePublisher
         }
     }
 
-    internal static IReadOnlyList<string> ReleasesToPrune(string releaseListJson)
-    {
-        var releases = (JsonNode.Parse(releaseListJson)?.AsArray() ?? [])
-            .Where(r => r?["isDraft"]?.GetValue<bool>() == false)
-            .Select(r => (Tag: r?["tagName"]?.GetValue<string>() ?? string.Empty, Beta: r?["isPrerelease"]?.GetValue<bool>() == true))
-            .Where(r => Version.TryParse(r.Tag.TrimStart('v', 'V'), out _))
-            .Select(r => (r.Tag, r.Beta, Version: Version.Parse(r.Tag.TrimStart('v', 'V'))))
-            .OrderByDescending(r => r.Version)
+    internal static IReadOnlyList<string> ReleasesToPrune(string releaseListJson) =>
+        (JsonNode.Parse(releaseListJson)?.AsArray() ?? [])
+            .Where(r => r?["isDraft"]?.GetValue<bool>() == false && r?["isPrerelease"]?.GetValue<bool>() == false)
+            .Select(r => r?["tagName"]?.GetValue<string>() ?? string.Empty)
+            .Where(tag => Version.TryParse(tag.TrimStart('v', 'V'), out _))
+            .OrderByDescending(tag => Version.Parse(tag.TrimStart('v', 'V')))
+            .Skip(StableReleasesKept)
             .ToList();
-        var stable = releases.Where(r => !r.Beta).ToList();
-        Version? newestStable = stable.Count > 0 ? stable[0].Version : null;
-        var doomed = stable.Skip(StableReleasesKept).Select(r => r.Tag).ToList();
-        var betas = releases.Where(r => r.Beta).ToList();
-        doomed.AddRange(betas.Where((r, i) => i >= BetaReleasesKept || (newestStable is not null && r.Version <= newestStable)).Select(r => r.Tag));
-        return doomed;
+
+    private static void ReportInstallableReleases(string repo, BuildLog log)
+    {
+        if (!Cli.TryCapture("gh", ["api", $"repos/{repo}/releases?per_page=100"], out var lines))
+        {
+            log.Warn("[PUBLISH] Could not list the releases to count the downloadable versions.");
+            return;
+        }
+        try
+        {
+            (int installable, IReadOnlyList<string> missing) = InstallableReleases(string.Join('\n', lines), PreSetupDownloadName);
+            foreach (string tag in missing)
+                log.Warn($"[PUBLISH] {tag} is one of the newest {StableReleasesKept} releases but has no {PreSetupDownloadName}: users cannot go back to it.");
+            if (installable < StableReleasesKept)
+                log.Warn($"[PUBLISH] Only {installable} version(s) can be downloaded; the policy keeps {StableReleasesKept}. Earlier releases or tags were deleted by hand.");
+            else
+                log.Info($"[PUBLISH] {installable} versions can be downloaded (the policy keeps {StableReleasesKept}).");
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException)
+        {
+            log.Warn("[PUBLISH] The release list could not be read: " + ex.Message);
+        }
+    }
+
+    internal static (int Installable, IReadOnlyList<string> Missing) InstallableReleases(string releasesApiJson, string installerName)
+    {
+        var newest = (JsonNode.Parse(releasesApiJson)?.AsArray() ?? [])
+            .Where(r => r?["draft"]?.GetValue<bool>() == false && r?["prerelease"]?.GetValue<bool>() == false)
+            .Select(r => (Tag: r?["tag_name"]?.GetValue<string>() ?? string.Empty,
+                Installer: (r?["assets"]?.AsArray() ?? []).Any(a => a?["name"]?.GetValue<string>() == installerName)))
+            .Where(r => Version.TryParse(r.Tag.TrimStart('v', 'V'), out _))
+            .OrderByDescending(r => Version.Parse(r.Tag.TrimStart('v', 'V')))
+            .Take(StableReleasesKept)
+            .ToList();
+        return (newest.Count(r => r.Installer), newest.Where(r => !r.Installer).Select(r => r.Tag).ToList());
     }
 
     internal const string PreSetupDownloadName = "FreeVideoStudio.exe";

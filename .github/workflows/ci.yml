@@ -91,6 +91,12 @@ jobs:
               exit 1
             fi
           fi
+          if echo "$changed" | grep -qE '^src/'; then
+            if ! echo "$changed" | grep -qx 'docs/CHANGELOG.md' && ! git log --format=%B "$base..HEAD" | grep -qF '[no-user-note]'; then
+              echo "::error::App code changed but docs/CHANGELOG.md (## Upcoming) did not. Add or merge a plain-English bullet, or put [no-user-note] in the commit message for an internal-only change (CHANGELOG_03)."
+              exit 1
+            fi
+          fi
           echo "Change log is in step."
 
   build-and-test:

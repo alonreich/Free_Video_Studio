@@ -18,8 +18,8 @@
 | `build/FvsBuild/InnoInstaller.cs` | `InnoInstaller` | `Build`, `SetupFileName`, `NODROPPER_01` | Finds ISCC.exe (Inno Setup 6.3+, `FVS_ISCC`) and compiles the script into `compiled\FreeVideoStudio.exe`. |
 | `build/FvsBuild/PeIdentity.cs` | `PeIdentity` | `FixOriginalFilename`, `Patch`, `PEIDENTITY_01` | Rewrites OriginalFilename/InternalName to the shipped file name before signing. |
 | `src/FreeVideoStudio.App/Services/UpdatePreparer.cs` | `UpdatePreparer` | `PrepareAsync`, `EnsureDiskSpace`, `RequirePatchHeader`, `UPDATESPACE_01`, `ASSETHASH_01`, `UNSIGNEDDEV_01` | Client side of DIST-SMART. |
-| `build/FvsBuild/GitHubReleasePublisher.cs` | `GitHubReleasePublisher` | `Publish`, `ReleaseAssets`, `VerifyAssets`, `PruneOldReleases`, `ReleasesToPrune`, `ReleaseTitle`, `PreSetupDownloadName`, `REBRAND_03`, `NODROPPER_01`, `RELTAG_01`, `RETAIN_01`, `RETAIN_02`, `BETA_01`, `RELRESUME_01` | Draft-verify-publish from the pushed tag (replacing an earlier unfinished draft); creates the previous-brand download alias transiently; retention removes old FILES only. |
-| `build/FvsBuild/ReleaseGate.cs` | `ReleaseGate`, `ReleasePlan`, `ResumePlan`, `ResumeState` | `Preflight`, `PreflightResume`, `PrepareNotes`, `CommitVersion`, `Undo`, `TreeStillClean`, `PushRelease`, `RecordReleaseNotes`, `CiProblems`, `RequiredChecks`, `HeadingsWithoutTags`, `SameNotes`, `RELGATE_01`, `RELNOTES_01`, `RELQA_01`, `RELQA_02`, `RELRECORD_01`, `RELRECORD_02`, `RELRESUME_01`, `ROOTKEY_01` | The release transaction (§3e DIST-RELEASEGATE). |
+| `build/FvsBuild/GitHubReleasePublisher.cs` | `GitHubReleasePublisher` | `Publish`, `ReleaseAssets`, `VerifyAssets`, `PruneOldReleases`, `ReleasesToPrune`, `ReleaseTitle`, `PreSetupDownloadName`, `REBRAND_03`, `NODROPPER_01`, `RELTAG_01`, `RETAIN_01`, `RETAIN_02`, `RETAINCOUNT_01`, `UPGRADESMOKE_01`, `PRUNEAFTERLATEST_01`, `NOBETA_01`, `RELRESUME_01` | Draft-verify-upgrade-test-publish from the pushed tag (replacing an earlier unfinished draft); uploads the previous-brand download alias (created transiently); retention removes old FILES only, after GitHub answers the new release as latest, then counts the downloadable versions. |
+| `build/FvsBuild/ReleaseGate.cs` | `ReleaseGate`, `ReleasePlan`, `ResumePlan`, `ResumeState` | `Preflight`, `PreflightResume`, `PrepareNotes`, `CommitVersion`, `Undo`, `TreeStillClean`, `PushRelease`, `RecordReleaseNotes`, `PushReleaseNotes`, `AvGateCheck`, `CiProblems`, `RequiredChecks`, `HeadingsWithoutTags`, `SameNotes`, `RELGATE_01`, `RELNOTES_01`, `RELNOTESPUSH_01`, `RELAVGATE_01`, `RELQA_01`, `RELQA_02`, `RELRECORD_01`, `RELRECORD_02`, `RELRESUME_01`, `ROOTKEY_01` | The release transaction (§3e DIST-RELEASEGATE). |
 | `build/FvsBuild/Program.cs` | `Program` | `RunPipeline`, `RunResume`, `FailRelease`, `RELGATE_01`, `RELRESUME_01`, `--protect-root-key` | Orders the gate, the build and the publish. **⚠ CO-GOVERNED BY: 05** |
 | `docs/CHANGELOG.md` | User-facing release notes | `## Upcoming`, `RELNOTES_01`, `CHANGELOG_01` | What users read; becomes the GitHub release notes and the update card's "What's new". |
 | `docs/changes.md` | Technical change log | `## Unreleased`, `RELNOTES_01` | What engineers and agents read; promoted with every stable release. |
@@ -164,7 +164,7 @@ installer, upgrade path, signing story.
   the one place a file name and its `OriginalFilename` differ, and only for that download. Remove the
   alias only together with automatic updates for copies released before 2026-10-12.
 * **Publication transaction.** Upload all assets (setup, its two aliases, runtime manifest, smart files) to a draft created FROM THE PUSHED
-  TAG (`--verify-tag`, RELTAG_01), verify every asset by name and SHA-256, then publish it as latest (a beta: as a pre-release, BETA_01; manual download only, the app reads `/releases/latest` and never offers it, SETNOBETA_01).
+  TAG (`--verify-tag`, RELTAG_01), verify every asset by name and SHA-256, run the upgrade test (UPGRADESMOKE_01, §3e), then publish it as latest. There are no beta or pre-release app versions (NOBETA_01); pre-releases exist only for the optional AI packs (`localai-v1`, `localvoice-v1`), which the app never offers as an update.
   Failed uploads stay unpublished. Publication never deletes an existing release first; after a successful
   publish, releases beyond the retention window lose only their downloadable files; pages, notes and TAGS ARE KEPT (RETAIN_01/RETAIN_02, §3d).
 
@@ -316,7 +316,7 @@ installer, upgrade path, signing story.
 
 * **Local Output Directory (`.\compiled\`) Invariant:** `.\compiled\` strictly holds **only the single latest installer** (`FreeVideoStudio.exe`). Any stray files, extra sidecars or older binaries are purged and treated as build failures (`Staging.ValidateCompiledOutput`).
 * **RETAIN_02 — retention removes FILES, never history (2026-10-18).** `PruneOldReleases` used to run `gh release delete`, which deletes the release PAGE and its NOTES with the files. It now removes only the downloadable files of a release beyond the window (`gh release delete-asset`, oldest first, only after the new release is verified and public); the release, its title, its notes and its tag stay forever, and a release that already has no files is skipped. The decision (`ReleasesToPrune`) is unchanged. The bullet below is the older rule it refines.
-* **RETAIN_01 — Official GitHub Release Retention (last 5 stable releases, tags kept forever):** after a successful publish `GitHubReleasePublisher.PruneOldReleases` keeps the newest **5 stable releases** (the new one included) and the newest **3 betas that are still newer than the newest stable** (`ReleasesToPrune`, ordered by VERSION, drafts ignored); every other release is pruned — files only since RETAIN_02 (`gh release delete-asset`), never the tag. The old `--cleanup-tag` deleted the git tag too, so any version a user still ran stopped being traceable to its source after the sixth release, contradicting the publisher's own promise. Tags are never deleted.
+* **RETAIN_01 — Official GitHub Release Retention (last 5 stable releases, tags kept forever):** after a successful publish `GitHubReleasePublisher.PruneOldReleases` keeps the newest **5 releases** (the new one included; `ReleasesToPrune`, ordered by VERSION; drafts, pre-releases such as the AI packs and non-version tags are never touched); every older release is pruned — files only since RETAIN_02 (`gh release delete-asset`), never the tag. The old `--cleanup-tag` deleted the git tag too, so any version a user still ran stopped being traceable to its source after the sixth release, contradicting the publisher's own promise. Tags are never deleted.
 * **Rolling Changelog Contract (`docs/CHANGELOG.md` + `docs/changes.md`):** see §3f DIST-RELEASENOTES. The user changelog keeps exactly the 5 latest releases plus `## Upcoming`; the technical log keeps 10 plus `## Unreleased`. Both are pruned by the release itself (`ReleaseChangelog.Promote`), not by memory. **RELRECORD_01: pruned sections move to `docs/CHANGELOG_ARCHIVE.md` / `docs/changes_ARCHIVE.md` (`ReleaseChangelog.Archive`, newest first, written before the main file, never duplicated); full history is kept.** Every `## v…` heading in `docs/CHANGELOG.md` must be a pushed tag (CI job `Release records`, and the gate). The four headings that named versions never published (v2026.10.04.1120 – v2026.10.13.2238) were moved to the archive on 2026-10-18.
 * **Smart Update Delta Continuity:** DELTABASE_01 (§3a): every release build makes sure the last 3 published programs are patch bases, verified against their signed update lists.
 * **Pre-Flight Disk Space & Connection Awareness:** UPDATESPACE_01 (09 SYS-AUTOUPDATE): free space is checked per drive for what an update really writes (smart: the changed files; full: the download plus what the installer unpacks). (The metered-connection preference was removed, SETNOMETERED_01.)
@@ -344,15 +344,18 @@ installer, upgrade path, signing story.
      RELQA_02 are retired. Every other gate check above and below still refuses a bad release.
      **RELQA_01 — required checks before publication:** the GitHub check runs of the starting commit must be green —
      the latest run of each of `Fix sentinels`, `Release records`, `Build + test (Windows)`,
-     `LFS pointers resolve`, and for a stable release `NativeAOT publish` (`RequiredChecks`, `AotCheck`,
+     `LFS pointers resolve` and `NativeAOT publish` (`RequiredChecks`, `AotCheck`,
      `CiProblems`; read with `gh api repos/{owner}/{repo}/commits/<sha>/check-runs`). Then the fix
      sentinels and both test suites run on this machine (`RunLocalChecks`) and must pass without touching
      tracked files. It used to compile, sign and publish without running a single test.
+     **RELAVGATE_01 (2026-12-12):** for a release `RunLocalChecks` also runs the full A/V regression gate
+     (`tests/run-av-tests.ps1 full`, `ReleaseGate.AvGateCheck`, the same PASS every change needs, GOV-AVGATE);
+     before, the S01–S45 scenarios and the media checks never blocked a release. `dev_build.cmd` does not run it.
      **SANITIZE_01:** `RequireNoLeaks` runs `developer_tools/Sanitize/Sanitize.ps1 check` (05 SYS-SETTINGSSCHEMA) and shows its `LEAK` lines in red; any leak in files or git history (local or still on GitHub), or a missing or failing tool, refuses the release. It changes nothing; fixing is `developer_tools\Sanitize.cmd`.
      **ROOTKEY_01:** the publisher root key must not open with the password stored beside it
      (`CodeSigning.RootKeyIsProtected`; a key kept offline counts as protected).
      **RELRECORD_01/02:** every version heading in `docs/CHANGELOG.md` is a tag on GitHub
-     (`HeadingsWithoutTags`), and (stable) the `## Upcoming` notes are not the newest published release's
+     (`HeadingsWithoutTags`), and the `## Upcoming` notes are not the newest published release's
      notes again (`SameNotes`) — that is the "publish worked, promotion failed" state, finished by the next `build.cmd` run (RELRESUME_02).
   2. `CommitVersion` — stamps the five version files (`SynchronizeVersionFiles`), commits ONLY them as
      `release: v<version>` and creates the annotated tag on that commit. The build compiles that commit.
@@ -363,7 +366,21 @@ installer, upgrade path, signing story.
   5. `PushRelease` — `git push --atomic origin HEAD:<branch> refs/tags/<tag>`. Failure (someone pushed
      meanwhile, no network) → `Undo`, exit 2, nothing published.
   6. `GitHubReleasePublisher.Publish` — draft from the pushed tag (`--verify-tag`, RELTAG_01), verify every
-     asset by SHA-256, publish (stable: `--latest`; `--beta`: `--prerelease`, BETA_01), prune (RETAIN_01).
+     asset by SHA-256, run the upgrade test (UPGRADESMOKE_01), publish with `--latest`, confirm it is latest
+     (PRUNEAFTERLATEST_01), prune (RETAIN_01) and count the downloadable versions (RETAINCOUNT_01).
+     **UPGRADESMOKE_01 (2026-12-12):** while the release is still a draft, `RunUpgradeSmoke` starts the
+     `Upgrade smoke` workflow (`upgrade-smoke.yml`, old tag = the current latest release, new tag = this draft),
+     finds its run (`DispatchedRunId`), waits with `gh run watch` and publishes only when it concluded
+     `success`; otherwise the draft stays unpublished (exit 2) and users keep the previous release. With no
+     earlier release the test is skipped with a warning. The workflow has no default old tag any more (its
+     default named a release that no longer existed) and installs the old release's `FreeVideoStudio.exe`.
+     **PRUNEAFTERLATEST_01:** older downloads are removed only when `gh api repos/{repo}/releases/latest`
+     answers this tag with every asset at its SHA-256 (`IsConfirmedLatest`); otherwise nothing is pruned.
+     **RETAINCOUNT_01:** after pruning, `ReportInstallableReleases` counts the newest five releases that still
+     carry `FreeVideoStudio.exe` (`InstallableReleases`) and warns when fewer than five can be downloaded or one
+     of them lost its installer. In 2026-12 only one release was left: v2026.11.23.0836 had been published
+     (its notes were promoted, which happens only after a successful publish) and its release and tag were later
+     deleted outside FvsBuild. The owner protects `v*` tags on GitHub with a ruleset that forbids deleting them.
      A failure here leaves the commit and tag on GitHub without a release: exit 2, and the notes stay in
      `## Upcoming`. **RELRESUME_01 — finishing THAT release** (since RELRESUME_02 `build.cmd` does it by itself) (it used to be a dead end: a
      new run could only build a NEW version, leaving a tag with no release and version files naming a
@@ -372,10 +389,13 @@ installer, upgrade path, signing story.
      and `obj\ReleaseAssets\update.json` are that version. Then it publishes (an earlier unfinished draft of the
      tag is deleted first — never published as it is; the tag stays), marks the patch base, and promotes the
      notes; or, when the release is already public, only promotes the notes. It never builds or stamps.
-  7. Stable only, after success: `RecordReleaseNotes` promotes `## Upcoming` (CHANGELOG.md) and
+  7. After success: `RecordReleaseNotes` promotes `## Upcoming` (CHANGELOG.md) and
      `## Unreleased` (changes.md) to `## v<version> — <date>`, prunes both, commits
-     `docs: release notes for v<version>` and pushes. Never fails the release (it is public); problems are
-     warnings with the manual step named. Then NEWRELEASE_01 (§3b).
+     `docs: release notes for v<version>` and pushes (`PushReleaseNotes`). **RELNOTESPUSH_01 (2026-12-12):**
+     the release stays public, but a commit or push failure now ends the run with exit 2 and a warning
+     instead of exit 0. `HasUnfinishedRelease` also treats "HEAD is the unpushed notes commit right after the
+     pushed release commit" as unfinished, so the next `build.cmd` only pushes it (`ResumePlan.NotesCommitUnpushed`);
+     before, the next run stopped at "not identical to origin". Then NEWRELEASE_01 (§3b).
 * **Modes — ONECMD_01 (owner decision 2026-11-28).** `dev.cmd`, `dev_build.cmd` and `build.cmd` are one byte-identical,
   argument-free wrapper: any argument is ignored with a note, and `build\Bootstrap.ps1` picks the action from the file
   name. It first ensures a .NET SDK at least as new as the newest `netN.0` the repository targets: the installed one,
@@ -384,7 +404,8 @@ installer, upgrade path, signing story.
   BLOCKED banner names the `winget` fix. `build\app.json` names the orchestrator and the `dev.cmd` steps.
   `build.cmd` = stable release (gate + publish). **RELRESUME_02:** when HEAD is exactly the pushed release commit of
   `v<version.txt>`, `build.cmd` finishes THAT release first (`HasUnfinishedRelease` → `PreflightResume`) instead of
-  starting a new one; `--resume`, `--beta`, `--yes` and `--no-publish` are gone. `dev_build.cmd` (`--dev`) never touches
+  starting a new one; `--resume`, `--beta`, `--yes` and `--no-publish` are gone, and so is every beta path
+  (NOBETA_01, owner decision 2026-12-12: there are no beta versions and no beta channel). `dev_build.cmd` (`--dev`) never touches
   git, GitHub or the version files; it runs the sentinels and both test suites first (`RunLocalChecks`, without the
   clean-tree demand) and stamps `0.yyMM.ddHH.mm` (DEVVERSION_01), which ranks below every release, so a dev installer is
   never mistaken for one (an installer older than the installed release may be refused as a downgrade). Internal only:
@@ -426,13 +447,17 @@ installer, upgrade path, signing story.
 * **CHANGELOG_02 — the duty is enforced, not only asked for.** CI (`ci.yml` › `Release records`) fails a push
   or pull request that changes `src/`, `build/`, `tests/` or the `.cmd` scripts without changing
   `docs/changes.md`. FvsBuild's own release commits are exempt; `[no-changelog]` in a commit message exempts
-  a change on purpose. The user bullet in `## Upcoming` stays a judgement call (internal changes need none).
+  a change on purpose. **CHANGELOG_03 (2026-12-12):** a push that changes `src/` must also change
+  `docs/CHANGELOG.md` (`## Upcoming`), unless a commit message carries `[no-user-note]` (internal-only app
+  change) or `[no-changelog]`; the bullets themselves are linted in CI by
+  `ArchitectureRuleTests.ChangelogEnforcesTopStagingAndFiveReleaseLimit` (RELNOTES_02).
 * **RELNOTES_03 — users see them.** The update card shows up to four headlines as "What's new"
   (`ReleaseChangelog.PlainHighlights(…, headlinesOnly: true)`, 04 / 09 SYS-AUTOUPDATE).
 * **WHATSNEW_01 — and see them again after updating.** The downloaded release's notes are remembered
   (`update_pending_notes.txt`); the new version's first-launch card lists up to six of them once the update is
   confirmed (and then waits for OK), and Settings › About has "What's new in this version", which opens that
-  version's GitHub release page (or the list of releases). 09 SYS-AUTOUPDATE.
+  version's GitHub release page (or the list of releases). WHATSNEWONCE_01 also shows it after an update that
+  installed when the app was closed, or by hand. 09 SYS-AUTOUPDATE.
 
 ## 3g. Upgrade Smoke Test  {#DIST-UPGRADESMOKE}
 
@@ -579,7 +604,7 @@ anywhere in CI. A number nobody prints is a number nobody defends; this one is o
   verifies the result and replaces the file; keep a copy offline (USB stick) and delete it from the PC. The
   key is needed only to issue a new leaf: `CodeSigning.OpenRootKey` takes it from `FVS_ROOT_KEY` (path) or the
   folder, unlocked by `FVS_ROOT_KEY_PASS`, a typed passphrase, or — legacy, warned — the signing password file.
-  The release gate refuses (stable and beta) while the key opens with the stored password
+  The release gate refuses while the key opens with the stored password
   (`RootKeyIsProtected`; an absent key counts as protected). The LEAF key stays usable unattended (it is
   revocable, REVOKE_01).
 * **REVOKE_01 — a leaked leaf can be switched off (free, no CA).** `build/revoked-signers.txt` (public SHA-256
@@ -659,12 +684,22 @@ anywhere in CI. A number nobody prints is a number nobody defends; this one is o
   `update_pending_notes.txt` (tag + body). The new version's first-launch card (`UpgradeFinishedNotice`) shows up
   to six plain bullets when that tag equals the running version, and then waits for OK; Settings › About › "What's
   new in this version" opens `releases/tag/<tag>` (else the releases list, `UpdateService.ReleasesPageUrl`).
+* **WHATSNEWONCE_01 (2026-12-12) — every update shows it once.** The card above appeared only after "Restart
+  now": an update installed when the app closed (INSTALLONEXIT_01, health check without a window) or by a
+  downloaded installer never showed "What's new". `UpgradeFinishedNotice.ShowOnceAfterUpdate` runs on every
+  normal main-window start: when `whatsnew_shown_version.txt` (UiStateStore) differs from the running version
+  it saves the version and, if `ShouldShowAfterUpdate` (newer than the last one shown, or no record but notes
+  for this version), shows the same card with up to six bullets, or a pointer to Settings › About ›
+  "What's new in this version" (auto-closes after 15 s). The "Restart now" card saves the version too.
+* **ANNOUNCEONCE_01 (2026-12-12).** With automatic downloads off, the "version X is available" notice is shown
+  once per version (`UpdateService.ShouldAnnounce`, `update_announced_tag.txt`); the 6-hourly re-check used to
+  show it again every time. The last-check status in Settings › About still updates.
 * **RECHECK_01 — a session that stays open checks again.** The automatic check used to run once, five
   minutes after start; a user who leaves the app open for days never heard of a new version. After the
   first check `RunStartupCheckAsync` repeats `RunAutomaticCheckAsync` every `RecheckInterval` (6 h)
   while the main window is open, Updates is not "Never check" (SETUPDATEONE_01) and no update is already downloading or waiting.
   Same consent, throttle, auto-download and "skipped" rules as the first check.
-* **SETNOBETA_01 (2026-11-12) — there is one release line.** The Beta channel was removed: the app reads `/releases/latest` only and the Settings choice is gone (an old `UpdateChannel` value is ignored). `build.cmd --beta` still publishes a pre-release for manual download (09 DIST-RELEASEGATE, BETA_01).
+* **SETNOBETA_01 (2026-11-12) — there is one release line.** The Beta channel was removed: the app reads `/releases/latest` only and the Settings choice is gone (an old `UpdateChannel` value is ignored). Since NOBETA_01 (2026-12-12) the release tool has no beta path either.
 * **UPDATESPACE_01 — free space is checked for what is really written, per drive.** `UpdatePreparer`
   used to demand the FULL installer size + 256 MB on the downloads drive before every update, so a 9 MB
   smart update failed on a nearly full disk, while the full installer's own unpacking into `%TEMP%`

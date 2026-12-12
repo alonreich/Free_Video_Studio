@@ -65,7 +65,8 @@ structure without all of these ([`09` DIST-RELEASENOTES](09_DISTRIBUTION_AND_REL
    Do not prune or rename sections by hand.
 5. **Enforced:** CI (`Release records`) fails a push that changes `src/`, `build/`, `tests/` or the `.cmd`
    scripts without changing `changes.md` (CHANGELOG_02; `[no-changelog]` in a commit message for a deliberate
-   exception).
+   exception), and a push that changes `src/` without changing `CHANGELOG.md` (CHANGELOG_03; `[no-user-note]`
+   for an internal-only app change).
 
 ### 0.3a The A/V regression gate — NOT DONE UNTIL IT PASSES (AVREG_01)  {#GOV-AVGATE}
 
