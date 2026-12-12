@@ -722,6 +722,13 @@ public sealed class MpvVideoView : Control, IDisposable
     public Task<PreviewShutdownResult> ShutdownAsync(System.Threading.CancellationToken cancellationToken = default)
         => _shutdownCoordinator.RunAsync(ShutdownCoreAsync, cancellationToken);
 
+    internal bool IsBrowserPreview { get; init; }
+    private Task<PreviewShutdownResult> StartTeardownAsync(NativeTeardownOperation operation)
+    {
+        if (!IsBrowserPreview) return Task.Run(() => ExecuteDetachedNativeTeardown(operation));
+        return Task.Factory.StartNew(() => ExecuteDetachedNativeTeardown(operation), CancellationToken.None,
+            TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap();
+    }
     private async Task<PreviewShutdownResult> ShutdownCoreAsync(System.Threading.CancellationToken cancellationToken)
     {
         if (_isDisposed) return PreviewShutdownResult.AlreadyStopped;
@@ -759,7 +766,7 @@ public sealed class MpvVideoView : Control, IDisposable
 
             try
             {
-                _activeNativeReleaseTask = Task.Run(() => ExecuteDetachedNativeTeardown(_activeTeardownOperation));
+                _activeNativeReleaseTask = StartTeardownAsync(_activeTeardownOperation);
                 var timeoutTask = Task.Delay(WorkerQuiescenceTimeoutMs, cancellationToken);
                 var completed = await Task.WhenAny(_activeNativeReleaseTask, timeoutTask).ConfigureAwait(true);
 
@@ -853,7 +860,7 @@ public sealed class MpvVideoView : Control, IDisposable
 
         try
         {
-            _activeNativeReleaseTask = Task.Run(() => ExecuteDetachedNativeTeardown(_activeTeardownOperation));
+            _activeNativeReleaseTask = StartTeardownAsync(_activeTeardownOperation);
             var timeoutTask = Task.Delay(WorkerQuiescenceTimeoutMs, cancellationToken);
             var completed = await Task.WhenAny(_activeNativeReleaseTask, timeoutTask).ConfigureAwait(true);
 
@@ -919,6 +926,21 @@ public sealed class MpvVideoView : Control, IDisposable
         List<object>? imagesToDispose = null;
         if (_activeCompositorDisposalTask == null)
         {
+            if (IsBrowserPreview)
+            {
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                try
+                {
+                    while (Array.Exists(_pendingImports, request => request is { IsDone: false }))
+                        await Task.Delay(10, timeout.Token);
+                }
+                catch (OperationCanceledException ex)
+                {
+                    RuntimeLog.Swallowed(ex);
+                    AbandonPendingImports();
+                    throw;
+                }
+            }
             bool renderGateAcquired = false;
             try { renderGateAcquired = System.Threading.Monitor.TryEnter(_swRenderGate, TimeSpan.FromSeconds(2)); }
             catch (System.Exception swallowed3) { renderGateAcquired = false; RuntimeLog.Swallowed(swallowed3); }
@@ -938,12 +960,15 @@ public sealed class MpvVideoView : Control, IDisposable
 
             try
             {
+                if (IsBrowserPreview) ReleaseClosedBrowserSurface();
                 imagesToDispose = new List<object>();
                 for (int i = 0; i < SwapChainSize; i++)
                 {
                     _renderTexturePtrs[i] = nint.Zero;
                     _sharedTextureHandles[i] = nint.Zero;
 
+                    if (IsBrowserPreview && Interlocked.Exchange(ref _pendingImports[i], null)?.ClaimForDisposal() is { } image)
+                        imagesToDispose.Add(image);
                     ImportedImageSlot? claimed = System.Threading.Interlocked.Exchange(ref _importedImages[i], null);
                     if (claimed?.Image != null)
                     {
@@ -1757,6 +1782,13 @@ public sealed class MpvVideoView : Control, IDisposable
     private bool GpuInteropStillCurrent(int generation, Compositor compositor)
         => generation == _attachGeneration && ReferenceEquals(_surfaceVisual?.Compositor, compositor);
 
+    private void ReleaseClosedBrowserSurface()
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        if (_surfaceVisual != null) _surfaceVisual.Surface = null;
+        _drawingSurface?.Dispose();
+        _drawingSurface = null;
+    }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
@@ -2458,7 +2490,7 @@ public sealed class MpvVideoView : Control, IDisposable
                 RuntimeLog.SwallowedThrottled(ex);
             }
 
-            if (image != null && _disposing)
+            if (image != null && _disposing && !IsBrowserPreview)
             {
                 DisposeImportedImageOnUiThread(image);
                 image = null;
@@ -2489,12 +2521,13 @@ public sealed class MpvVideoView : Control, IDisposable
         public long Epoch { get; }
         public nint Handle { get; }
 
-        private ICompositionImportedGpuImage? _image;
+        private IAsyncDisposable? _image;
         private volatile bool _done;
 
-        public void Complete(ICompositionImportedGpuImage? image) { _image = image; _done = true; }
+        public void Complete(IAsyncDisposable? image) { _image = image; _done = true; }
         public bool IsDone => _done;
-        public ICompositionImportedGpuImage? Image => _image;
+        public ICompositionImportedGpuImage? Image => _image as ICompositionImportedGpuImage;
+        public IAsyncDisposable? ClaimForDisposal() => TryClaim() ? _image : null;
 
         private int _claimed;
 

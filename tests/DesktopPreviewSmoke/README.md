@@ -11,11 +11,15 @@ dotnet run --project tests/DesktopPreviewSmoke/DesktopPreviewSmoke.csproj -c Rel
 dotnet run --project tests/DesktopPreviewSmoke/DesktopPreviewSmoke.csproj -c Release -- --speed-editor
 dotnet run --project tests/DesktopPreviewSmoke/DesktopPreviewSmoke.csproj -c Release -- --merger-music
 dotnet run --project tests/DesktopPreviewSmoke/DesktopPreviewSmoke.csproj -c Release -- --ai-captions
+dotnet run --project tests/DesktopPreviewSmoke/DesktopPreviewSmoke.csproj -c Release -- --video-browser
 ```
 
-`tests/run-all-tests.cmd` includes all six checks. The ordinary full A/V gate does not run this
+`tests/run-all-tests.cmd` includes all seven checks. The ordinary full A/V gate does not run this
 interactive tier; its null-video player tests cannot prove which pixels the desktop displays.
 
+- The browser verifies picture preparation, export pause and resume, local sound across clips, slider fade, field alignment and multi-file cancellation. Add `--verify-recycle` only for an intentional Windows Recycle Bin check. This creates three disposable clip copies, recycles one directly and two after confirmation, and checks the count. It never empties the bin. The stress disk budget includes cached JPEGs and preferences.
+- The video browser stress loop measures the process after warm-up and each of two consecutive batches of twelve open/close cycles with 100 selections each. It permits at most one live window reference, 16 MiB managed growth, 128 MiB private growth, 64 extra handles, 4 KiB of extra UI state and 20% of one CPU core over two seconds after closing. It checks exclusive access to both clips each time. Growth limits apply to each batch and the whole run. Add `--soak` after `--video-browser` for six batches (72 opens and 7,200 selection changes). The warm-up checks hardware presentation when configured, at least 1.5 seconds of playback progress over two seconds and at most 1.5 CPU cores on the 640×360 60 fps fixture.
+- The video browser check opens a real modal picker repeatedly and verifies muted playback, the video frame, seeking, cancelling, missing files, folder memory, selection and file release. It samples the picker window directly when another window covers the preview.
 - The Speed Editor check opens a real main video view and the production `GranularSpeedEditorWindow` on a 1080p hardware-decoded clip: Play must move the editor's playhead at the edit's 1.1x, closing must finish with a verified teardown and the main preview must play afterwards (PREVIEWSPEED_02: a speed command sent while the editor's GPU pipeline was loading froze its preview).
 - The Speed Editor test also samples its opening frame (blue center) and a later playing frame (green center) directly from the desktop so an advancing clock with a black picture fails.
 - The Speed Editor test then moves the live slow-zoom box and shrinks it by dragging a corner through the production pointer handlers. It checks eight play/pause cycles, requires playback to advance after every resume, checks dispatcher responsiveness, and samples the final paused frame.

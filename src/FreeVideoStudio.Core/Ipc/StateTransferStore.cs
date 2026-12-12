@@ -15,6 +15,7 @@ public sealed class StateTransferStore
     [
         "MainWindowBounds",
         "VideoMergerBounds",
+        "VideoBrowserBounds",
         "CropToolBounds",
         "GranularBounds",
         "MusicWizardBounds",

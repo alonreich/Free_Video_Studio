@@ -1,0 +1,277 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Layout;
+using Avalonia.VisualTree;
+using FreeVideoStudio.Core.Abstractions;
+using FreeVideoStudio.Core.Infrastructure;
+namespace FreeVideoStudio.App.Controls;
+internal sealed partial class VideoBrowserWindow
+{
+    private readonly MpvVideoView _video = new() { Opacity = 0, IsBrowserPreview = true };
+    private readonly Image _poster = new() { Name = "BrowserPoster", Stretch = Stretch.Uniform, IsHitTestVisible = false };
+    private CancellationTokenSource? _selection;
+    private readonly TextBlock _previewMessage = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly SemaphoreSlim _playerGate = new(1);
+    private string? _requested;
+    private int _generation;
+    private Action<bool>? _onPause;
+    private readonly StackPanel _transport = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center,
+        IsVisible = false, Spacing = 22, Margin = new Thickness(0,8,0,0) };
+    private Grid BuildPreview()
+    {
+        var panel = new Grid { Margin = new Thickness(6,0,0,0), RowDefinitions = new("Auto,Auto,Auto"), VerticalAlignment = VerticalAlignment.Top };
+        var viewport = new Grid { ClipToBounds = true };
+        var frame = new Border { BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(5), Child = viewport, ClipToBounds = true };
+        frame.Bind(Border.BorderBrushProperty, frame.GetResourceObservable("AppBorderBrush"));
+        panel.SizeChanged += (_, _) => frame.Height = Math.Clamp(panel.Bounds.Width * 9 / 16, 100, Math.Max(100, _body.Bounds.Height - 144));
+        _body.SizeChanged += (_, _) => frame.Height = Math.Clamp(panel.Bounds.Width * 9 / 16, 100, Math.Max(100, _body.Bounds.Height - 144));
+        var empty = Glyph("M2 2H22V20H2Z M4 4V18H20V4Z M9 6L17 11 9 16Z");
+        empty.Width = 48;
+        empty.Height = 48;
+        empty.Opacity = 0.35;
+        Place(viewport, empty, 0);
+        Place(viewport, _video, 0);
+        Place(viewport, _poster, 0);
+        Place(viewport, BuildAudio(), 0);
+        Place(panel, frame, 0);
+        Place(panel, _previewMessage, 0, 1);
+        var controls = _transport;
+        var back = ActionButton("", () => SeekAsync(-20));
+        var toggle = ActionButton("", async () =>
+        {
+            if (_video.IpcClient is { } player && _video.Opacity > 0)
+                await player.SetPropertyAsync("pause", player.IsPaused ? "no" : "yes");
+        });
+        var forward = ActionButton("", () => SeekAsync(20));
+        IconButton(back, "−20 s", "M12 1L0 10 12 19Z M24 1L12 10 24 19Z", true);
+        IconButton(forward, "+20 s", "M0 1L12 10 0 19Z M12 1L24 10 12 19Z", true);
+        void ShowPlay(bool paused) => IconButton(toggle, "Play / Pause", paused ? "M3 1L21 12 3 23Z" : "M2 1H9V23H2Z M15 1H22V23H15Z", true);
+        ShowPlay(true);
+        _onPause = paused => Avalonia.Threading.Dispatcher.UIThread.Post(() => ShowPlay(paused));
+        controls.Children.Add(back);
+        controls.Children.Add(toggle);
+        controls.Children.Add(forward);
+        Place(panel, controls, 0, 2); return panel;
+    }
+    private async Task SeekAsync(int seconds)
+    {
+        if (_video.IpcClient is { } player && _video.Opacity > 0)
+            await player.SendCommandAsync("seek", seconds, "relative");
+    }
+    private void ClearPoster()
+    {
+        var previous = _poster.Source as IDisposable;
+        _poster.Source = null;
+        previous?.Dispose();
+    }
+    private void CancelSelection()
+    {
+        _selection?.Cancel();
+        _selection?.Dispose();
+        _selection = null;
+        ClearPoster();
+    }
+    private VideoBrowserEntry? _queued;
+    private bool _posted;
+    private void QueuePreview(VideoBrowserEntry? entry)
+    {
+        _queued = entry;
+        if (entry == null)
+        {
+            BeginPreview(null);
+            return;
+        }
+        if (_posted) return;
+        _posted = true;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            _posted = false;
+            BeginPreview(_queued);
+        });
+    }
+    private void BeginPreview(VideoBrowserEntry? entry)
+    {
+        if (_closing || _closed || _requested == entry?.Path) return;
+        CancelSelection();
+        _requested = entry?.Path;
+        _transport.IsVisible = false;
+        _video.Opacity = 0;
+        _previewMessage.Text = entry == null ? "" : "Opening…";
+        int generation = ++_generation;
+        _selection = new CancellationTokenSource();
+        if (entry != null) ShowPosterAsync(entry, generation, _selection.Token).Forget();
+        PreviewAsync(entry?.Path, generation, _selection.Token).Forget();
+    }
+    private async Task ShowPosterAsync(VideoBrowserEntry entry, int generation, CancellationToken token)
+    {
+        try
+        {
+            var bytes = await VideoBrowserPictures.GetAsync(entry, token);
+            if (bytes == null || generation != _generation || token.IsCancellationRequested || _video.Opacity > 0) return;
+            using var stream = new System.IO.MemoryStream(bytes);
+            _poster.Source = new Avalonia.Media.Imaging.Bitmap(stream);
+            _previewMessage.Text = "";
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+        catch (Exception ex) { RuntimeLog.SwallowedThrottled(ex); }
+    }
+    private async Task PreviewAsync(string? path, int generation, CancellationToken token)
+    {
+        await _playerGate.WaitAsync();
+        try
+        {
+            if (generation != _generation) return;
+            if (_video.IpcClient is { } old) await old.SendCommandAsync("stop");
+        }
+        finally { _playerGate.Release(); }
+        if (path == null) return;
+        try { await Task.Delay(135, token); }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+        await _playerGate.WaitAsync();
+        try
+        {
+            if (generation != _generation) return;
+            await _video.StartMpvProcessAsync(BinaryPathResolver.Resolve("mpv.exe", "backend", "binaries"));
+            if (generation != _generation) return;
+            var player = _video.IpcClient ?? throw new InvalidOperationException("Player unavailable.");
+            player.PauseChanged -= _onPause;
+            player.PauseChanged += _onPause;
+            if (!await ApplyBrowserAudioAsync(player) || !(await player.LoadFileAsync(path)).Succeeded)
+                throw new InvalidOperationException("The player could not open the clip.");
+            if (generation != _generation) return;
+            await player.SetPropertyAsync("pause", "no");
+        }
+        catch (Exception ex)
+        {
+            RuntimeLog.Swallowed(ex);
+            if (generation == _generation) _previewMessage.Text = "Preview unavailable. Choose another clip or use Open to try it in the editor.";
+            return;
+        }
+        finally { _playerGate.Release(); }
+        for (int attempt = 0; attempt < 250 && generation == _generation; attempt++)
+        {
+            if (_video.IpcClient is { IsMediaReady: true, CurrentTime: > 0 } ready)
+            {
+                _transport.IsVisible = true;
+                _video.Opacity = 1;
+                _previewMessage.Text = "";
+                CancelSelection();
+                _onPause?.Invoke(ready.IsPaused);
+                return;
+            }
+            await Task.Delay(20);
+        }
+        if (generation == _generation)
+            _previewMessage.Text = "Preview unavailable. Choose another clip or use Open to try it in the editor.";
+    }
+    internal const int MaxPreviewCloseAttempts = 2;
+    private int _closeAttempts;
+    private void HandleClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (_closed) return;
+        e.Cancel = true;
+        if (_closing) return;
+        _closing = true;
+        IsEnabled = false;
+        _generation++;
+        CancelSelection();
+        _fade.Stop();
+        _navigation?.Cancel();
+        CloseAfterPreviewAsync().Forget("The video browser could not close cleanly.");
+    }
+    internal static bool MayCloseAfterFailedPreview(int attempts) => attempts >= MaxPreviewCloseAttempts;
+    private async Task CloseAfterPreviewAsync()
+    {
+        bool gateHeld = false;
+        try
+        {
+            await Task.Yield();
+            await _playerGate.WaitAsync();
+            gateHeld = true;
+            _closeAttempts++;
+            var result = await _video.ShutdownAsync();
+            if (!result.Succeeded) throw new InvalidOperationException(result.Reason ?? "Preview shutdown failed.");
+            _closed = true;
+        }
+        catch (Exception ex)
+        {
+            if (MayCloseAfterFailedPreview(_closeAttempts))
+            {
+                FreeVideoStudio.Core.Abstractions.Faults.Degraded("VIDEO_BROWSER",
+                    "The video preview did not stop cleanly. Restart Free Video Studio before using previews again.", ex);
+                _closed = true;
+            }
+            else
+            {
+                _result = []; _native = false;
+                RuntimeLog.Swallowed(ex);
+                _status.Text = "The preview is still closing. Try closing the window again.";
+            }
+        }
+        finally
+        {
+            if (gateHeld) _playerGate.Release();
+            _closing = false;
+            IsEnabled = true;
+        }
+        if (!_closed) return;
+        try { SaveLayout(); }
+        catch (Exception ex) { RuntimeLog.Swallowed(ex); }
+        Close();
+    }
+    private static ListBoxItem? RowAt(object? source) => source is ListBoxItem row ? row : (source as Visual)?.FindAncestorOfType<ListBoxItem>();
+    internal static VideoBrowserEntry[] MarqueeSelection(VideoBrowserEntry[] original, VideoBrowserEntry[] hits, bool toggle) =>
+        toggle ? original.Except(hits).Concat(hits.Except(original)).ToArray() : original.Union(hits).ToArray();
+    internal static void InstallMarquee(Grid center, ListBox files)
+    {
+        VideoBrowserEntry[] Selected() => files.SelectedItems?.OfType<VideoBrowserEntry>().ToArray() ?? [];
+        var overlay = new Canvas { IsHitTestVisible = false, ClipToBounds = true };
+        Place(center, overlay, 0, 2);
+        var box = new Border { BorderBrush = Brushes.DodgerBlue, BorderThickness = new Thickness(1), Background = new SolidColorBrush(Color.FromArgb(40, 30, 140, 240)), IsVisible = false };
+        overlay.Children.Add(box);
+        Point? origin = null;
+        VideoBrowserEntry[] initial = [];
+        bool toggle = false;
+        files.AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (!e.GetCurrentPoint(files).Properties.IsLeftButtonPressed || (e.Source as Visual)?.FindAncestorOfType<Avalonia.Controls.Primitives.ScrollBar>() != null) return;
+            origin = e.GetPosition(overlay);
+            toggle = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+            initial = toggle || e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? Selected() : [];
+        }, RoutingStrategies.Tunnel);
+        files.AddHandler(PointerMovedEvent, (_, e) =>
+        {
+            if (origin is not Point start || !e.GetCurrentPoint(files).Properties.IsLeftButtonPressed) return;
+            Point end = e.GetPosition(overlay);
+            if (!box.IsVisible && Math.Abs(end.X - start.X) + Math.Abs(end.Y - start.Y) < 8) return;
+            var rect = new Rect(start, end).Normalize();
+            e.Pointer.Capture(files); e.Handled = true;
+            Canvas.SetLeft(box, rect.X); Canvas.SetTop(box, rect.Y); box.Width = rect.Width; box.Height = rect.Height; box.IsVisible = true;
+            var hits = files.GetRealizedContainers().OfType<ListBoxItem>().Where(row => row.TranslatePoint(default, overlay) is Point p &&
+                rect.Intersects(new Rect(p, row.Bounds.Size))).Select(row => row.DataContext).OfType<VideoBrowserEntry>();
+            var wanted = MarqueeSelection(initial, hits.ToArray(), toggle);
+            foreach (var old in Selected().Except(wanted)) files.SelectedItems?.Remove(old);
+            foreach (var added in wanted.Except(Selected())) files.SelectedItems?.Add(added);
+        }, RoutingStrategies.Tunnel, true);
+        files.PointerCaptureLost += (_, e) =>
+        {
+            if (e.Pointer.Captured == files) return;
+            origin = null;
+            box.IsVisible = false;
+            initial = [];
+        };
+        files.AddHandler(PointerReleasedEvent, (_, e) =>
+        {
+            origin = null;
+            initial = [];
+            if (box.IsVisible) { box.IsVisible = false; e.Handled = true; e.Pointer.Capture(null); }
+        }, RoutingStrategies.Tunnel, true);
+    }
+}

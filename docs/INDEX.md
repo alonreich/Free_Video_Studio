@@ -550,6 +550,12 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
 ⚠ IProjectStore.cs                           06 08
 ⚠ IUserNotifier.cs                           04 08
   IFilePickerService.cs                      08
+⚠ VideoBrowserPictures.cs                    03 04 05 VIDEOBROWSER_05
+⚠ VideoBrowserWindow.Audio.cs                02 04 VIDEOBROWSER_06
+  VideoBrowserPictureTests.cs                04 05 VIDEOBROWSER_05
+⚠ VideoBrowserShell.cs / VideoBrowserWindow.Actions.cs / VideoBrowserWindow.Places.cs / VideoBrowserWindow.Table.cs   04 05 VIDEOBROWSER_03
+⚠ VideoBrowser.cs / VideoBrowserWindow.cs / VideoBrowserWindow.Preview.cs   04 05 VIDEOBROWSER_01
+  VideoBrowserTests.cs / VideoBrowserResilienceTests.cs / VideoBrowserSmoke.cs / VideoBrowserStress.cs   04 05 VIDEOBROWSER_01
 ⚠ StorageProviderFilePicker.cs               05 08
   UserFacingFaultSink.cs                     08
   UserFacingError.cs                         04 UI-SAFEGUARDS (ERRPLAIN_01, ERRPLAIN_02)
@@ -1639,6 +1645,10 @@ MusicWizardViewModel                         04 UI-MUSICWIZARD
 PreviewAudioSync                             02 AUD-PREVIEWSYNC
 PREVIEWLAYERS_01                             02 AUD-PREVIEWSYNC
 FREEZESFX_05                                 02 AUD-FREEZESFX
+VIDEOBROWSER_05                              03 04 05   [VideoBrowserPictures.Prepare, WorkAsync, Pause, ApplicationPaths.VideoBrowserCacheDirectory]
+VIDEOBROWSER_06                              02 04   [VideoBrowserWindow.BuildAudio, InstallMarquee, MarqueeSelection, RebuildHeaders]
+VIDEOBROWSER_04                              04 | 05   [MpvVideoView.ReleaseClosedBrowserSurface, PendingImport.ClaimForDisposal]
+VIDEOBROWSER_02                              04 | 05   [VideoBrowserWindow.CloseAfterPreviewAsync, MayCloseAfterFailedPreview, VideoBrowser.Existing, SkippedNotice]
 FREEZEBELL_01                                02 AUD-FREEZESFX
 FREEZESFX_04                                 02 AUD-FREEZESFX (retired: synthesised sound)
 FREEZESFX_03                                 02 AUD-FREEZESFX (retired: SoundExpr deleted)

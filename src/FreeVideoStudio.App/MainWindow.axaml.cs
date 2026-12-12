@@ -528,121 +528,38 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
         var topLevel = TopLevel.GetTopLevel(this);
         if (topLevel == null) return;
 
-        var options = new Avalonia.Platform.Storage.FilePickerOpenOptions
-        {
-            Title = "Open Video (select multiple — the newest file is loaded)",
-            AllowMultiple = true,
-            FileTypeFilter = new[] { new Avalonia.Platform.Storage.FilePickerFileType("Video Files") { Patterns = new[] { "*.mp4", "*.mkv", "*.avi", "*.mov" } } }
-        };
-
+        SetTimelinePopupsVisible(false);
         try
         {
-            string startPath = "";
-            try
-            {
-                string stateFile = _paths.SessionStateFile;
-                if (File.Exists(stateFile))
-                {
-                    var state = FreeVideoStudio.Core.Infrastructure.AtomicJsonFile.ReadObject(stateFile);
-                    if (state != null && state.TryGetPropertyValue("UploadVideoDirectory", out var node) && node != null)
-                    {
-                        startPath = node.ToString();
-                    }
-                }
-
-                if (string.IsNullOrEmpty(startPath) || !Directory.Exists(startPath))
-                {
-                    string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                    string myVideos = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
-                    string myDocuments = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-                    string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-                    string hardcodedVideos = System.IO.Path.Combine(userProfile, "Videos");
-                    string[] probes = new[]
-                    {
-                        System.IO.Path.Combine(myVideos, "Fortnite"),
-                        System.IO.Path.Combine(hardcodedVideos, "Fortnite"),
-                        System.IO.Path.Combine(myVideos, "Highlights", "Fortnite"),
-                        System.IO.Path.Combine(hardcodedVideos, "Highlights", "Fortnite"),
-                        System.IO.Path.Combine(myVideos, "Highlights", "Fortnite"),
-                        System.IO.Path.Combine(localAppData, "Temp", "Highlights", "Fortnite"),
-                        System.IO.Path.Combine(localAppData, "Temp", "Highlights"),
-                        System.IO.Path.Combine(localAppData, "NVIDIA Corporation", "GeForce Experience", "Highlights"),
-                        System.IO.Path.Combine(myVideos, "Highlights"),
-                        System.IO.Path.Combine(myDocuments, "Highlights")
-                    };
-
-                    startPath = myVideos;
-                    foreach (var probe in probes)
-                    {
-                        if (System.IO.Directory.Exists(probe))
-                        {
-                            startPath = probe;
-                            break;
-                        }
-                    }
-                }
-
-                if (!string.IsNullOrEmpty(startPath) && Directory.Exists(startPath))
-                {
-                    try 
-                    {
-                        var uri = new Uri(startPath);
-                        options.SuggestedStartLocation = await topLevel.StorageProvider.TryGetFolderFromPathAsync(uri);
-                    }
-                    catch (System.Exception __ex) { RuntimeLog.Swallowed(__ex); }
-                }
-            }
-            catch (System.Exception __ex) { RuntimeLog.Swallowed(__ex); }
+            var files = await Controls.VideoBrowserWindow.PickAsync(this, Controls.VideoBrowserMode.Editor, "UploadVideoDirectory", VideoBrowserStartFolder, ActiveVideoHost?.IpcClient);
+            if (files.Length > 0) await LoadVideoIntoEditorAsync(files[0], "uploaded");
         }
-        catch (System.Exception __ex) { RuntimeLog.Swallowed(__ex); }
-
-        SetTimelinePopupsVisible(false);
-        var files = await topLevel.StorageProvider.OpenFilePickerAsync(options);
-        SetTimelinePopupsVisible(true);
-
-        if (files.Count > 0)
-        {
-            string selectedPath = files
-                .Select(f => f.Path.LocalPath)
-                .Where(File.Exists)
-                .OrderByDescending(p => { try { return File.GetLastWriteTimeUtc(p); } catch (System.Exception swallowed5)
-                {
-                    global::FreeVideoStudio.App.RuntimeLog.Swallowed(swallowed5);
-                    return DateTime.MinValue;
-                } })
-                .FirstOrDefault() ?? files[0].Path.LocalPath;
-
-            if (files.Count > 1)
-            {
-                RuntimeLog.Info("UI", $"User marked {files.Count} files; loading newest by modified time: {Path.GetFileName(selectedPath)}");
-                RuntimeLog.Debug("UI", $"Full path: {selectedPath}");
-            }
-
-            try
-            {
-                string dir = Path.GetDirectoryName(selectedPath) ?? "";
-                if (!string.IsNullOrEmpty(dir))
-                {
-                    System.Text.Json.Nodes.JsonObject state;
-                    state = new System.Text.Json.Nodes.JsonObject
-                    {
-                        ["UploadVideoDirectory"] = dir
-                    };
-                    FreeVideoStudio.Core.Ipc.SessionStateWriter.For(_paths).Enqueue(state);
-                }
-            }
-            catch (System.Exception __ex) { RuntimeLog.Swallowed(__ex); }
-
-            await LoadVideoIntoEditorAsync(selectedPath, "uploaded");
-        }
+        finally { SetTimelinePopupsVisible(true); }
     }
-
-    private static bool IsSupportedVideoPath(string path)
+    private static string VideoBrowserStartFolder()
     {
-        string ext = Path.GetExtension(path).ToLowerInvariant();
-        return ext == ".mp4" || ext == ".mkv" || ext == ".avi" || ext == ".mov";
-    }
+        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string myVideos = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
+        string myDocuments = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        string hardcodedVideos = System.IO.Path.Combine(userProfile, "Videos");
+        string[] probes = new[]
+        {
+            System.IO.Path.Combine(myVideos, "Fortnite"),
+            System.IO.Path.Combine(hardcodedVideos, "Fortnite"),
+            System.IO.Path.Combine(myVideos, "Highlights", "Fortnite"),
+            System.IO.Path.Combine(hardcodedVideos, "Highlights", "Fortnite"),
+            System.IO.Path.Combine(myVideos, "Highlights", "Fortnite"),
+            System.IO.Path.Combine(localAppData, "Temp", "Highlights", "Fortnite"),
+            System.IO.Path.Combine(localAppData, "Temp", "Highlights"),
+            System.IO.Path.Combine(localAppData, "NVIDIA Corporation", "GeForce Experience", "Highlights"),
+            System.IO.Path.Combine(myVideos, "Highlights"),
+            System.IO.Path.Combine(myDocuments, "Highlights")
+        };
 
+        return probes.FirstOrDefault(Directory.Exists) ?? myVideos;
+    }
+    private static bool IsSupportedVideoPath(string path) => Controls.VideoBrowser.Supports(path, Controls.VideoBrowserMode.Editor);
     private async Task LoadVideoIntoEditorAsync(string path, string source)
     {
         if (!IsSupportedVideoPath(path) || !File.Exists(path))
