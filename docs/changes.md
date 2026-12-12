@@ -11,6 +11,7 @@ What ENGINEERS and AI agents read: every change, in technical terms, as it happe
 
 ## Unreleased
 
+- 2026-12-12 · RELRECORD_01 · Moved the untagged, unreleased `## v2026.11.23.0836` section from CHANGELOG.md to CHANGELOG_ARCHIVE.md (with a no-tag note) so the CI Release records tag check passes again (09 DIST-RETENTION; docs only)
 - 2026-12-12 · NET11_01 / PIPEREAD_01 / ILCCRASH_01 · All 14 projects on net11.0[-windows], default C# 15; CI uses SDK 11.0.x and its AOT publish now fails on warnings like Staging. CA2024 EndOfStream loops fixed; ILC retry check tested. Strict AOT: 0 warnings, no CLR header, exe 99.2→75.2 MB (06 PROJ-AOTPOLICY, 08 COMP-CI; csproj, ci.yml, Staging.cs, ProcessWorker.cs, MergerWorker.cs)
 - 2026-12-12 · QAAUDIT_04 · Removed the unused Core QaKnownDefectFactAttribute (no Core QA known-defect tests remain); the App QaKnownDefect attributes and FVS_QA_RUN_KNOWN_DEFECTS are unchanged.
 - 2026-12-12 · RECOVERKEEPGRAN_01 / NEWERREFUSE_01 / RECOVERPIDTICKS_01 / RECOVERMARKER_01 · QA #1–#4 fixed and now always run: WriteLocked carries the known granular_session when the recovery file is in use (else skips); IsFromANewerVersion reads text schema_version; own-PID marker needs matching start ticks; ActivateSafeMode returns false if the marker cannot be written and the app keeps the snapshot (05 SYS-RECOVERY, 06 PROJ-DISK).
