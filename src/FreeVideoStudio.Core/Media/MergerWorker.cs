@@ -1362,10 +1362,9 @@ public class MergerWorker : IDisposable
         var progressTask = Task.Run(async () =>
         {
             using var reader = proc.StandardOutput;
-            while (!reader.EndOfStream)
+            string? line;
+            while ((line = await reader.ReadLineAsync()) != null)
             {
-                var line = await reader.ReadLineAsync();
-                if (line == null) break;
                 if (line.StartsWith("out_time_us="))
                 {
                     if (long.TryParse(line.AsSpan(12), out long outTimeUs))
@@ -1390,9 +1389,9 @@ public class MergerWorker : IDisposable
         var stderrTask = Task.Run(async () =>
         {
             using var reader = proc.StandardError;
-            while (!reader.EndOfStream)
+            string? line;
+            while ((line = await reader.ReadLineAsync()) != null)
             {
-                string? line = await reader.ReadLineAsync();
                 if (line != null)
                 {
                     collector.AddStderrLine(line);

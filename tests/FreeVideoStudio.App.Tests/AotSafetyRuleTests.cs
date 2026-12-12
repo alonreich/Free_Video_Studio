@@ -89,6 +89,67 @@ public sealed class AotSafetyRuleTests
         Assert.Single(versions.Distinct());
     }
 
+    private static readonly string[] SkippedFolders = ["bin", "obj", ".git", ".claude", ".dev-run", "logs", "compiled"];
+
+    private static System.Collections.Generic.IEnumerable<string> FirstPartyProjects()
+        => Directory.EnumerateFiles(RepoRoot.Path, "*.csproj", SearchOption.AllDirectories)
+            .Where(path => !Path.GetRelativePath(RepoRoot.Path, path)
+                .Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                .Any(part => SkippedFolders.Contains(part, System.StringComparer.OrdinalIgnoreCase)));
+
+    [Fact]
+    public void EveryFirstPartyProjectTargetsStableDotNet11WithTheDefaultLanguage()
+    {
+        var projects = FirstPartyProjects().ToList();
+        Assert.True(projects.Count >= 14, $"Expected the 14 first-party projects, found {projects.Count}.");
+        foreach (string project in projects)
+        {
+            var doc = XDocument.Load(project);
+            var frameworks = doc.Descendants("TargetFramework").Concat(doc.Descendants("TargetFrameworks"))
+                .SelectMany(e => e.Value.Split(';')).Select(v => v.Trim()).Where(v => v.Length > 0).ToList();
+            Assert.True(frameworks.Count > 0, $"{project} names no target framework.");
+            Assert.All(frameworks, tfm => Assert.Matches(@"^net11\.0(-windows)?$", tfm));
+            Assert.Empty(doc.Descendants("LangVersion"));
+            Assert.DoesNotContain(doc.Descendants("EnablePreviewFeatures"), e => e.Value.Trim().Equals("true", System.StringComparison.OrdinalIgnoreCase));
+        }
+        Assert.False(File.Exists(Path.Combine(RepoRoot.Path, "global.json")), "A global.json would pin builds to a different SDK than the one Bootstrap.ps1 selects.");
+    }
+
+    [Fact]
+    public void ShippedAppKeepsTheFullNativeAotReleaseConfiguration()
+    {
+        var properties = LoadAppProject().Descendants("PropertyGroup").Elements()
+            .GroupBy(e => e.Name.LocalName).ToDictionary(g => g.Key, g => g.Last().Value.Trim());
+        Assert.Equal("win-x64", properties["RuntimeIdentifier"]);
+        Assert.Equal("true", properties["SelfContained"], ignoreCase: true);
+        Assert.Equal("true", properties["PublishAot"], ignoreCase: true);
+        Assert.Equal("full", properties["TrimMode"], ignoreCase: true);
+        Assert.Equal("false", properties["IlcTrimMetadata"], ignoreCase: true);
+        Assert.Equal("false", properties["InvariantGlobalization"], ignoreCase: true);
+        Assert.Contains(LoadAppProject().Descendants("LinkerArg"), e => (string?)e.Attribute("Include") == "/DEPENDENTLOADFLAG:0x800");
+        var core = XDocument.Load(Path.Combine(RepoRoot.Path, "src", "FreeVideoStudio.Core", "FreeVideoStudio.Core.csproj"));
+        Assert.Contains(core.Descendants("IsAotCompatible"), e => e.Value.Trim().Equals("true", System.StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void ReleaseAndCiNativeAotPublishesFailOnAnyWarning()
+    {
+        string staging = File.ReadAllText(Path.Combine(RepoRoot.Path, "build", "FvsBuild", "Staging.cs"));
+        Assert.Contains("\"-p:TreatWarningsAsErrors=true\"", staging);
+        Assert.Contains("\"-p:PublishAot=true\"", staging);
+        string ci = File.ReadAllText(Path.Combine(RepoRoot.Path, ".github", "workflows", "ci.yml"));
+        var publish = Regex.Match(ci, @"dotnet publish src/FreeVideoStudio\.App/FreeVideoStudio\.App\.csproj(?<args>(?:\s+-\S+(?:\s+[^\s-]\S*)?)+)");
+        Assert.True(publish.Success, "ci.yml no longer publishes the app with NativeAOT.");
+        string args = publish.Groups["args"].Value;
+        foreach (string required in new[] { "-r win-x64", "-p:PublishAot=true", "-p:SelfContained=true", "-p:TreatWarningsAsErrors=true" })
+        {
+            Assert.Contains(required, Regex.Replace(args, @"\s+", " "));
+        }
+        var versions = Regex.Matches(ci, @"dotnet-version:\s*'([^']+)'").Select(m => m.Groups[1].Value).ToList();
+        Assert.NotEmpty(versions);
+        Assert.All(versions, v => Assert.Equal("11.0.x", v));
+    }
+
     [Fact]
     public void UnusedAvaloniaControlPackagesStayOutOfRelease()
     {

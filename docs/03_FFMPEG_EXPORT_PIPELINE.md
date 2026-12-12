@@ -386,6 +386,11 @@ With **no video loaded at all**, the size readout shows an em dash, never a zero
   `ReadLineAsync`. Both faulted unobserved and the anonymous pipe pair survived to finalization. Both
   readers are now awaited (bounded at 5 s) before the process is disposed, exactly as the main encode
   loop already did.
+* **`PIPEREAD_01` — read until `ReadLineAsync` returns null, never poll `EndOfStream`.** On .NET 11 the
+  CA2024 analyser flags `StreamReader.EndOfStream` inside async methods: it reads synchronously and can
+  block a thread-pool thread on an idle FFmpeg pipe. Every progress (`out_time_us=`) and stderr loop in
+  `ProcessWorker` and `MergerWorker` is `while ((line = await reader.ReadLineAsync(…)) != null)`, with
+  the existing cancellation check first where it had one. Same lines, same order, same end condition.
 
 ---
 

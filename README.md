@@ -3,7 +3,7 @@
 <img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=000000,FF0055,8A2BE2,000000&height=280&section=header&text=Free%20Video%20Studio&fontSize=65&fontAlignY=38&desc=GPU-Accelerated%20Gaming%20Montage%20Pipeline&descAlignY=58&descAlign=50&fontColor=ffffff&animation=fadeIn" width="100%" />
 
 <p align="center">
-  <a href="https://dotnet.microsoft.com/"><img src="https://img.shields.io/badge/.NET_9.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 9.0" /></a>
+  <a href="https://dotnet.microsoft.com/"><img src="https://img.shields.io/badge/.NET_11.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 11.0" /></a>
   <a href="https://avaloniaui.net/"><img src="https://img.shields.io/badge/Avalonia_UI-11.x-purple?style=for-the-badge&logo=avalonia&logoColor=white" alt="Avalonia UI" /></a>
   <a href="https://ffmpeg.org/"><img src="https://img.shields.io/badge/FFmpeg-GPU_Accelerated-007808?style=for-the-badge&logo=ffmpeg&logoColor=white" alt="FFmpeg Backend" /></a>
   <a href="#"><img src="https://img.shields.io/badge/Compiled-NativeAOT-000000?style=for-the-badge&logo=c&logoColor=white" alt="NativeAOT" /></a>
@@ -26,7 +26,7 @@
 
 ## 🌪️ The Vision
 
-**Free Video Studio (FVS)** is not just another wrapper around FFmpeg. It is a **production-grade video processing powerhouse** built from the ground up in **C# 13 and .NET 9**. 
+**Free Video Studio (FVS)** is not just another wrapper around FFmpeg. It is a **production-grade video processing powerhouse** built from the ground up in **C# 15 and .NET 11** (Native AOT). 
 
 By orchestrating complex FFmpeg filter graphs, custom D3D11 hardware-accelerated playback (`libmpv`), and an ultra-responsive Avalonia UI frontend, FVS abstracts hours of manual video editing into a **lightning-fast, highly optimized workflow**. 
 
@@ -97,7 +97,7 @@ FVS is built for the future of .NET. By utilizing `PublishAot=true`, the entire 
 
 ## ⚙️ Build Instructions
 
-To compile the application from source, you will need the **.NET 9 SDK** and the **Desktop Development with C++** workload installed (required for the AOT linker).
+To compile the application from source, you will need the **.NET 11 SDK** (`dev.cmd` / `dev_build.cmd` install it per user if it is missing) and Visual Studio 2022 or later with the **Desktop Development with C++** workload (required for the Native AOT linker). End users need no .NET runtime: the program is compiled ahead of time and runs on Windows 10/11 x64 with an x86-64-v2 CPU (SSE4.2 and POPCNT).
 
 ```bash
 # 1. Clone the repository

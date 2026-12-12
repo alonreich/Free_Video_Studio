@@ -75,7 +75,7 @@
     <PackageId>FreeVideoStudio</PackageId>
     <RootNamespace>FreeVideoStudio.App</RootNamespace>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net9.0-windows</TargetFramework>
+    <TargetFramework>net11.0-windows</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

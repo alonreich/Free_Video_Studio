@@ -4,7 +4,7 @@
     <AssemblyName>FreeVideoStudio.Core</AssemblyName>
     <PackageId>FreeVideoStudio.Core</PackageId>
     <RootNamespace>FreeVideoStudio.Core</RootNamespace>
-    <TargetFramework>net9.0-windows</TargetFramework>
+    <TargetFramework>net11.0-windows</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsAotCompatible>true</IsAotCompatible>

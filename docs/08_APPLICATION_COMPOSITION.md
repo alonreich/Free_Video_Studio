@@ -276,6 +276,13 @@ CI runs the sentinels on Linux first (~40s, fails fast), then builds and tests o
 then proves the NativeAOT publish links on `main` — AOT failures do not appear in `dotnet build`,
 only at publish, in the linker.
 
+`NET11_01`: every job installs the .NET 11 SDK (`actions/setup-dotnet`, `dotnet-version: '11.0.x'`),
+and the `aot-publish` step passes `-r win-x64 -p:PublishAot=true -p:SelfContained=true
+-p:TreatWarningsAsErrors=true`, the same warning policy as `Staging.Publish` (06 PROJ-AOTPOLICY). Its
+step name used to promise "no analyser warnings" without passing the flag, so a trim/AOT warning only
+printed. `AotSafetyRuleTests.ReleaseAndCiNativeAotPublishesFailOnAnyWarning` pins both commands and the
+SDK version.
+
 `CODEEXPORT_01`: the sentinel job also runs the Python source-export regression suite
 (`python -B -m unittest discover -s tests/DeveloperTools.Tests -v`). It guards coverage,
 credential filtering, encoding failures, attachment limits and preservation of previous exports;

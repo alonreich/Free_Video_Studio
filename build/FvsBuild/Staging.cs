@@ -135,7 +135,7 @@ internal static class Staging
             return false;
         }
 
-        log.Warn("[NativeAOT] ILC (the NativeAOT compiler) crashed internally - known .NET 9 race, dotnet/runtime#108743.");
+        log.Warn("[NativeAOT] ILC (the NativeAOT compiler) crashed internally - known parallel-scanner race, dotnet/runtime#108743.");
         log.Warn("[NativeAOT] Retrying this publish once with a single-threaded ILC scanner (slower, same output)...");
         return RunPublish(outputDir, buildVersion, log, singleThreadedIlc: true, out _);
     }
@@ -166,14 +166,14 @@ internal static class Staging
         }
         int exit = Cli.RunStreaming("dotnet", arguments, log, line =>
         {
-            foreach (string marker in IlcInternalCrashMarkers)
-            {
-                if (line.Contains(marker, StringComparison.Ordinal)) { crashed = true; break; }
-            }
+            if (IsIlcInternalCrash(line)) crashed = true;
         });
         ilcCrashed = crashed;
         return exit == 0;
     }
+
+    internal static bool IsIlcInternalCrash(string line)
+        => IlcInternalCrashMarkers.Any(marker => line.Contains(marker, StringComparison.Ordinal));
 
     public static bool StageDependencies(BuildLog log, string? destination = null)
     {
