@@ -119,6 +119,18 @@ jobs:
       - name: Build
         run: dotnet build FreeVideoStudio.sln -c Release --no-restore
 
+      - name: Build the projects outside the solution
+        shell: pwsh
+        run: |
+          $inSolution = @(dotnet sln FreeVideoStudio.sln list | Where-Object { $_ -match '\.csproj$' } | ForEach-Object { [IO.Path]::GetFullPath($_.Trim()) })
+          $outside = @(git ls-files '*.csproj' | ForEach-Object { [IO.Path]::GetFullPath($_) } | Where-Object { $_ -notin $inSolution })
+          if ($inSolution.Count -lt 7 -or $outside.Count -lt 7) { Write-Error "Unexpected project lists: $($inSolution.Count) in the solution, $($outside.Count) outside."; exit 1 }
+          foreach ($project in $outside) {
+            Write-Host "Building $project"
+            dotnet build $project -c Release
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
       - name: Test — Core (timeline maths, document model, undo, IPC)
         run: dotnet test tests/FreeVideoStudio.Core.Tests/FreeVideoStudio.Core.Tests.csproj -c Release --no-build --logger "trx;LogFileName=core.trx"
 
@@ -158,6 +170,13 @@ jobs:
           -p:SelfContained=true
           -p:TreatWarningsAsErrors=true
           -o ${{ runner.temp }}/aot
+
+      - name: Launch the native program (NativeSmoke)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force obj/ci-aot | Out-Null
+          Copy-Item "${{ runner.temp }}/aot/FreeVideoStudio.exe" obj/ci-aot/
+          ./tests/MediaPipelineChecks/NativeSmoke.ps1 -Executable obj/ci-aot/FreeVideoStudio.exe
 
       - name: Report payload size
         shell: pwsh

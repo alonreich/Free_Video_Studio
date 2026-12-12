@@ -151,6 +151,28 @@ public sealed class AotSafetyRuleTests
     }
 
     [Fact]
+    public void NoProjectTurnsOffNuGetVulnerabilityAuditing()
+    {
+        foreach (string project in FirstPartyProjects())
+        {
+            var doc = XDocument.Load(project);
+            Assert.DoesNotContain(doc.Descendants("NuGetAudit"), e => e.Value.Trim().Equals("false", System.StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    [Fact]
+    public void CiBuildsEveryProjectAndLaunchesTheNativeProgram()
+    {
+        string ci = File.ReadAllText(Path.Combine(RepoRoot.Path, ".github", "workflows", "ci.yml"));
+        Assert.Contains("name: Build the projects outside the solution", ci);
+        Assert.Contains("git ls-files '*.csproj'", ci);
+        Assert.Contains("dotnet sln FreeVideoStudio.sln list", ci);
+        int publish = ci.IndexOf("dotnet publish src/FreeVideoStudio.App/FreeVideoStudio.App.csproj", System.StringComparison.Ordinal);
+        int smoke = ci.IndexOf("tests/MediaPipelineChecks/NativeSmoke.ps1 -Executable", System.StringComparison.Ordinal);
+        Assert.True(publish >= 0 && smoke > publish, "CI must launch the NativeAOT program it just published.");
+    }
+
+    [Fact]
     public void InstallerRefusesCpusBelowTheDotNet11Baseline()
     {
         string iss = File.ReadAllText(Path.Combine(RepoRoot.Path, "build", "installer", "FreeVideoStudio.iss"));

@@ -8,7 +8,6 @@
     <IsPackable>false</IsPackable>
     <VSTestResultsDirectory>$(MSBuildThisFileDirectory)..\..\logs\AV_Results</VSTestResultsDirectory>
     <IsTestProject>true</IsTestProject>
-    <NuGetAudit>false</NuGetAudit>
     <NoWarn>$(NoWarn);xUnit1004</NoWarn>
   </PropertyGroup>
   <ItemGroup>

@@ -290,6 +290,18 @@ installer, upgrade path, signing story.
   itself stops with .NET's message. POPCNT has no flag; every CPU this rule drops lacks SSE4.2 as well.
   Checked on an i9-14900K with a compiled probe of the same function (SSE4.2 → allowed, AVX-512F → refused);
   `AotSafetyRuleTests.InstallerRefusesCpusBelowTheDotNet11Baseline` pins it.
+  **CPUHANG_01 — a Native AOT program on a CPU below its baseline HANGS; it does not exit (measured 2026-12-12).**
+  A build published with `IlcInstructionSet=x86-64-v4` on an i9-14900K (no AVX-512) stayed alive with no window,
+  no output and no CPU use for over 10 minutes, for `--upgrade-probe` and `read-state` alike. The normal build
+  exits at once with the same arguments. Do not count on .NET's "missing baseline instruction sets" message
+  reaching the user. Consequences: (1) the installer check above is the only clear message; (2) an in-app
+  **smart** update starts the NEW `FreeVideoStudio.exe --install --smart-update` directly (`LaunchInstaller`), so
+  the Inno check never runs; on a pre-v2 CPU that process hangs before it changes anything, the installed
+  version stays intact, and the old version will offer the update again; (3) the post-copy `--upgrade-probe` has
+  a 2-minute timeout (`RunProbeAsync`), so a hang there fails the check and rolls back rather than committing.
+  Already-shipped clients cannot learn a new manifest field, so stopping them from downloading needs a release-side
+  choice (for example, ship the first .NET 11 release as a full-installer update, which runs the Inno check).
+  This is open and needs an owner decision before the first .NET 11 public release.
   End users need no .NET runtime: the program is self-contained Native AOT (06 PROJ-AOTPOLICY).
 * **Build requirement.** Inno Setup 6.3 or newer (free): `winget install JRSoftware.InnoSetup`, or set
   `FVS_ISCC` to `ISCC.exe`. Missing → the build fails with that instruction. A build without the
