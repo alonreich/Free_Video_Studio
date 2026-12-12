@@ -2,7 +2,7 @@
 
 Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
-> Status: the application to the SignPath Foundation open-source program is being prepared. Until it is
+> Status: the application to the SignPath Foundation open-source program was submitted on 2026-12-12 and is under review. Until it is
 > accepted, releases are signed with the project's own certificate, and Windows shows "Unknown publisher".
 
 ## What is signed

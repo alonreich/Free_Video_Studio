@@ -71,6 +71,7 @@ and there is no "Run anyway" button. Your own certificate can't fix that. These 
       the SignPath certificate (SIGNPATH_01). Copies that skip it must reinstall by hand once.
    3. Apply at **https://signpath.org** (Apply / open-source program) with
       `https://github.com/alonreich/Free_Video_Studio`. Point them to `CODE_SIGNING_POLICY.md`.
+      DONE 2026-12-12: application submitted, waiting for their reply by e-mail.
    4. When accepted, SignPath gives you an organization ID, a project and an API token. Store the token
       as a GitHub Actions secret; then ask the assistant to add the GitHub Actions release build with the
       SignPath signing step (it needs those IDs).
