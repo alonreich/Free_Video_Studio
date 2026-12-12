@@ -138,6 +138,9 @@ GitHub repository:    alonreich/Free_Video_Studio (updater + meme sync; old addr
 Rebrand record:       docs/REBRAND_MIGRATION.md (old->new map, update flow, output naming)
 Previous-brand guard: tests\FreeVideoStudio.Core.Tests\RebrandTests.cs (old name allowed ONLY in
                       LegacyAppDataNames.txt and docs/REBRAND_MIGRATION.md)
+Runtime / AOT policy: every project targets net11.0[-windows] (C# 15 default, NET11_01); the shipped app is
+                      Native AOT win-x64 (06 PROJ-AOTPOLICY). Guards: tests\FreeVideoStudio.App.Tests\AotSafetyRuleTests.cs
+                      + tests\FreeVideoStudio.Core.Tests\IlcCrashRetryTests.cs (ILCCRASH_01 retry scope).
 Cleanup boundary:     .\src\FreeVideoStudio.Core\Infrastructure\SafeDirectoryCleanup.cs
                       + tests\FreeVideoStudio.Core.Tests\SafeDirectoryCleanupTests.cs (05 CLEANUPBOUND_01).
 Temp cleanup:         .\src\FreeVideoStudio.Core\Infrastructure\TempHousekeeper.cs (startup/exit junk cleanup, TEMPCLEAN_01)

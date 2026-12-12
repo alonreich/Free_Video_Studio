@@ -1636,10 +1636,9 @@ public class ProcessWorker : IDisposable
                         var progressTask = Task.Run(async () =>
                         {
                             using var reader = proc.StandardOutput;
-                            while (!reader.EndOfStream)
+                            string? line;
+                            while ((line = await reader.ReadLineAsync().ConfigureAwait(false)) != null)
                             {
-                                var line = await reader.ReadLineAsync().ConfigureAwait(false);
-                                if (line == null) break;
                                 if (line.StartsWith("out_time_us="))
                                 {
                                     if (long.TryParse(line.AsSpan(12), out long outTimeUs))
@@ -1669,10 +1668,9 @@ public class ProcessWorker : IDisposable
                         var stderrTask = Task.Run(async () =>
                         {
                             using var reader = proc.StandardError;
-                            while (!reader.EndOfStream)
+                            string? line;
+                            while ((line = await reader.ReadLineAsync().ConfigureAwait(false)) != null)
                             {
-                                string? line = await reader.ReadLineAsync().ConfigureAwait(false);
-                                if (line == null) break;
                                 collector.AddStderrLine(line);
                             }
                         });
@@ -2102,9 +2100,9 @@ public class ProcessWorker : IDisposable
                             {
                                 var q = new System.Collections.Generic.Queue<string>(400);
                                 using var reader = p.StandardError;
-                                while (!reader.EndOfStream && !cancellationToken.IsCancellationRequested)
+                                string? line;
+                                while (!cancellationToken.IsCancellationRequested && (line = await reader.ReadLineAsync(cancellationToken)) != null)
                                 {
-                                    var line = await reader.ReadLineAsync(cancellationToken);
                                     if (line != null)
                                     {
                                         q.Enqueue(line);
@@ -2331,10 +2329,9 @@ public class ProcessWorker : IDisposable
             var progressTask = Task.Run(async () =>
             {
                 using var reader = proc.StandardOutput;
-                while (!reader.EndOfStream)
+                string? line;
+                while ((line = await reader.ReadLineAsync().ConfigureAwait(false)) != null)
                 {
-                    var line = await reader.ReadLineAsync().ConfigureAwait(false);
-                    if (line == null) break;
                     if (line.StartsWith("out_time_us=") && long.TryParse(line.AsSpan(12), out long outTimeUs))
                     {
                         if (totalOutputDurationSec > 0)
@@ -2355,10 +2352,9 @@ public class ProcessWorker : IDisposable
             var stderrTask = Task.Run(async () =>
             {
                 using var reader = proc.StandardError;
-                while (!reader.EndOfStream)
+                string? line;
+                while ((line = await reader.ReadLineAsync().ConfigureAwait(false)) != null)
                 {
-                    string? line = await reader.ReadLineAsync().ConfigureAwait(false);
-                    if (line == null) break;
                     collector.AddStderrLine(line);
                 }
             });
@@ -2490,9 +2486,9 @@ public class ProcessWorker : IDisposable
 
         var lastLines = new Queue<string>(100);
         using var reader = process.StandardError;
-        while (!reader.EndOfStream && !cancellationToken.IsCancellationRequested)
+        string? line;
+        while (!cancellationToken.IsCancellationRequested && (line = await reader.ReadLineAsync(cancellationToken)) != null)
         {
-            var line = await reader.ReadLineAsync(cancellationToken);
             if (line == null) continue;
 
             lastLines.Enqueue(line);

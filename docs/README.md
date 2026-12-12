@@ -155,7 +155,7 @@ logs\
 | [`REBRAND_MIGRATION.md`](REBRAND_MIGRATION.md) | Old→new product identity and its migration. |
 
 ## 1. Mission Architecture
-Free Video Studio is a specialized, hardware-accelerated desktop video editing suite built with C# and Avalonia UI on .NET 9 (Native AOT compatible). The system transforms raw 16:9 widescreen gameplay footage into master-quality 9:16 portrait montages, mobile highlights, and social video deliverables with zero manual keyframing.
+Free Video Studio is a specialized, hardware-accelerated desktop video editing suite built with C# 15 and Avalonia UI on .NET 11, shipped as a fully Native AOT compiled, trimmed, self-contained `win-x64` program (06 [PROJ-AOTPOLICY](06_PROJECT_DOCUMENT_MODEL.md#PROJ-AOTPOLICY)). The system transforms raw 16:9 widescreen gameplay footage into master-quality 9:16 portrait montages, mobile highlights, and social video deliverables with zero manual keyframing.
 
 ### Product and repository identity
 

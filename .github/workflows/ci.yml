@@ -24,7 +24,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '9.0.x'
+          dotnet-version: '11.0.x'
 
       - name: Verify every fix sentinel still resolves
         run: dotnet run --project build/FvsVerify/FvsVerify.csproj -c Release -- "$GITHUB_WORKSPACE"
@@ -104,7 +104,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '9.0.x'
+          dotnet-version: '11.0.x'
 
       - name: Cache NuGet packages
         uses: actions/cache@v4
@@ -148,13 +148,15 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '9.0.x'
+          dotnet-version: '11.0.x'
 
       - name: Publish (AOT link must succeed with no analyser warnings)
         run: >
           dotnet publish src/FreeVideoStudio.App/FreeVideoStudio.App.csproj
           -c Release -r win-x64
           -p:PublishAot=true
+          -p:SelfContained=true
+          -p:TreatWarningsAsErrors=true
           -o ${{ runner.temp }}/aot
 
       - name: Report payload size
