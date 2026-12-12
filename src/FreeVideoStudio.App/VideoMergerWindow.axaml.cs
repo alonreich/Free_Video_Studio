@@ -599,52 +599,13 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
         var topLevel = Avalonia.Controls.TopLevel.GetTopLevel(this);
         if (topLevel == null) return;
 
-        var options = new FilePickerOpenOptions
-        {
-            Title = "Add Videos to Merger",
-            AllowMultiple = true,
-            FileTypeFilter = new[] { new FilePickerFileType("Video Files") { Patterns = new[] { "*.mp4", "*.mkv", "*.avi", "*.mov" } } }
-        };
-
-        string startPath = "";
-        try
-        {
-            var state = await new StateTransferStore(_paths).LoadAsync();
-            if (state != null && state.TryGetPropertyValue("MergerUploadDirectory", out var node) && node != null)
-            {
-                string sp = node.ToString();
-                if (System.IO.Directory.Exists(sp)) startPath = sp;
-            }
-        }
-        catch (System.Exception ex) { RuntimeLog.Swallowed(ex); }
-
-        if (string.IsNullOrEmpty(startPath) || !System.IO.Directory.Exists(startPath))
-            startPath = GetDownloadsPath();
-
-        if (!string.IsNullOrEmpty(startPath) && Directory.Exists(startPath))
-        {
-            try { options.SuggestedStartLocation = await topLevel.StorageProvider.TryGetFolderFromPathAsync(new Uri(startPath)); } catch (System.Exception ex) { RuntimeLog.Swallowed(ex); }
-        }
-
-        var files = await topLevel.StorageProvider.OpenFilePickerAsync(options);
-
-        if (files.Count > 0)
-        {
-            try
-            {
-                string? directory = System.IO.Path.GetDirectoryName(files[0].Path.LocalPath);
-                if (!string.IsNullOrWhiteSpace(directory))
-                    await new StateTransferStore(_paths).UpdatePropertiesAsync(new System.Text.Json.Nodes.JsonObject { ["MergerUploadDirectory"] = directory });
-            }
-            catch (System.Exception ex) { RuntimeLog.Swallowed(ex); }
-        }
-
+        var files = await Controls.VideoBrowserWindow.PickAsync(this, Controls.VideoBrowserMode.Merger, "MergerUploadDirectory", GetDownloadsPath, _videoHost?.IpcClient);
         int addedCount = 0;
         int skippedCount = 0;
 
         foreach (var file in files)
         {
-            string path = NormalizeVideoPath(file.Path.LocalPath);
+            string path = NormalizeVideoPath(file);
             if (!await ShouldAddVideoToQueueAsync(path))
             {
                 skippedCount++;
@@ -661,7 +622,7 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
             if (vl != null && vl.SelectedIndex < 0 && VideoQueue.Count > 0) vl.SelectedIndex = 0;
         }
 
-        string status = files.Count == 0
+        string status = files.Length == 0
             ? "No files selected."
             : skippedCount > 0
                 ? $"{addedCount} video file(s) added. {skippedCount} duplicate file(s) skipped."
@@ -1144,6 +1105,7 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
                 });
             };
 
+            using var browserPause = FreeVideoStudio.App.Controls.VideoBrowserPictures.Pause();
             await Task.Run(() => worker.RunAsync(_mergeCts.Token), _mergeCts.Token);
         }
         catch (OperationCanceledException swallowed)

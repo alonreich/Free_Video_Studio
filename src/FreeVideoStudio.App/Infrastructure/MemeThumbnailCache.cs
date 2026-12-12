@@ -144,7 +144,7 @@ public static class MemeThumbnailCache
         }
     }
 
-    private static async Task<byte[]?> RunFrameAsync(string ffmpeg, string path, string seek, CancellationToken ct, TimeSpan budget)
+    internal static async Task<byte[]?> RunFrameAsync(string ffmpeg, string path, string seek, CancellationToken ct, TimeSpan budget, int width = ThumbWidth)
     {
         var psi = new ProcessStartInfo
         {
@@ -157,7 +157,7 @@ public static class MemeThumbnailCache
         foreach (string a in new[]
                  {
                      "-hide_banner", "-loglevel", "error", "-ss", seek, "-i", path,
-                     "-frames:v", "1", "-vf", $"scale={ThumbWidth}:-2", "-f", "image2pipe", "-c:v", "png", "pipe:1"
+                     "-frames:v", "1", "-vf", $"scale={width}:-2", "-f", "image2pipe", "-c:v", "png", "pipe:1"
                  })
             psi.ArgumentList.Add(a);
 

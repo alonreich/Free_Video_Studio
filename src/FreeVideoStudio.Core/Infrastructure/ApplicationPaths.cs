@@ -57,6 +57,7 @@ public sealed class ApplicationPaths
 
     public string MergerSessionFile => Path.Combine(ProgramDataRoot, "merger_session.json");
 
+    public string VideoBrowserCacheDirectory => Path.Combine(IsProductionDefault ? TempDirectory : PreferencesDirectory, "cache", "browser");
     public string LaneCacheDirectory => Path.Combine(IsProductionDefault ? TempDirectory : PreferencesDirectory, "cache", "lanes");
 
     public string FreezeSoundCacheDirectory => Path.Combine(IsProductionDefault ? TempDirectory : PreferencesDirectory, "cache", "freeze");

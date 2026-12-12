@@ -924,88 +924,26 @@ public partial class CropToolWindow : Window, System.ComponentModel.INotifyDataE
 
     private async Task OpenVideoAsync()
     {
-        var options = new FilePickerOpenOptions
+        var files = await Controls.VideoBrowserWindow.PickAsync(this, Controls.VideoBrowserMode.Crop, "CropToolUploadDirectory", VideoBrowserStartFolder, _videoHost?.IpcClient);
+        if (files.Length > 0) await LoadVideoAsync(files[0], startPaused: false);
+    }
+    private static string VideoBrowserStartFolder()
+    {
+        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string myVideos = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
+        string myDocuments = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        string[] probes = new[]
         {
-            Title = "Open Reference Video",
-            AllowMultiple = false,
-            FileTypeFilter =
-            [
-                new FilePickerFileType("Video Files")
-                {
-                    Patterns = ["*.mp4", "*.mkv", "*.avi", "*.mov", "*.webm", "*.m4v"]
-                }
-            ]
+            System.IO.Path.Combine(localAppData, "Temp", "Highlights", "Fortnite"),
+            System.IO.Path.Combine(localAppData, "Temp", "Highlights"),
+            System.IO.Path.Combine(localAppData, "NVIDIA Corporation", "GeForce Experience", "Highlights"),
+            System.IO.Path.Combine(myVideos, "Highlights", "Fortnite"),
+            System.IO.Path.Combine(myVideos, "Fortnite"),
+            System.IO.Path.Combine(myVideos, "Highlights"),
+            System.IO.Path.Combine(myDocuments, "Highlights")
         };
 
-        var paths = FreeVideoStudio.Core.Infrastructure.ApplicationPaths.CreateDefault();
-        try
-        {
-            string? startPath = null;
-            if (System.IO.File.Exists(paths.SessionStateFile))
-            {
-                var state = FreeVideoStudio.Core.Infrastructure.AtomicJsonFile.ReadObject(paths.SessionStateFile);
-                if (state != null && state.TryGetPropertyValue("CropToolUploadDirectory", out var node) && node != null)
-                {
-                    startPath = node.ToString();
-                }
-            }
-
-            if (string.IsNullOrEmpty(startPath) || !System.IO.Directory.Exists(startPath))
-            {
-                string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                string myVideos = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
-                string myDocuments = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-                string[] probes = new[]
-                {
-                    System.IO.Path.Combine(localAppData, "Temp", "Highlights", "Fortnite"),
-                    System.IO.Path.Combine(localAppData, "Temp", "Highlights"),
-                    System.IO.Path.Combine(localAppData, "NVIDIA Corporation", "GeForce Experience", "Highlights"),
-                    System.IO.Path.Combine(myVideos, "Highlights", "Fortnite"),
-                    System.IO.Path.Combine(myVideos, "Fortnite"),
-                    System.IO.Path.Combine(myVideos, "Highlights"),
-                    System.IO.Path.Combine(myDocuments, "Highlights")
-                };
-
-                startPath = myVideos;
-                foreach (var probe in probes)
-                {
-                    if (System.IO.Directory.Exists(probe))
-                    {
-                        startPath = probe;
-                        break;
-                    }
-                }
-            }
-
-            if (!string.IsNullOrEmpty(startPath) && Directory.Exists(startPath))
-            {
-                options.SuggestedStartLocation = await StorageProvider.TryGetFolderFromPathAsync(new Uri(startPath));
-            }
-        }
-        catch (Exception ex) { RuntimeLog.Info("CROP", $"Could not read suggested start location: {ex.Message}"); }
-
-        IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(options);
-
-        if (files.Count == 0)
-        {
-            return;
-        }
-
-        try
-        {
-            string? directory = System.IO.Path.GetDirectoryName(files[0].Path.LocalPath);
-            if (!string.IsNullOrWhiteSpace(directory))
-            {
-                await new StateTransferStore(paths)
-                    .UpdatePropertiesAsync(new System.Text.Json.Nodes.JsonObject
-                    {
-                        ["CropToolUploadDirectory"] = directory
-                    });
-            }
-        }
-        catch (Exception ex) { RuntimeLog.Info("CROP", $"Could not save upload directory preference: {ex.Message}"); }
-
-        await LoadVideoAsync(files[0].Path.LocalPath, startPaused: false);
+        return probes.FirstOrDefault(Directory.Exists) ?? myVideos;
     }
     private async Task LoadVideoAsync(string path, bool startPaused)
     {

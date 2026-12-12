@@ -10,15 +10,16 @@ What people who use Free Video Studio read: plain-English notes about what chang
 
 ## Upcoming
 
+- **Preview Before Opening:** See a picture while a video opens in the editor, merger or crop tool. Turn on preview sound, pin folders, resize columns and drag to select clips. Delete moves one local video to the Recycle Bin immediately and asks first for several.
+
 - **See How Far The AI Has Got:** Every AI job shows a big progress bar with the current step and the time left. AI buttons carry a small computer icon. Pick the AI inside AI ZOOM and AI CAPTIONS. Plans show no extra charge. Magic Wand, music and post ideas reuse earlier answers and say what to do when they fail.
 
 - **Use Your Own AI Plan:** Pick Claude, ChatGPT or Google for the app, or add another Claude account. When a limit is reached, see when it resets and continue with another AI from the last finished part. You can retry a Merger kill scan. The development app opens again.
 
 - **Projects Keep Everything:** Saved projects remember your cover frame, fade choice and sound track, and keep your edits safer when closing, undoing, relinking a moved video or when another program has a file open. A newer project never opens its older backup, and a failed crash restore keeps your last session.
 
-- **Sounds Like Any Other Player:** Videos recorded in mono now play and export at their real level instead of 3 dB quieter, surround videos sound the same in the preview and the file, and the Windows Volume Mixer and headset keys can lower the app again.
+- **Sound And Compatibility:** Choose game sound or microphone for multi-track videos and keep it in projects, previews, loudness matching and exports. Mono and surround levels match, Windows volume controls work again and the installer warns about unsupported processors from before 2009.
 
-- **Choose The Sound Track:** If a video has more than one sound track, like game sound and your microphone, the app asks which one to use. The preview, the loudness matching and the export all use your choice, and your project remembers it. PCs older than about 2009 are no longer supported; the installer says so.
 
 - **Same Sound Everywhere:** Meme sound in previews is as loud as in the export, and each meme keeps its Music continues or stops choice. The Speed Editor and Voice-Over Studio use your Video volume, merger freeze sounds match each clip, a muted preview stays silent, and Apply waits for the last voice take.
 
@@ -27,14 +28,13 @@ What people who use Free Video Studio read: plain-English notes about what chang
 
 - **New Sound Effects:** Click sounds are evened out and follow the main volume. New sounds for undo, redo, snapping, starting an export, dropping a video and warnings. Pick a style in Settings, Sound & Music, and press play to hear each one. Sounds come back on their own when you plug in a speaker.
 
-- **Gentler Quality Dial In The Merger:** QUALITY now lowers the file size step by step (95% really makes a file about 95% the size), and its label tells you how the result compares with your own videos, like "Looks the same" or "Softer".
 
 - **Clearer Buttons, Fewer Questions:** PROCESS is now EXPORT, also in the File menu. Tools end with APPLY or BACK TO EDITOR and open without asking. The Speed Editor asks before X throws away changes; Merger Clear All can be undone. Choices say plainly what they do. Updates are tested first, then show what is new.
 - **Easier To Read Messages And Zoom Choice:** Messages are solid cards with an icon and a colour that says what happened, stay at least 3 seconds near the top, and use plain words. The zoom style box is bigger and readable in Light theme: Snap or Glide, with a preview when you point at one.
 
 - **Merger And Music Fixes:** After two or more videos, a green MERGE VIDEOS button with the count sits on its own line. The Merger shows them at once and draws game overlay boxes in the right places. In Add Music, pressing Play before your part of the song no longer freezes the picture.
 
-- **Your Own Title On Merged Videos:** The Video Merger has a new NEW CANVAS TEXT switch. Turn it on to remove the old text at the top of every tall video, and type your own text to put there instead, or leave it empty for a clean top.
+- **Merger Titles And Quality:** NEW CANVAS TEXT replaces the old text at the top of tall videos with your own title or a blank strip. QUALITY lowers file size step by step (95% aims for 95% of the size) and describes how the result compares with your videos.
 
 - **AI Captions Tell The Story:** AI COMMENTARY sees the whole edit, including joined clips. It can wait for a quiet gap during a Fortnite escape or decision. Pick a video type and style, then review each line. The AI now knows where a line can fit. If none fits, the app says why and what to try.
 

@@ -7,6 +7,8 @@ Session lifecycle:    MainWindow.Project.cs, VideoMergerWindow.Session.cs, Servi
                       MainWindow.Recovery.cs / MainWindow.Restore.cs; tests NewVideoCleanTests.cs
                       (NEWVIDEOGUARD_01, DONECLEAN_01, RECOVERYFULL_01, NEWVIDEOCLEAN_01).
                       Spec: docs/05 SYS-RECOVERY, docs/06 NEWVIDEOGUARD_01, docs/08 COMP-ROOT.
+Video import browser: see [CUSTOM_FILE_DIALOG.md](../CUSTOM_FILE_DIALOG.md) for migration history, preferences and preview behavior. VideoBrowserWindow.Table, .Places, .Actions and VideoBrowserShell implement the table, local pins and file commands.  `App/Controls/VideoBrowser*.cs` serves the editor, merger and crop tool. Tests live in `VideoBrowserTests.cs`, `VideoBrowserResilienceTests.cs`, `DesktopPreviewSmoke/VideoBrowserSmoke.cs` and `DesktopPreviewSmoke/VideoBrowserStress.cs` (desktop switches `--video-browser` and optional `--soak`). MpvVideoView owns browser GPU teardown under VIDEOBROWSER_04. VideoBrowserPictures uses a bounded JPEG cache, VideoBrowserWindow.Audio controls local preview sound and VideoBrowserPictureTests covers gestures and cache behavior.
+
 
 GPU preview texture lifetime: `MpvVideoView.cs` and `PreviewShutdownTests.cs` cover live texture rebuilds ([GPU presentation](04_UI_UX_AVALONIA_SPEC.md#UI-GPUPRESENT2)).
 

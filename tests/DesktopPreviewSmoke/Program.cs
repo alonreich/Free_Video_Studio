@@ -25,7 +25,7 @@ internal static class Program
         Root = Directory.GetCurrentDirectory();
         if (!File.Exists(Path.Combine(Root, "FreeVideoStudio.sln"))) throw new InvalidOperationException("Run from repository root.");
         using var outputLease = TestArtifactDirectory.Begin(Root,
-            args.Contains("--ai-captions") ? "AiCaptionsDesktop" : args.Contains("--speed-editor") ? "SpeedEditorDesktop" : args.Contains("--merger-music") ? "MergerMusicDesktop" : !args.Contains("--merger") ? "DesktopPreview" : args.Contains("--silent-middle") ? "MergerSilentDesktop" : "MergerDesktop",
+            args.Contains("--video-browser") ? "VideoBrowserDesktop" : args.Contains("--ai-captions") ? "AiCaptionsDesktop" : args.Contains("--speed-editor") ? "SpeedEditorDesktop" : args.Contains("--merger-music") ? "MergerMusicDesktop" : !args.Contains("--merger") ? "DesktopPreview" : args.Contains("--silent-middle") ? "MergerSilentDesktop" : "MergerDesktop",
             out Work);
         Environment.SetEnvironmentVariable(ApplicationPaths.ProgramDataRootOverrideEnvironmentVariable, Path.Combine(Work, "state"));
         Environment.SetEnvironmentVariable("FVS_DEV_LOG_DIR", Directory.CreateDirectory(Path.Combine(Work, "logs")).FullName);
@@ -75,7 +75,10 @@ internal static class Program
             if (!process.WaitForExit(30000)) { process.Kill(true); throw new TimeoutException("Desktop fixture generation timed out."); }
             if (process.ExitCode != 0) throw new InvalidOperationException(errors.GetAwaiter().GetResult());
         }
-        using var watchdog = new Timer(_ => { Console.Error.WriteLine("FAIL: desktop preview exceeded 60 seconds."); Environment.Exit(1); }, null, 60000, Timeout.Infinite);
+        int seconds = args.Contains("--video-browser") ? 120 : 60;
+        using var watchdog = new Timer(_ => { Console.Error.WriteLine($"FAIL: desktop preview exceeded {seconds} seconds."); Environment.Exit(1); }, null, seconds * 1000, Timeout.Infinite);
+        if (args.Contains("--video-browser"))
+            return AppBuilder.Configure<VideoBrowserSmoke>().UsePlatformDetect().WithInterFont().StartWithClassicDesktopLifetime(args);
         return AppBuilder.Configure<SmokeApp>().UsePlatformDetect().WithInterFont()
             .StartWithClassicDesktopLifetime(args);
     }

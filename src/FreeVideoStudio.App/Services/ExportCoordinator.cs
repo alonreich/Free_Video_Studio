@@ -111,6 +111,7 @@ public sealed class ExportCoordinator : IExportCoordinator
 
         try
         {
+            using var browserPause = FreeVideoStudio.App.Controls.VideoBrowserPictures.Pause();
             outcome = await request.Runner.RunAsync(cts.Token);
         }
         catch (OperationCanceledException oce)

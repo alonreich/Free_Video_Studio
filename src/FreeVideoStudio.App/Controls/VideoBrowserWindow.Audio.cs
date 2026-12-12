@@ -1,0 +1,100 @@
+using System;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using FreeVideoStudio.App.Infrastructure;
+using FreeVideoStudio.Core.Abstractions;
+using FreeVideoStudio.Core.Media;
+namespace FreeVideoStudio.App.Controls;
+internal sealed partial class VideoBrowserWindow
+{
+    private bool _muted = true;
+    private readonly FluidVolumeSlider _level = new()
+    {
+        Minimum = 0, Maximum = 100, Value = 60, Orientation = Orientation.Vertical, Width = 57,
+        Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), Opacity = 0, IsVisible = false
+    };
+    private readonly DispatcherTimer _fade = new();
+    private async Task<bool> ApplyBrowserAudioAsync(MpvIpcClient player)
+    {
+        if (!(await player.SetPropertyDoubleAsync("volume", _level.Value)).Succeeded) return false;
+        return (await player.SetPropertyAsync("mute", _muted ? "yes" : "no")).Succeeded;
+    }
+    private Grid BuildAudio()
+    {
+        var rail = new Grid { Width = 57, RowDefinitions = new("*,Auto"), Background = Brushes.Transparent,
+            HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0,4,2,5) };
+        var icon = new Avalonia.Controls.Shapes.Path
+        {
+            Fill = Brushes.Transparent, StrokeThickness = 1.5, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round,
+            Width = 20, Height = 20, Stretch = Stretch.Uniform, IsHitTestVisible = false
+        };
+        icon.Bind(Avalonia.Controls.Shapes.Shape.StrokeProperty, icon.GetResourceObservable("AppSurfaceBrush"));
+        var speaker = new Button { Content = icon, Name = "BrowserSpeaker", HorizontalContentAlignment = HorizontalAlignment.Center };
+        Compact(speaker);
+        speaker.Width = 36;
+        speaker.Height = 36;
+        speaker.CornerRadius = new CornerRadius(18);
+        speaker.HorizontalAlignment = HorizontalAlignment.Center;
+        speaker.Bind(BackgroundProperty, speaker.GetResourceObservable("AppInfoBrush"));
+        _level.Bind(ForegroundProperty, _level.GetResourceObservable("AppInfoBrush"));
+        Avalonia.Automation.AutomationProperties.SetName(_level, "Preview volume");
+        void Paint()
+        {
+            icon.Data = _muted || _level.Value == 0 ? MasterVolumeUi.SpeakerMuted : MasterVolumeUi.SpeakerOn;
+            string action = _muted ? "Unmute preview" : "Mute preview";
+            Avalonia.Automation.AutomationProperties.SetName(speaker, action);
+            ToolTip.SetTip(speaker, action);
+        }
+        var idle = new System.Diagnostics.Stopwatch();
+        void Reveal()
+        {
+            if (_closing || _closed) return;
+            _level.IsVisible = true;
+            _level.Opacity = 1;
+            idle.Restart();
+            _fade.Stop();
+            if (rail.IsPointerOver || _level.IsInteracting) return;
+            _fade.Interval = TimeSpan.FromSeconds(3);
+            _fade.Start();
+        }
+        _fade.Tick += (_, _) =>
+        {
+            if (rail.IsPointerOver || _level.IsInteracting) { Reveal(); return; }
+            _fade.Interval = TimeSpan.FromMilliseconds(40);
+            _level.Opacity = Math.Clamp((5 - idle.Elapsed.TotalSeconds) / 2, 0, 1);
+            if (_level.Opacity <= 0)
+            {
+                _level.IsVisible = false;
+                _fade.Stop();
+            }
+        };
+        rail.PointerEntered += (_, _) => Reveal();
+        rail.PointerExited += (_, _) => Reveal();
+        _level.PointerCaptureLost += (_, _) => Reveal();
+        _level.ValueChanged += (_, _) =>
+        {
+            Paint();
+            Reveal();
+            if (_video.IpcClient is { } player && !_closing && !_closed)
+                player.SetPropertyDoubleAsync("volume", _level.Value).Forget();
+        };
+        speaker.Click += async (_, _) =>
+        {
+            _muted = !_muted;
+            if (!_muted && _level.Value == 0) _level.Value = 60;
+            Paint();
+            Reveal();
+            if (_video.IpcClient is { } player && !(await player.SetPropertyAsync("mute", _muted ? "yes" : "no")).Succeeded)
+                _previewMessage.Text = "Could not change the preview sound.";
+        };
+        Paint();
+        Place(rail, _level, 0);
+        Place(rail, speaker, 0, 1);
+        return rail;
+    }
+}

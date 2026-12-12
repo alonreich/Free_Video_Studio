@@ -1,0 +1,203 @@
+using System;
+using System.Linq;
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
+using FreeVideoStudio.Core.Infrastructure;
+namespace FreeVideoStudio.App.Controls;
+internal sealed partial class VideoBrowserWindow
+{
+    private static readonly int[] DisplayOrder = [0, 2, 1, 3];
+    private static readonly string[] Labels = ["NAME", "DATE MODIFIED", "SIZE", "DATE CREATED"];
+    private readonly int[] _widths = [340, 166, 90, 166];
+    private int _visible = 15;
+    private int _dateFormat;
+    private static void Compact(Button button)
+    {
+        button.MinWidth = 0;
+        button.MinHeight = 0;
+        button.Height = 30;
+        button.Padding = new Thickness(6, 2);
+        button.FontSize = 13;
+        button.FontWeight = FontWeight.Normal;
+        button.Background = Brushes.Transparent;
+        button.BorderThickness = new Thickness(0);
+        button.HorizontalAlignment = HorizontalAlignment.Stretch;
+        button.VerticalContentAlignment = VerticalAlignment.Center;
+        button.Bind(ForegroundProperty, button.GetResourceObservable("AppTextPrimaryBrush"));
+    }
+    private readonly TranslateTransform _scroll = new();
+    private static void IconButton(Button button, string name, string data, bool red = false)
+    {
+        ToolTip.SetTip(button, name);
+        Avalonia.Automation.AutomationProperties.SetName(button, name);
+        button.Content = Glyph(data, red);
+        button.HorizontalContentAlignment = HorizontalAlignment.Center;
+        button.VerticalContentAlignment = VerticalAlignment.Center;
+        Compact(button);
+    }
+    private static PathIcon Glyph(string data, bool red = false)
+    {
+        var icon = new PathIcon { Data = Geometry.Parse(data), Width = red ? 20 : 16, Height = red ? 18 : 16 };
+        icon.Bind(ForegroundProperty, icon.GetResourceObservable(red ? "AppDangerBrush" : "AppTextPrimaryBrush"));
+        return icon;
+    }
+    private void InstallTable(Grid center)
+    {
+        var style = new Style(selector => selector.OfType<ListBoxItem>());
+        style.Setters.Add(new Setter(ListBoxItem.PaddingProperty, new Thickness(0)));
+        style.Setters.Add(new Setter(MarginProperty, new Thickness(0)));
+        style.Setters.Add(new Setter(HorizontalAlignmentProperty, HorizontalAlignment.Left));
+        style.Setters.Add(new Setter(ListBoxItem.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
+        _files.Styles.Add(style);
+        ScrollViewer.SetHorizontalScrollBarVisibility(_files, ScrollBarVisibility.Auto);
+        _headers.HorizontalAlignment = HorizontalAlignment.Left;
+        _headers.RenderTransform = _scroll;
+        var clip = new Canvas { ClipToBounds = true, Height = 32 };
+        clip.Children.Add(_headers);
+        Place(center, clip, 0, 1);
+        _files.Loaded += (_, _) =>
+        {
+            var scroll = _files.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+            if (scroll != null) scroll.ScrollChanged += (_, _) => _scroll.X = -scroll.Offset.X;
+        };
+        RebuildHeaders();
+    }
+    private Button ColumnMenu()
+    {
+        var menu = new StackPanel { Spacing = 5 };
+        var columns = new Button { Content = "Columns & dates", Flyout = new Flyout { Content = menu } };
+        Compact(columns);
+        columns.HorizontalContentAlignment = HorizontalAlignment.Right;
+        foreach (int id in DisplayOrder)
+        {
+            int bit = 1 << id;
+            var check = new CheckBox { Content = Labels[id], IsChecked = (_visible & bit) != 0 };
+            check.Click += async (_, _) =>
+            {
+                if (_visible == bit) { check.IsChecked = true; return; }
+                _visible ^= bit;
+                if ((_visible & (1 << _sort)) == 0)
+                {
+                    _sort = DisplayOrder.First(value => (_visible & (1 << value)) != 0);
+                    _descending = false;
+                }
+                RebuildHeaders();
+                await RefreshListAsync();
+            };
+            menu.Children.Add(check);
+        }
+        var dates = new ComboBox { ItemsSource = new[] { "DD/MM/YYYY", "MM/DD/YYYY", "DD/MMMM/YYYY" }, SelectedIndex = _dateFormat };
+        dates.SelectionChanged += async (_, _) =>
+        {
+            _dateFormat = Math.Clamp(dates.SelectedIndex, 0, 2);
+            await RefreshListAsync();
+        };
+        menu.Children.Add(dates);
+        return columns;
+    }
+    private void RebuildHeaders()
+    {
+        _headers.Children.Clear();
+        _headers.ColumnDefinitions.Clear();
+        foreach (int id in DisplayOrder.Where(id => (_visible & (1 << id)) != 0))
+        {
+            var column = new ColumnDefinition(_widths[id], GridUnitType.Pixel);
+            int index = _headers.ColumnDefinitions.Count;
+            _headers.ColumnDefinitions.Add(column);
+            string arrow = _sort == id ? (_descending ? " ▼" : " ▲") : "";
+            var button = ActionButton(Labels[id] + arrow, async () =>
+            {
+                _descending = _sort == id ? !_descending : id != 0;
+                _sort = id;
+                RebuildHeaders();
+                await RefreshListAsync();
+            });
+            button.HorizontalAlignment = HorizontalAlignment.Stretch;
+            button.HorizontalContentAlignment = HorizontalAlignment.Center;
+            Compact(button);
+            button.FontWeight = FontWeight.SemiBold;
+            button.Height = 32;
+            button.Padding = new Thickness(4);
+            Place(_headers, button, index);
+            var grip = new Thumb { Width = 10, HorizontalAlignment = HorizontalAlignment.Right, Cursor = new Cursor(StandardCursorType.SizeWestEast) };
+            grip.Template = new Avalonia.Controls.Templates.FuncControlTemplate<Thumb>((_, _) =>
+            {
+                var rule = new Border { BorderThickness = new Thickness(0,0,2,0), Background = Brushes.Transparent };
+                rule.Bind(Border.BorderBrushProperty, rule.GetResourceObservable("AppBorderBrush"));
+                return rule;
+            });
+            double start = 0;
+            grip.DragStarted += (_, _) => start = column.ActualWidth;
+            grip.DragDelta += (_, e) =>
+            {
+                _widths[id] = Math.Clamp((int)(start + e.Vector.X), 78, 1400);
+                column.Width = new GridLength(_widths[id]);
+            };
+            Place(_headers, grip, index);
+        }
+    }
+    internal static string FormatDate(DateTime value, int format) =>
+        value.ToLocalTime().ToString(format switch { 1 => "MM/dd/yyyy", 2 => "dd/MMMM/yyyy", _ => "dd/MM/yyyy" }, CultureInfo.InvariantCulture);
+    private Grid BuildRow(VideoBrowserEntry item)
+    {
+        var row = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
+        foreach (int id in DisplayOrder.Where(id => (_visible & (1 << id)) != 0))
+        {
+            int index = row.ColumnDefinitions.Count;
+            var column = new ColumnDefinition();
+            column.Bind(ColumnDefinition.WidthProperty, _headers.ColumnDefinitions[index].GetObservable(ColumnDefinition.WidthProperty));
+            row.ColumnDefinitions.Add(column);
+            string text = id switch
+            {
+                0 => item.Folder ? "▸ " + item.Name : item.Name,
+                2 => item.Folder ? "" : $"{item.Size / 1048576d:N1} MB",
+                _ => FormatDate(id == 1 ? item.Modified : item.Created, _dateFormat)
+            };
+            var cell = new Border
+            {
+                BorderThickness = new Thickness(0,0,1,1), Padding = new Thickness(7,7),
+                Child = new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }
+            };
+            cell.Bind(Border.BorderBrushProperty, cell.GetResourceObservable("AppTableHairlineBrush"));
+            Place(row, cell, index);
+        }
+        ToolTip.SetTip(row, item.Name);
+        return row;
+    }
+    private void RestoreLayout()
+    {
+        int[] values = UiStateStore.ReadText(LayoutFile).Split(',').Select(value => int.TryParse(value, out var n) ? n : 0).ToArray();
+        if (values.Length is not (5 or 9))
+        {
+            Opened += (_, _) =>
+            {
+                var display = Screens.ScreenFromWindow(this);
+                if (display == null) return;
+                double scale = Math.Clamp(display.Bounds.Width / display.Scaling / 1920, 0.75, 4);
+                _widths[0] = (int)Math.Round(340 * scale);
+                _body.ColumnDefinitions[3].Width = new(Math.Clamp(460 * scale, 200, Math.Max(200, Bounds.Width * 0.4)));
+                _headers.ColumnDefinitions[0].Width = new(_widths[0]);
+            };
+            return;
+        }
+        _sort = Math.Clamp(values[0], 0, 3);
+        _descending = values[1] == 1;
+        _widths[1] = Math.Clamp(values[2], 78, 1400);
+        _widths[2] = Math.Clamp(values[3], 78, 1400);
+        _body.ColumnDefinitions[3].Width = new(Math.Clamp(values[4], 160, 4000));
+        if (values.Length == 5) return;
+        _widths[0] = Math.Clamp(values[5], 78, 1400);
+        _widths[3] = Math.Clamp(values[6], 78, 1400);
+        _visible = Math.Clamp(values[7], 1, 15);
+        _dateFormat = Math.Clamp(values[8], 0, 2);
+    }
+    private void SaveLayout() => UiStateStore.WriteText(LayoutFile, string.Join(",", _sort, _descending ? 1 : 0,
+        _widths[1], _widths[2], (int)_body.ColumnDefinitions[3].ActualWidth, _widths[0], _widths[3], _visible, _dateFormat));
+}
