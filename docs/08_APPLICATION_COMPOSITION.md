@@ -2,7 +2,7 @@
 
 ## Code Mini-Map: Bound Source Files & Symbols
 
-> **⚠ CO-GOVERNED rows are bound by EVERY spec listed on them.** Reading only this one is not compliance (`SPEC_GOVERNANCE.md` §2).
+> **⚠ CO-GOVERNED rows are bound by EVERY spec listed on them.** Reading only this one is not compliance (`README.md` §0.1 Stop-and-Read).
 
 | Source File Path | Key Classes, Records & Controls | Core Bound Methods, Properties & Symbols | Subsystem Domain Role |
 | :--- | :--- | :--- | :--- |
@@ -183,7 +183,7 @@ plumbing change does not happen. The vocabulary was right and the route was miss
   | `ZoompanFilterIsNeverEmitted` | Invariant #4 | **clean — 0** |
   | `UnexplainedEmptyCatchBlocksDoNotIncrease` | `FAULTTIER_01` | ratchet, baseline **33** |
   | `EveryCatchBlockReportsSomewhere` | `FAULTTIER_02` | ratchet, baseline **7** (seven reporting-path files exempt by name; injected `IFaultSink` `.Recoverable/.Degraded/.Fatal(` calls count as reporting) |
-  | Repeated source-header presence rule | `SPEC_GOVERNANCE.md` §4 | Retired by SPECROUTING_02; domain maps and fix sentinels remain required. |
+  | Repeated source-header presence rule | `README.md` §0.1 Spec routing | Retired by SPECROUTING_02; domain maps and fix sentinels remain required. |
   | `BlockingWaitsOnAsyncCodeDoNotIncrease` | `ASYNCUI_01` | ratchet, baseline **5** |
   | `AsyncVoidMethodsDoNotIncrease` | `ASYNCUI_02` | ratchet, baseline **20** (was 24; PREVIEWGEN_01 / GPUINTEROPGEN_01) |
   | `BackgroundTasksAreNeverDiscardedUnobserved` | `FORGET_01` | **clean — 0** raw `_ = …Async(` discards |

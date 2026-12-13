@@ -18,12 +18,18 @@
 > a dirty, unpushed or unreviewed release. There is no `PUBLISH` prompt any more: running `build.cmd` publishes
 > (RELNOPROMPT_01, owner decision 2026-11-22). The gate protects the release; it is not by itself permission to run it.
 
-* **Stop-and-Read:** never inspect or edit code without first reading and citing its mapped specification
-  in `docs/` ([`SPEC_GOVERNANCE.md`](SPEC_GOVERNANCE.md) §1–§2). Files marked `⚠` are co-governed: read every spec they name.
-* **Proof-of-Read:** open every edit proposal with the three-line header of `SPEC_GOVERNANCE.md` §3 (cite the
-  stable `{#ANCHOR}`, never a section number).
-* **Spec routing:** maintain domain mini-maps and `INDEX.md`; repeated source headers are not required
-  (`SPEC_GOVERNANCE.md` §4, SPECROUTING_02).
+* **Stop-and-Read:** never inspect, generate or edit code (`.cs`, `.axaml`, `.cmd`, `.ps1`) without first reading
+  and citing its mapped specification in `docs/` (grep [`INDEX.md`](INDEX.md) §1). A file marked `⚠` (CO-GOVERNED) is
+  bound by EVERY spec it names: reading one is not compliance.
+* **Domain boundary:** when a task crosses into another domain (for example an export fix that needs
+  `OutputTimeline.cs`, audio filters, Avalonia styles or recovery files), stop and read that domain's spec before
+  touching it. No remembered or assumed defaults.
+* **Proof-of-Read:** open every code edit proposal with this header (cite the stable `{#ANCHOR}`, never a section number):
+  `[SPEC VERIFIED]: docs/NN_<SPEC>.md#<ANCHOR>` · `[INVARIANT QUOTED]: <exact rule or threshold from that spec>` ·
+  `[SCOPE CLAMP]: <the exact method, type or file changed, and nothing else>`.
+* **Spec routing (SPECROUTING_02, owner decision 2026-11-01):** keep the domain mini-maps and `INDEX.md` current;
+  production files carry no `[SPEC CONTRACT]` headers. Engineering tags (`ABC_01`) route requirements: they live in
+  `build/sentinels.txt` (`TAG=path#Symbol`) and `docs/CODE_NOTES_*.md`, never as text in a `.cs` file.
 * **No comments in code (NOCOMMENTS_01–04, user decisions 2026-11-13/15/16/22):** code files, tests and the data lists `build/sentinels.txt` / `build/revoked-signers.txt` carry no comments and no extra blank lines; documentation is never touched. Explanations go in the owning spec; removed text is in `docs/CODE_NOTES_*.md` (grep-only). Scope, kept-line exceptions, the `TAG=path#Symbol` sentinel form, split fake test keys and the remover `.\developer_tools\Find_and_Remove_Comments.cmd`: [`05` SYS-VERIFYTOOL](05_SYSTEM_LIFECYCLE_STORAGE.md#SYS-VERIFYTOOL).
 * **All developer tools live in `developer_tools/` (DEVTOOLS_01, user decision 2026-11-16):** every developer-only script, console app or helper (never shipped) goes in `developer_tools/` — one file per script, or one sub-folder per C# project (`developer_tools/<Name>/<Name>.csproj`). There is no `tools/` folder; do not create one or put tools anywhere else. The comment and blank-line remover is run by `developer_tools/Find_and_Remove_Comments.cmd`, which starts `developer_tools/CommentRemover/CommentRemover.csproj` (a launcher may sit next to its project under a different name, so tab completion finds the launcher first). The list of tools is in [`REPO_MAP.md`](REPO_MAP.md).
 * **Land the sentinel with the fix:** a guarded fix adds its `TAG=path` (tag in non-comment code) or `TAG=path#Symbol` line to `build/sentinels.txt` in the
@@ -149,7 +155,6 @@ logs\
 
 | Document | Read it when |
 | :--- | :--- |
-| [`SPEC_GOVERNANCE.md`](SPEC_GOVERNANCE.md) | Before any code inspection or change: the zero-leakage contract. |
 | [`INDEX.md`](INDEX.md) | You know a file, symbol, constant or tag and need its spec (grep it; never read it whole). |
 | [`REPO_MAP.md`](REPO_MAP.md) | You need where a component, tool, test suite or asset folder lives. |
 | [`01_TIMELINE_COORDINATE_MATH.md`](01_TIMELINE_COORDINATE_MATH.md) … [`10_AI_FEATURES.md`](10_AI_FEATURES.md) | The domain specs (§3 routes you to one). |

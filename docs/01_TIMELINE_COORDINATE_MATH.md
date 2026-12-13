@@ -2,7 +2,7 @@
 
 ## Code Mini-Map: Bound Source Files & Symbols
 
-> **⚠ CO-GOVERNED rows are bound by EVERY spec listed on them.** Reading only this one is not compliance (`SPEC_GOVERNANCE.md` §2).
+> **⚠ CO-GOVERNED rows are bound by EVERY spec listed on them.** Reading only this one is not compliance (`README.md` §0.1 Stop-and-Read).
 | Source File Path | Key Classes, Records & Controls | Core Bound Methods, Properties & Symbols | Subsystem Domain Role |
 | :--- | :--- | :--- | :--- |
 | `src/FreeVideoStudio.Core/Media/CaptionModel.cs`; App `Services/CommentaryEditorial.cs` | `CaptionLine`, `EditorialContext` | `LimitVoiceToLine`, `FindSlot` | Finished-clock voice boundary and recovery placement, co-governed by 02, 04, 06 and 10. |

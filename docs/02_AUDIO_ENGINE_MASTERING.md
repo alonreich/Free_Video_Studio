@@ -2,7 +2,7 @@
 
 ## Code Mini-Map: Bound Source Files & Symbols
 
-> **⚠ CO-GOVERNED rows are bound by EVERY spec listed on them.** Reading only this one is not compliance (`SPEC_GOVERNANCE.md` §2).
+> **⚠ CO-GOVERNED rows are bound by EVERY spec listed on them.** Reading only this one is not compliance (`README.md` §0.1 Stop-and-Read).
 | Source File Path | Key Classes, Records & Controls | Core Bound Methods, Properties & Symbols | Subsystem Domain Role |
 | :--- | :--- | :--- | :--- |
 | `src/FreeVideoStudio.Core/LocalAi/Voice/Narration.cs`, `NarrationBuilder.cs`, App `Services/CommentaryEditorial.cs` | `NarrationSlot`, `NarrationBuilder`, `CommentaryEditorial` | `BudgetSec`, `Build`, `FindSlot` | VOICEGAP_01 / AIRECOVERYGAP_01, measured speech inside the editorial window. Co-governed by 01 TL-CAPTIONS and 10 SYS-LOCALVOICE / SYS-AIEDITORIAL. |
