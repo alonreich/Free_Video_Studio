@@ -65,7 +65,7 @@
             <Button Name="FinishButton"
                     Grid.Row="5"
                     Classes="Success"
-                    Content="Finish"
+                    Content="FINISH"
                     HorizontalAlignment="Center"
                     MinWidth="120"
                     IsVisible="False"

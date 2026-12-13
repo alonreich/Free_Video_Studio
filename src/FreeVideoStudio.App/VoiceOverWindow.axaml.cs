@@ -739,7 +739,7 @@ public partial class VoiceOverWindow : Window
     private void CacheControls()
     {
         _videoHost = this.FindControl<MpvVideoView>("VideoHost");
-        _audioFidelity ??= Infrastructure.WindowFidelityBadge.Start(this, "Voice-over Studio", () => _videoHost, VoiceStudioFidelityInputs);
+        _audioFidelity ??= Infrastructure.WindowFidelityBadge.Start(this, "Voice Over Studio", () => _videoHost, VoiceStudioFidelityInputs);
         WirePreviewDetach();
         _micRecordButton = this.FindControl<Button>("MicRecordButton");
         _pauseResumeButton = this.FindControl<Button>("RecordPauseButton");
@@ -820,7 +820,7 @@ public partial class VoiceOverWindow : Window
                     {
                         var confirm = new FreeVideoStudio.App.Controls.ConfirmDialogWindow();
                         confirm.SetTitle("Delete Take");
-                        confirm.SetMessage("Delete this voice-over take?\nThe recording is removed from disk and cannot be undone.");
+                        confirm.SetMessage("Delete this voice over take?\nThe recording is removed from disk and cannot be undone.");
                         confirm.SetButtonText("YES, DELETE", "CANCEL");
                         await confirm.ShowDialog(this);
                         if (!confirm.Result) return;
@@ -849,13 +849,13 @@ public partial class VoiceOverWindow : Window
         var devices = VoiceRecorder.GetInputDeviceNames();
         RuntimeLog.Info("VoiceOver",
             devices.Count == 0
-                ? "Voice-over window opened. No microphone input devices were found."
-                : $"Voice-over window opened. {devices.Count} microphone input device(s): {string.Join(" | ", devices)}");
+                ? "Voice over window opened. No microphone input devices were found."
+                : $"Voice over window opened. {devices.Count} microphone input device(s): {string.Join(" | ", devices)}");
         _micDeviceComboBox.ItemsSource = devices;
         _micDeviceComboBox.IsEnabled = devices.Count > 0;
         _micDeviceComboBox.SelectedIndex = devices.Count > 0 ? 0 : -1;
         ToolTip.SetTip(_micDeviceComboBox, devices.Count > 0
-            ? "Choose which microphone records the voiceover"
+            ? "Choose which microphone records the voice over"
             : "No microphone input device detected");
 
         _micDeviceComboBox.SelectionChanged += (_, _) => StartMicMonitor();

@@ -41,7 +41,7 @@ internal sealed partial class VideoBrowserWindow
         var icon = Glyph(drive ? "M3 3H19L22 13V19H0V13Z M2 14V17H20V14Z M15 15H18V16H15Z" : FolderGeometry);
         icon.Bind(ForegroundProperty, icon.GetResourceObservable("AppInfoBrush"));
         Place(content, icon, 0);
-        Place(content, new TextBlock { Text = name, FontSize = 13, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }, 1);
+        Place(content, new TextBlock { Text = name, FontSize = FreeVideoStudio.App.Infrastructure.ThemeManager.ScaledFontSize(13), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }, 1);
         link.Content = content;
         ToolTip.SetTip(link, path);
         return link;

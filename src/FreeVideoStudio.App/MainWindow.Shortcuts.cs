@@ -430,6 +430,18 @@ public partial class MainWindow
             Controls.ParticleBurstCanvas.BurstPreset.MarkerDrop);
     }
 
+    internal const string ShortcutTipTag = "SHORTCUTTIP_01";
+
+    internal static readonly System.Collections.Generic.Dictionary<string, string> TransportTips = new()
+    {
+        ["PlayPauseButton"] = "Play or pause the video.",
+        ["MarkStartButton"] = "Cut out everything before this point. The final video will start exactly here.",
+        ["MarkEndButton"] = "Cut out everything after this point. The final video will end exactly here.",
+    };
+
+    internal static string WithShortcut(string tip, Avalonia.Input.Key key)
+        => $"{tip} Shortcut: {Services.KeyboardShortcutService.PrettyKey(key)}";
+
     private void RefreshTransportKeyBindings()
     {
         var kb = SettingsManager.Instance.KeyBinds;
@@ -443,6 +455,7 @@ public partial class MainWindow
             var btn = this.FindControl<Button>(name);
             if (btn == null) return;
             btn.Command = command;
+            if (TransportTips.TryGetValue(name, out var tip)) ToolTip.SetTip(btn, WithShortcut(tip, key));
             btn.KeyBindings.Clear();
             btn.KeyBindings.Add(new Avalonia.Input.KeyBinding
             {

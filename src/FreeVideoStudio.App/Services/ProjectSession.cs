@@ -124,15 +124,28 @@ public sealed class ProjectSession
         catch (Exception ex) { RuntimeLog.Swallowed(ex); return Array.Empty<RecentProject>(); }
     }
 
-    public void BeginHistory()
+    internal (long Session, long Edit) Revision => (_sessionGeneration, _editGeneration);
+    internal bool CanRecordEdit => !_applying && _history != null;
+    private void ResetHistory()
     {
         _sessionGeneration++;
         CurrentPath = null;
         _dirty = false;
+        _history = null;
+        _probedSource = null;
         _savedDocument = null;
         _exportedDocument = null;
         _unknownFields = null;
         _createdUtc = null;
+    }
+    internal void EndHistory()
+    {
+        ResetHistory();
+        Raise();
+    }
+    public void BeginHistory()
+    {
+        ResetHistory();
         _history = new UndoStack<ProjectDocument>(Capture());
         _history.Changed += (_, _) => Raise();
         Raise();
@@ -219,7 +232,7 @@ public sealed class ProjectSession
 
     private async Task<bool> SaveCoreAsync()
     {
-        if (string.IsNullOrWhiteSpace(CurrentPath)) return await SaveAsCoreAsync();
+        if (string.IsNullOrWhiteSpace(_viewModel.LoadedVideoPath) || string.IsNullOrWhiteSpace(CurrentPath)) return await SaveAsCoreAsync();
         return await WriteToAsync(CurrentPath!, announce: true);
     }
 
@@ -227,7 +240,7 @@ public sealed class ProjectSession
 
     private async Task<bool> SaveAsCoreAsync()
     {
-        if (!_viewModel.HasLoadedVideo)
+        if (string.IsNullOrWhiteSpace(_viewModel.LoadedVideoPath))
         {
             _notifier.Notify("Load a video before saving a project.", NoticeKind.Warning);
             return false;
@@ -311,7 +324,7 @@ public sealed class ProjectSession
             if (located is not null)
             {
                 SourceClip old = document.Source;
-                document = document with { Source = SourceClip.Probe(located, old.DurationMs, old.Width, old.Height, old.Fps) };
+                document = document with { Source = RefreshSource(old, located) };
                 relinked = true;
                 _notifier.Notify($"Linked the project to {Path.GetFileName(located)}. Save to keep the new location.", NoticeKind.Info);
             }
@@ -501,6 +514,9 @@ public sealed class ProjectSession
 
         _sessionGeneration++;
         _probedSource = (document.Source.FilePath, document.Source.SizeBytes, document.Source.ModifiedUtcSeconds);
+        _viewModel.LoadedVideoPath = document.Source.FilePath;
+        _viewModel.Timeline.LoadedVideoDurationMs = document.Source.DurationMs;
+        FreeVideoStudio.Core.Media.AudioTrackChoice.Set(document.Source.FilePath, document.Source.AudioTrack);
         _unknownFields = document.UnknownFields;
         _createdUtc = document.CreatedUtc;
         Apply(document);
@@ -846,6 +862,8 @@ public sealed class ProjectSession
             _readLiveMaskFast,
             fallback: null);
 
+    private static SourceClip RefreshSource(SourceClip source, string path) =>
+        SourceClip.Probe(path, source.DurationMs, source.Width, source.Height, source.Fps) with { AudioTrack = source.AudioTrack };
     private async Task<bool> WriteToAsync(string? path, bool announce, string? closeVideo = null)
     {
         ProjectDocument document = Capture();
@@ -879,7 +897,7 @@ public sealed class ProjectSession
                 SourceClip source = document.Source;
                 ProjectDocument refreshed = document with
                 {
-                    Source = SourceClip.Probe(source.FilePath, source.DurationMs, source.Width, source.Height, source.Fps),
+                    Source = RefreshSource(source, source.FilePath),
                     Mask = _hasFastMask ? document.Mask : ReadLiveMaskSafely(),
                 };
                 ProjectIoResult result = SaveSnapshot(refreshed, target);

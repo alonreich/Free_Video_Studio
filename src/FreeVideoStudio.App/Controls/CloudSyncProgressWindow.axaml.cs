@@ -64,7 +64,7 @@ public partial class CloudSyncProgressWindow : Window
                 catch (Exception ex)
                 {
                     RuntimeLog.Fail("CloudSync", ex);
-                    result = (0, $"The download stopped unexpectedly: {ex.Message}");
+                    result = (0, $"The download stopped. {Infrastructure.UserFacingError.Describe(ex)}");
                 }
                 finally
                 {

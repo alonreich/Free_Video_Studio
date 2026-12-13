@@ -32,6 +32,7 @@ public partial class MainWindow
         var services = Infrastructure.AppServices.Current;
 
         ShowMusicButtonState(_viewModel.IsMusicActive);
+        ShowGranularButtonState(document.Segments.Count > 0 || document.FreezeTimeMs >= 0);
         Services.ToolNavigator.RestoreMergeQueue(document.Merge);
         ApplyVoiceOverState(_viewModel.VoiceOverResult, isRestore: true);
 
@@ -223,7 +224,7 @@ public partial class MainWindow
     {
         if (string.IsNullOrWhiteSpace(_loadedVideoPath)) return true;
         if (_replaceVideoPromptOpen) return false;
-        if (_exportedCleanSinceLastEdit || !HasUnsavedWork()) return true;
+        if (_exportedCleanSinceLastEdit) return true;
 
         _replaceVideoPromptOpen = true;
         try

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -790,7 +790,7 @@ public partial class GranularSpeedEditorWindow
     internal const string PcAiFlavor = "PC AI on your graphics card";
 
     internal static string LocalAiFailureAdvice(bool packHealthy) => packHealthy
-        ? "The PC AI files are fine, so there is nothing to reinstall. Try again; if it keeps failing, restart Free Video Studio (this resets the graphics card), or pick Cloud AI Model for this block."
+        ? "The PC AI files are fine, so there is nothing to reinstall. Try again; if it keeps failing, restart Free Video Studio (this resets the graphics card), or pick Online AI for this block."
         : "Open Settings › AI › PC AI. Reinstall it there if it is offered, or press Remove to follow targets with online AI instead.";
 
     private bool TryResolveAiSource(SpeedSegment seg, out AiSource source, out string? refusal)
@@ -1871,7 +1871,7 @@ public partial class GranularSpeedEditorWindow
             if (AiAccountFix.KindFor(ex.Kind) != AiFixKind.None)
                 retryAfterFix = await AiAccountFix.OfferAsync(this, ex, AiUsage.SubjectDiscovery);
             else
-                await ErrorReporter.ShowAsync(this, AiProviderErrorTitle(ex.Vendor, ex.Kind), $"{ex.Message}\n\n{usage.PlainSummary()}" + usage.ReferenceSuffix, safeDetail, $"{u}\n{a}");
+                await ErrorReporter.ShowAsync(this, AiProviderErrorTitle(ex.Vendor, ex.Kind), $"{Infrastructure.UserFacingError.Describe(ex)}\n\n{usage.PlainSummary()}" + usage.ReferenceSuffix, safeDetail, $"{u}\n{a}");
         }
         catch (FreeVideoStudio.Core.LocalAi.OrtException ex)
         {
@@ -1964,11 +1964,11 @@ public partial class GranularSpeedEditorWindow
                 RuntimeLog.Info("AiTracking", $"Cloud discovery transient failure ({ex.Kind}: {ex.Message}). mode={mode}");
                 if (overlay != null) overlay.IsVisible = false;
 
+                string unreachable = OnlineAiUnreachableMessage(discoverySession.VendorName, ex);
                 if (!AiSetup.PcTrackingReady)
                 {
-                    bool retry = await ConfirmDialogWindow.AskAsync(this,
-                        $"{discoverySession.VendorName} could not be reached right now:\n{ex.Message}\n\nTry again?",
-                        "Cloud AI Unavailable", "Retry online", "Cancel");
+                    bool retry = await ConfirmDialogWindow.AskAsync(this, unreachable + "\n\nTry again?",
+                        OnlineAiUnreachableTitle, "RETRY", "CANCEL");
                     if (retry) continue;
                     return null;
                 }
@@ -1977,17 +1977,16 @@ public partial class GranularSpeedEditorWindow
                 {
                     var onlineChoice = await ConfirmDialogWindow.AskThreeWayAsync(
                         this,
-                        "Cloud Subject Discovery Failed",
-                        $"{discoverySession.VendorName} is unavailable right now:\n{ex.Message}\n\n" +
-                        "'Online only' mode does not switch silently to local tracking. Retry online discovery, switch AI mode to 'Both (PC + online)', or cancel?",
-                        "Retry online",
-                        "Switch to Both (PC + online)",
-                        "Cancel");
+                        OnlineAiUnreachableTitle,
+                        unreachable + $"\n\nTry again, or use the free AI on this PC? That switches AI to \"{AiSetup.DisplayName(AiMode.Hybrid)}\".",
+                        "RETRY",
+                        "USE THIS PC (FREE)",
+                        "CANCEL");
                     if (onlineChoice == ConfirmDialogWindow.ConfirmDialogResult.Yes) continue;
                     if (onlineChoice == ConfirmDialogWindow.ConfirmDialogResult.Alt)
                     {
-                        await SettingsManager.UpdateOrReportAsync(s => s.AiMode = AiMode.Hybrid, "Switching AI to \"Both\"");
-                        string reason = $"Switched to Both mode; scanning 3 frames on this PC after {discoverySession.VendorName} could not be reached.";
+                        await SettingsManager.UpdateOrReportAsync(s => s.AiMode = AiMode.Hybrid, $"Switching AI to \"{AiSetup.DisplayName(AiMode.Hybrid)}\"");
+                        string reason = $"Switched AI to {AiSetup.DisplayName(AiMode.Hybrid)}; scanning 3 frames on this PC after {discoverySession.VendorName} could not be reached.";
                         onHybridLocalFallback(reason);
                         if (overlay != null) overlay.IsVisible = true;
                         var localRes = await LocalTrackingService.DiscoverLocalSubjectsAsync(
@@ -1999,16 +1998,15 @@ public partial class GranularSpeedEditorWindow
 
                 var hybridChoice = await ConfirmDialogWindow.AskThreeWayAsync(
                     this,
-                    "Cloud Discovery Unavailable",
-                    $"{discoverySession.VendorName} could not be reached right now:\n{ex.Message}\n\n" +
-                    "Scan 3 frames locally on this PC (100% free, zero cloud calls) instead, retry online, or cancel?",
-                    "Scan on this PC (free)",
-                    "Retry online",
-                    "Cancel");
-                if (hybridChoice == ConfirmDialogWindow.ConfirmDialogResult.Alt) continue;
-                if (hybridChoice != ConfirmDialogWindow.ConfirmDialogResult.Yes) return null;
+                    OnlineAiUnreachableTitle,
+                    unreachable + "\n\nTry again, or let the free AI on this PC look at 3 frames instead? Nothing is sent online.",
+                    "RETRY",
+                    "USE THIS PC (FREE)",
+                    "CANCEL");
+                if (hybridChoice == ConfirmDialogWindow.ConfirmDialogResult.Yes) continue;
+                if (hybridChoice != ConfirmDialogWindow.ConfirmDialogResult.Alt) return null;
 
-                string fbReason = $"{discoverySession.VendorName} was temporarily unavailable ({ex.Message}); using 100% Free Local PC suggestions instead.";
+                string fbReason = $"{discoverySession.VendorName} could not be reached, so the free AI on this PC made the suggestions.";
                 onHybridLocalFallback(fbReason);
                 if (overlay != null) overlay.IsVisible = true;
                 var fallbackRes = await LocalTrackingService.DiscoverLocalSubjectsAsync(
@@ -2017,6 +2015,12 @@ public partial class GranularSpeedEditorWindow
             }
         }
     }
+
+    internal const string OnlineAiUnreachableTag = "AIUNREACHONE_01";
+    internal const string OnlineAiUnreachableTitle = "Online AI not reachable";
+
+    internal static string OnlineAiUnreachableMessage(string vendorName, Exception ex)
+        => $"{vendorName} could not be reached. {Infrastructure.UserFacingError.Describe(ex)}";
 
     private async Task RunMultiBlockAiZoomAsync(IReadOnlyCollection<int>? preferredIndices = null)
     {

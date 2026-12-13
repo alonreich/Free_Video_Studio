@@ -130,8 +130,10 @@ public sealed class UxAudit2Tests
         Assert.True(body > 0 && guard > body && guard < reset, "NEWVIDEOGUARD_01 — the question must come before the edits are cleared.");
 
         string project = Src("MainWindow.Project.cs");
-        Assert.Contains("if (_exportedCleanSinceLastEdit || !HasUnsavedWork()) return true;", project);
-        Assert.Contains("ConfirmDiscardAsync(\"open another video\")", project);
+        string replace = project[project.IndexOf("private async Task<bool> ConfirmReplaceLoadedVideoAsync(", StringComparison.Ordinal)..];
+        Assert.Contains("if (_exportedCleanSinceLastEdit) return true;", replace);
+        Assert.DoesNotContain("!HasUnsavedWork()", replace);
+        Assert.Contains("ConfirmDiscardAsync(\"open another video\")", replace);
     }
 
     [Fact]

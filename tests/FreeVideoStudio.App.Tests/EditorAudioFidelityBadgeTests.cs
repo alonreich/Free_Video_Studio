@@ -21,7 +21,7 @@ public sealed class EditorAudioFidelityBadgeTests
 
     [Theory]
     [InlineData("GranularSpeedEditorWindow.axaml.cs", "\"Speed Editor\", () => _videoHost, SpeedEditorFidelityInputs)")]
-    [InlineData("VoiceOverWindow.axaml.cs", "\"Voice-over Studio\", () => _videoHost, VoiceStudioFidelityInputs)")]
+    [InlineData("VoiceOverWindow.axaml.cs", "\"Voice Over Studio\", () => _videoHost, VoiceStudioFidelityInputs)")]
     [InlineData("VideoMergerWindow.Preview.cs", "\"Video Merger\", () => _videoHost, MergerFidelityInputs)")]
     public void EveryEditorWithLivePlayers_ShowsTheBadge(string file, string start)
         => Assert.Contains("Infrastructure.WindowFidelityBadge.Start(this, " + start, Read("FreeVideoStudio.App", file));

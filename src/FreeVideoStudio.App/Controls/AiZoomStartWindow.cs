@@ -43,8 +43,8 @@ public sealed class AiZoomStartWindow : Window
 {
     public const string FixTag = "AIZOOMSTART_01";
     public const string FreeLine = "Free. Nothing is sent online.";
-    public const string CloudTrackerHeading = "Cloud AI Model";
-    public const string LocalSelectHeading = "Local AI Model (100% Free)";
+    public const string CloudTrackerHeading = "Online AI";
+    public const string LocalSelectHeading = "PC AI (free)";
 
     internal const string WhatTag = "AIZOOMWHAT_01";
 
@@ -242,7 +242,7 @@ public static class AiZoomModels
 
     public const int CloudOnly = 2;
 
-    public static readonly string[] Labels = { "Both: Local AI Model and Cloud AI Model", "Local AI Model only (100% Free)", "Cloud AI Model only" };
+    public static readonly string[] Labels = { "Both: PC AI and online AI", "PC AI only (free)", "Online AI only" };
 
     public static int Normalize(int choice) => choice is LocalOnly or CloudOnly ? choice : Both;
 

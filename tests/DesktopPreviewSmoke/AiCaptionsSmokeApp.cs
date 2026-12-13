@@ -199,8 +199,8 @@ internal sealed class AiCaptionsSmokeApp : AvaloniaApp
                 foreach (string part in hasNot) Require(!message.Contains(part, StringComparison.Ordinal), $"{picture}: the message wrongly says \"{part}\".");
                 string cause = dialog.FindControl<Border>("DetailContainer") is { IsVisible: true } ? dialog.FindControl<SelectableTextBlock>("DetailText")?.Text ?? "" : "";
                 Require(!cause.Contains("Allowance", StringComparison.Ordinal), $"{picture}: the allowance is shown as the root cause.");
-                Press(FindButton(dialog, "OKAY"));
-                await WaitForAsync(() => Windows(desktop).Contains(dialog) ? null : desktop, 5000, $"{picture}: OKAY did not close the message.");
+                Press(FindButton(dialog, "OK"));
+                await WaitForAsync(() => Windows(desktop).Contains(dialog) ? null : desktop, 5000, $"{picture}: OK did not close the message.");
                 Require(ReferenceEquals(Applied(), mine), $"{picture}: the existing captions were changed.");
                 var button = editor.GetVisualDescendants().OfType<Button>().First(b => b.Name == "AiCommentaryBtn");
                 await WaitForAsync(() => button.IsEffectivelyEnabled ? button : null, 5000, $"{picture}: the AI captions button stayed disabled.");

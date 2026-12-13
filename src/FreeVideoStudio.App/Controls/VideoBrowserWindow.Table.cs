@@ -24,9 +24,9 @@ internal sealed partial class VideoBrowserWindow
     {
         button.MinWidth = 0;
         button.MinHeight = 0;
-        button.Height = 30;
+        button.Height = FreeVideoStudio.App.Infrastructure.ThemeManager.ScaledFontSize(30);
         button.Padding = new Thickness(6, 2);
-        button.FontSize = 13;
+        button.FontSize = FreeVideoStudio.App.Infrastructure.ThemeManager.ScaledFontSize(13);
         button.FontWeight = FontWeight.Normal;
         button.Background = Brushes.Transparent;
         button.BorderThickness = new Thickness(0);
@@ -227,7 +227,7 @@ internal sealed partial class VideoBrowserWindow
         }
         if (tag.Length > 0)
         {
-            var badge = new TextBlock { Text = tag, FontSize = 12, Margin = new Thickness(6,0,0,0), VerticalAlignment = VerticalAlignment.Center };
+            var badge = new TextBlock { Text = tag, FontSize = FreeVideoStudio.App.Infrastructure.ThemeManager.ScaledFontSize(12), Margin = new Thickness(6,0,0,0), VerticalAlignment = VerticalAlignment.Center };
             badge.Bind(TextBlock.ForegroundProperty, badge.GetResourceObservable("AppTextMutedBrush"));
             DockPanel.SetDock(badge, Dock.Right);
             cell.Children.Add(badge);

@@ -227,6 +227,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
 
         _projectSession.StateChanged += (_, _) => RefreshProjectTitle();
         _projectSession.HistoryStepped += undo => { if (undo) UiSoundEffect.PlayUndo(); else UiSoundEffect.PlayRedo(); };
+        _projectSession.HistoryStepped += _ => SaveRecoveryState(isUserEdit: false);
         _projectSession.DocumentApplied += (_, document) => OnProjectDocumentApplied(document);
         _projectSession.ProjectVideoChanged += (_, path) => ShowProjectVideoAsync(path).Forget();
 
@@ -537,8 +538,10 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
         finally { SetTimelinePopupsVisible(true); }
     }
     private static bool IsSupportedVideoPath(string path) => Controls.VideoBrowser.Supports(path, Controls.VideoBrowserMode.Editor);
+    private bool _loadingVideo;
     private async Task LoadVideoIntoEditorAsync(string path, string source)
     {
+        if (_loadingVideo) return;
         if (!IsSupportedVideoPath(path) || !File.Exists(path))
         {
             ShowTacticalFeedback("Choose an MP4, MKV, AVI or MOV file.", Controls.NoticeKind.Warning);
@@ -552,8 +555,6 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
         RuntimeLog.Debug("UI", $"Full path: {path}");
         ShowTacticalFeedback("Loading video…");
 
-        ClearLiveZoomCrop();
-
         var videoHost = _videoHost;
         if (videoHost?.IpcClient == null)
         {
@@ -562,25 +563,38 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
             return;
         }
 
+        var ipc = videoHost.IpcClient;
+        string previousPath = _loadedVideoPath;
+        double previousDuration = ipc.Duration, position = ipc.CurrentTime;
+        bool paused = ipc.IsPaused;
+        var revision = _projectSession?.Revision;
+        _loadingVideo = true;
+        try
+        {
+            var load = await ipc.LoadFileAsync(path);
+            bool ready = load.Succeeded && await WaitForVideoMetadataAsync(previousDuration);
+            if (!ready || revision != _projectSession?.Revision)
+            {
+                if (_loadedVideoPath == previousPath && !string.IsNullOrWhiteSpace(previousPath))
+                {
+                    await ipc.LoadFileAsync(previousPath, position);
+                    if (paused) await ipc.SetPropertyAsync("pause", "yes");
+                }
+                ShowTacticalFeedback(ready ? "Your edits changed while the video was loading. Open it again when you are ready."
+                    : "The video preview could not load.", Controls.NoticeKind.Error);
+                UiSoundEffect.PlayWarning();
+                return;
+            }
+        }
+        finally { _loadingVideo = false; }
+        ClearLiveZoomCrop();
         _loadedVideoPath = path;
         _isTimelineDrawn = false;
         SaveUploadDirectory(path);
         ResetEditingStateForNewVideo();
         FreeVideoStudio.Core.Media.AudioTrackChoice.Set(path, null);
-
-        double previousDuration = videoHost.IpcClient.Duration;
         videoHost.IsVisible = true;
-        await videoHost.IpcClient.LoadFileAsync(path);
-        await videoHost.IpcClient.SetPropertyAsync("pause", "no");
-
-        if (!await WaitForVideoMetadataAsync(previousDuration))
-        {
-            ShowTacticalFeedback("The video preview could not load.", Controls.NoticeKind.Error);
-            UiSoundEffect.PlayWarning();
-            return;
-        }
-
-        _loadedVideoDurationMs = videoHost.IpcClient.Duration * 1000.0;
+        _loadedVideoDurationMs = ipc.Duration * 1000.0;
         _viewModel.Timeline.LoadedVideoDurationMs = _loadedVideoDurationMs;
         BeginWholeVideoFilmstrip();
         ApplyDefaults();
@@ -777,6 +791,8 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
 
     private void ResetEditingStateForNewVideo()
     {
+        _projectSession?.EndHistory();
+        _overlayGestureTimer?.Stop();
         _loadedVideoDurationMs = 0;
         _viewModel.Timeline.LoadedVideoDurationMs = 0;
         ClearOverlayTextForNextVideo("a different video was loaded");
@@ -815,12 +831,13 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
 
     private async Task<bool> WaitForVideoMetadataAsync(double previousDuration)
     {
-        if (ActiveVideoHost?.IpcClient == null) return false;
+        if (ActiveVideoHost?.IpcClient is not { } ipc) return false;
 
         for (int i = 0; i < 30; i++)
         {
-            double duration = ActiveVideoHost.IpcClient.Duration;
-            if (duration > 0 && (previousDuration <= 0 || Math.Abs(duration - previousDuration) > 0.01 || i >= 10))
+            if (ActiveVideoHost?.IpcClient != ipc) return false;
+            double duration = ipc.Duration;
+            if (ipc.IsMediaReady && duration > 0 && (previousDuration <= 0 || Math.Abs(duration - previousDuration) > 0.01 || i >= 10))
             {
                 return true;
             }
@@ -828,7 +845,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
             await Task.Delay(100);
         }
 
-        return ActiveVideoHost.IpcClient.Duration > 0;
+        return ActiveVideoHost?.IpcClient == ipc && ipc.IsMediaReady && ipc.Duration > 0;
     }
 
     private void ApplyDefaults()
@@ -1816,9 +1833,14 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
 
     private void SetGranularButtonActive(bool active)
     {
+        ShowGranularButtonState(active);
+        SaveRecoveryState(label: "granular speed edits");
+    }
+    private void ShowGranularButtonState(bool active)
+    {
+        _isGranularSpeedActive = active;
         var btn = GranularButtonCtl;
         if (btn == null) return;
-        _isGranularSpeedActive = active;
         if (active)
         {
             btn.Classes.Remove("Primary");
@@ -1855,8 +1877,6 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
                 ? "You have speed changes. Press EDIT SPEEDS to change or remove them."
                 : null);
         }
-
-        SaveRecoveryState(label: "granular speed edits");
     }
 
     private void SetMusicButtonActive(bool active)
@@ -1965,7 +1985,7 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
                 btn.Classes.Remove("VoiceOverEntry");
                 btn.Classes.Remove("Danger");
                 if (!btn.Classes.Contains("Primary")) btn.Classes.Add("Primary");
-                ToolTip.SetTip(btn, hasWav ? "Edit or remove the current voiceover" : "Record your own voice over the video");
+                ToolTip.SetTip(btn, hasWav ? "Edit or remove the current voice over" : "Record your own voice over the video");
             }
             if (text != null) text.Text = hasWav ? "EDIT VOICE OVER" : "VOICE OVER";
 
@@ -2027,24 +2047,25 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
         RefreshVoiceTimingReviewBadge();
     }
 
-    private Avalonia.Threading.DispatcherTimer? _recoveryDebounceTimer;
-
-    private void ScheduleRecoveryStateSave()
+    private Avalonia.Threading.DispatcherTimer? _overlayGestureTimer;
+    private void RecordOverlayTextEdit()
     {
-        if (_recoveryDebounceTimer == null)
+        if (_isRestoring || _projectSession?.CanRecordEdit != true) return;
+        SaveRecoveryState(label: "overlay text", gestureKey: "overlay-text");
+        if (_overlayGestureTimer == null)
         {
-            _recoveryDebounceTimer = new Avalonia.Threading.DispatcherTimer
+            _overlayGestureTimer = new Avalonia.Threading.DispatcherTimer
             {
                 Interval = TimeSpan.FromMilliseconds(600)
             };
-            _recoveryDebounceTimer.Tick += (s, e) =>
+            _overlayGestureTimer.Tick += (s, e) =>
             {
-                _recoveryDebounceTimer!.Stop();
-                SaveRecoveryState();
+                _overlayGestureTimer!.Stop();
+                EndProjectGesture();
             };
         }
-        _recoveryDebounceTimer.Stop();
-        _recoveryDebounceTimer.Start();
+        _overlayGestureTimer.Stop();
+        _overlayGestureTimer.Start();
     }
 
     internal const string ToolSwitchNoAskTag = "TOOLSWITCHNOASK_01";

@@ -492,7 +492,7 @@
                                     </Border>
                                     <Border Classes="Card">
                                         <StackPanel Spacing="6" IsEnabled="{Binding Vm.AiKillTrackerReady}">
-                                            <CheckBox Name="AiEliminationTrackerCheckBox" FontWeight="SemiBold" Content="Mark my kills on the timeline"
+                                            <CheckBox Name="AiEliminationTrackerCheckBox" FontWeight="SemiBold" Content="AI Kill Tracker"
                                                       IsChecked="{Binding Vm.AiEliminationTrackerEnabled, Mode=TwoWay}"
                                                       ToolTip.Tip="Puts a red ✕ above the timeline at each of your kills. Click a ✕ to jump there.&#x0a;Sends a few still pictures per video to your AI. With a paid key, a scan estimated under about 5 cents starts by itself."/>
                                         </StackPanel>
@@ -547,10 +547,10 @@
                                                 <TextBlock FontWeight="SemiBold" Text="AI ZOOM uses"/>
                                                 <ComboBox Name="AiZoomModelsCombo" MinWidth="300" HorizontalAlignment="Left" SelectedIndex="{Binding Vm.AiZoomModelIndex, Mode=TwoWay}"
                                                           AutomationProperties.Name="Which AI ZOOM models to offer"
-                                                          ToolTip.Tip="Pick one and AI ZOOM in the Speed Editor only offers that one, so you skip the choice.&#x0a;Local AI Model runs on your graphics card for free. Cloud AI Model sends pictures to your online AI.">
-                                                    <ComboBoxItem Content="Both: Local AI Model and Cloud AI Model"/>
-                                                    <ComboBoxItem Content="Local AI Model only (100% Free)"/>
-                                                    <ComboBoxItem Content="Cloud AI Model only"/>
+                                                          ToolTip.Tip="Pick one and AI ZOOM in the Speed Editor only offers that one, so you skip the choice.&#x0a;PC AI runs on your graphics card for free. Online AI sends pictures to your AI account.">
+                                                    <ComboBoxItem Content="Both: PC AI and online AI"/>
+                                                    <ComboBoxItem Content="PC AI only (free)"/>
+                                                    <ComboBoxItem Content="Online AI only"/>
                                                 </ComboBox>
                                                 <TextBlock Classes="Hint" TextWrapping="Wrap" Text="Choose one and the other is hidden in AI ZOOM. If the one you chose cannot run on this PC, both are shown."/>
                                             </StackPanel>

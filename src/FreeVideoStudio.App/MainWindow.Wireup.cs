@@ -678,7 +678,11 @@ public partial class MainWindow
         if (enableFadeCb != null) enableFadeCb.IsCheckedChanged += (s, e) => SaveRecoveryState(label: "toggle fade");
 
         var portraitTextInput = PortraitTextInputCtl;
-        if (portraitTextInput != null) portraitTextInput.TextChanged += (s, e) => { UpdatePortraitOverlay(); ScheduleRecoveryStateSave(); };
+        if (portraitTextInput != null) portraitTextInput.TextChanged += (s, e) => UpdatePortraitOverlay();
+        _viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(_viewModel.OverlayText)) RecordOverlayTextEdit();
+        };
 
         InstallQuickRemoveMenus();
         UpdateTooltips();

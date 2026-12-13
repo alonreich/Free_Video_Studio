@@ -58,7 +58,7 @@ public partial class VoiceOverWindow
         UpdateTransportState();
         UpdateApplyState();
 
-        RuntimeLog.Info("VoiceOver", "[Stage: ApplyStart] VOAPPLY_01 — Applying voiceover session...");
+        RuntimeLog.Info("VoiceOver", "[Stage: ApplyStart] VOAPPLY_01 — Applying voice over session...");
 
         try
         {
@@ -242,13 +242,13 @@ public partial class VoiceOverWindow
                     }
                     catch (Exception ex)
                     {
-                        RuntimeLog.Fail("VoiceOver", $"Voiceover take {i + 1} could not be persisted. {ex.Message}");
+                        RuntimeLog.Fail("VoiceOver", $"Voice over take {i + 1} could not be persisted. {ex.Message}");
                         foreach (var path in newlyCreatedFiles)
                         {
                             TryDeleteFile(path);
                         }
                         Result = null;
-                        UpdateApplyState($"Voiceover take {i + 1} could not be saved: {Infrastructure.UserFacingError.Describe(ex)} Your recordings are kept; try again.");
+                        UpdateApplyState($"Voice over take {i + 1} could not be saved: {Infrastructure.UserFacingError.Describe(ex)} Your recordings are kept; try again.");
                         return;
                     }
                 }
@@ -263,7 +263,7 @@ public partial class VoiceOverWindow
             if (persistedTakes.Count == 0)
             {
                 Result = null;
-                UpdateApplyState("Voiceover audio could not be prepared. Record another take.");
+                UpdateApplyState("Voice over audio could not be prepared. Record another take.");
                 return;
             }
 
@@ -436,7 +436,7 @@ public partial class VoiceOverWindow
             effectiveMessage = "Timing changed. Select each marked take, play it, then Keep this timing—or trim or replace it.";
         if (effectiveMessage == null && !canApply && !_capture.HasInputDevice)
         {
-            effectiveMessage = "No microphone input detected. You must record a take to apply voiceover.";
+            effectiveMessage = "No microphone input detected. You must record a take to apply voice over.";
         }
 
         if (_applyButton != null)
@@ -446,14 +446,14 @@ public partial class VoiceOverWindow
                 ? "SAVING..."
                 : (_capture.HasPendingFinalizations ? "FINISHING..." : "APPLY");
             ToolTip.SetTip(_applyButton, canApply
-                ? "Apply recorded voiceover"
+                ? "Apply recorded voice over"
                 : (HasUnresolvedFailedTakes ? "Resolve or discard failed takes before applying" : "Record a take before applying"));
         }
 
         if (_voiceOverHintText != null)
         {
             _voiceOverHintText.Text = effectiveMessage ?? (canApply
-                ? "Ready to apply the current voiceover changes. Cancel discards unapplied takes."
+                ? "Ready to apply the current voice over changes. Cancel discards unapplied takes."
                 : (HasUnresolvedFailedTakes ? "Failed recording must be discarded or recovered before applying." : "Record a take before applying. Cancel discards unapplied takes."));
             _voiceOverHintText.Foreground = canApply
                 ? GetAppBrush("AppTextPrimaryBrush", Brushes.White)
@@ -671,7 +671,7 @@ public partial class VoiceOverWindow
             UpdatePlayheadUI();
             UpdateFailedTakesUi();
             UpdateApplyState(result.StorageError);
-            Controls.FloatingNotice.Success(this, "Recovered audio added to your voiceover session.");
+            Controls.FloatingNotice.Success(this, "Recovered audio added to your voice over session.");
             return true;
         }
 
@@ -783,7 +783,7 @@ public partial class VoiceOverWindow
     {
         if (_recovery.LoadErrors.Count > 0)
         {
-            string message = "A voiceover recovery record could not be read and was left on disk: " + _recovery.LoadErrors[0];
+            string message = "A voice over recovery record could not be read and was left on disk: " + _recovery.LoadErrors[0];
             Controls.FloatingNotice.Error(this, message);
             _lastApplyErrorMessage = message;
         }
@@ -797,7 +797,7 @@ public partial class VoiceOverWindow
 
     internal const string StayedOpenAfterApplyTag = "VOCLOSE_02";
     internal const string StayedOpenAfterApplyMessage =
-        "The voice-over was not added, so the studio stayed open. Read the message under Apply, then apply again or close.";
+        "The voice over was not added, so the studio stayed open. Read the message under Apply, then apply again or close.";
     private bool _closeRequestedDuringApply;
 
     private async void OnWindowClosing(object? sender, System.ComponentModel.CancelEventArgs e)
@@ -826,7 +826,7 @@ public partial class VoiceOverWindow
         {
             e.Cancel = true;
             _closeRequestedDuringApply = true;
-            Controls.FloatingNotice.Show(this, "Still adding your voice-over to the video. The studio closes by itself when it is done.");
+            Controls.FloatingNotice.Show(this, "Still adding your voice over to the video. The studio closes by itself when it is done.");
             return;
         }
 
@@ -835,7 +835,7 @@ public partial class VoiceOverWindow
             e.Cancel = true;
             var dialog = new FreeVideoStudio.App.Controls.ConfirmDialogWindow();
             dialog.SetTitle("DISCARD RECORDINGS?");
-            dialog.SetMessage("You have unsaved voiceover takes. Are you sure you want to discard them and close?");
+            dialog.SetMessage("Your voice over takes are not added to the video yet. Discard them and close?");
             dialog.SetButtonText("DISCARD", "KEEP EDITING");
             var top = Avalonia.Controls.TopLevel.GetTopLevel(this) as Window;
             if (top != null)

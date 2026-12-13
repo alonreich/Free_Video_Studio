@@ -179,6 +179,7 @@ public sealed record MergerUiState
     public bool ScraperEnabled { get; init; } = true;
     public double BaseSpeed { get; init; } = 1.0;
     public string? ThumbPath { get; init; }
+    public Guid? ThumbClipId { get; init; }
     public double ThumbSourceSec { get; init; }
     public MergerMusicState? Music { get; init; }
     public CaptionTrack? Captions { get; init; }
@@ -228,11 +229,11 @@ public static class MergerSession
         }
 
         EdlThumbnail? thumb = null;
-        if (s.ThumbPath != null)
+        if (s.ThumbClipId != null || s.ThumbPath != null)
         {
             for (int i = 0; i < clips.Count; i++)
             {
-                if (!SamePath(clips[i].Path, s.ThumbPath)) continue;
+                if (s.ThumbClipId is Guid id ? clips[i].ClipId != id : !SamePath(clips[i].Path, s.ThumbPath!)) continue;
                 thumb = new EdlThumbnail(new EdlAnchor(clips[i].ClipId, SecToUs(s.ThumbSourceSec)));
                 break;
             }

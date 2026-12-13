@@ -196,7 +196,7 @@ SCRAPER_02=src/FreeVideoStudio.Core/Media/MergedTimeline.cs#MergedTimeline
 SCRAPER_02=src/FreeVideoStudio.App/VideoMergerWindow.Timeline.cs#VideoMergerWindow
 SCRAPER_02=src/FreeVideoStudio.App/MusicWizardWindow.Merger.cs#MergerClipWindows
 SCRAPER_03=src/FreeVideoStudio.Core/Media/MergeClipAnalyzer.cs#MergeClipAnalyzer
-SCRAPER_04=src/FreeVideoStudio.App/VideoMergerWindow.Scraper.cs#_thumbPath
+SCRAPER_04=src/FreeVideoStudio.App/VideoMergerWindow.Scraper.cs#ThumbnailClipIndex
 SCRAPER_05=src/FreeVideoStudio.App/Infrastructure/SettingsManager.cs#MergerThumbnailScraper
 
 AOTCLEAN_01=src/FreeVideoStudio.App/FreeVideoStudio.App.csproj#Win32
@@ -1532,3 +1532,6 @@ AIREVIEWTIMES_01=src/FreeVideoStudio.App/Controls/AiCaptionReviewWindow.cs#TimeB
 AIREVIEWSOUND_01=src/FreeVideoStudio.App/Controls/AiCaptionReviewWindow.cs#BuildSoundPanel
 NARRATIONCHOICE_01=src/FreeVideoStudio.Core/Media/VoiceDuck.cs#NarrationWindows
 NARRATIONCHOICE_01=src/FreeVideoStudio.Core/Media/AudioFilterChain.cs#NarrationProtection
+MERGERESTOREESC_01=src/FreeVideoStudio.App/VideoMergerWindow.Session.cs#RestoreDecisionFor
+AIUNREACHONE_01=src/FreeVideoStudio.App/GranularSpeedEditorWindow.AiZoom.cs#OnlineAiUnreachableMessage
+SHORTCUTTIP_01=src/FreeVideoStudio.App/MainWindow.Shortcuts.cs#WithShortcut

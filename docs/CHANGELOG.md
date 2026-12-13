@@ -10,6 +10,8 @@ What people who use Free Video Studio read: plain-English notes about what chang
 
 ## Upcoming
 
+- **Safer Projects:** Opening another video or cancelling after export keeps your saved project safe. Projects remember your cover, fades, sound track and trim marks, protect recent edits on exit and keep your cuts after a crash.
+
 - **AI Captions Talk You Through:** More captions that walk through the video. The check list opens straight away: type start and end times, set the AI voice volume, and choose to lower or EQ-carve game and music under the voice (off until you pick; remembered). EDIT CAPTIONS edits your lines.
 
 - **Preview Before Opening:** Pick videos in a window whose preview starts two thirds in, where highlights are (Settings, Files & Folders). Ctrl+O opens it in every tool, in your last folder. Delete asks first for several videos. Videos the app is using can't be renamed or deleted; the list keeps your search.
@@ -21,12 +23,10 @@ What people who use Free Video Studio read: plain-English notes about what chang
 
 - **Use Your Own AI Plan:** Pick Claude, ChatGPT or Google for the app, or add another Claude account. When a limit is reached, see when it resets and continue with another AI from the last finished part. Retry a failed kill scan in one click; plans need no key in Settings. The development app opens again.
 
-- **Projects Keep Everything:** Saved projects remember your cover frame, fade choice and sound track, and keep your edits safer when closing, undoing, relinking a moved video or when another program has a file open. A newer project never opens its older backup, and a failed crash restore keeps your last session.
-
 - **Sound And Compatibility:** Choose game sound or microphone for multi-track videos and keep it in projects, previews, loudness matching and exports. Mono and surround levels match, Windows volume controls work again and the installer warns about unsupported processors from before 2009.
 
 
-- **Same Sound Everywhere:** Meme sound in previews is as loud as in the export, and each meme keeps its Music continues or stops choice. The Speed Editor and Voice-Over Studio use your Video volume, merger freeze sounds match each clip, a muted preview stays silent, and Apply waits for the last voice take.
+- **Same Sound Everywhere:** Meme sound in previews is as loud as in the export, and each meme keeps its Music continues or stops choice. The Speed Editor and Voice Over Studio use your Video volume, merger freeze sounds match each clip, a muted preview stays silent, and Apply waits for the last voice take.
 
 
 - **Previews Closer To The Export:** Preview music fades and blends between songs like the export, and Video Merger music keeps in step. Switching between slow and fast parts no longer freezes or skips the picture. The Speed Editor, Voice-Over Studio and Video Merger say when the exported sound will differ.
@@ -35,7 +35,7 @@ What people who use Free Video Studio read: plain-English notes about what chang
 
 
 - **Clearer Buttons, Fewer Questions:** PROCESS is now EXPORT. Tools open at once; right-click a tool button to remove its work. No save question after export, a volume change or undo back. Crop Finish & Save and Settings Cancel just act. Speed Editor X asks first; Merger Clear All undoes. Updates are tested first.
-- **Easier To Read Messages And Zoom Choice:** Messages are solid cards with an icon and a colour that says what happened, stay at least 3 seconds near the top, and use plain words. The zoom style box is bigger and readable in Light theme: Snap or Glide, with a preview when you point at one.
+- **Easier To Read Messages And Zoom Choice:** Messages are solid cards with an icon and colour, stay 3 seconds and use plain words. Each AI choice and button has one name; shortcuts show on Play and Mark buttons. Esc never clears a saved merge. Big text reaches Open Video. The zoom style box has a preview.
 
 - **Merger And Music Fixes:** After two or more videos, a green MERGE VIDEOS button with the count sits on its own line. The Merger shows them at once and draws game overlay boxes in the right places. In Add Music, pressing Play before your part of the song no longer freezes the picture.
 

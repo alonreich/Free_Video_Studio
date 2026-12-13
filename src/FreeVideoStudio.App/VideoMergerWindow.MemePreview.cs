@@ -33,10 +33,10 @@ public partial class VideoMergerWindow
             var coords = await VideoConfig.GetMobileCoordinatesAsync();
             worker.CaptionHudRects = MobileFilterBuilder.HudCanvasRects(coords, Infrastructure.MaskOverlayManager.DefaultVisibility(prefs.ActiveMaskOverlay));
         }
-        if (_thumbPath != null)
+        if (next.Thumbnail is EdlThumbnail thumb)
         {
-            worker.ThumbnailClipIndex = next.Clips.ToList().FindIndex(c => SameVideoPath(c.Path, _thumbPath));
-            worker.ThumbnailSourceSec = _thumbSourceSec;
+            worker.ThumbnailClipIndex = next.Clips.ToList().FindIndex(c => c.ClipId == thumb.At.ClipId);
+            worker.ThumbnailSourceSec = thumb.At.SourceUs / 1_000_000.0;
         }
         if (_musicResult is { } music)
         {
