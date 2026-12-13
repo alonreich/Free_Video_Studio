@@ -533,7 +533,8 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
         try
         {
             var files = await Controls.VideoBrowserWindow.PickAsync(this, Controls.VideoBrowserMode.Editor, "UploadVideoDirectory", Controls.VideoBrowser.StartFolder, ActiveVideoHost?.IpcClient, [_loadedVideoPath]);
-            if (files.Length > 0) await LoadVideoIntoEditorAsync(files[0], "uploaded");
+            if (files.Length > 0 && Controls.VideoBrowser.IsOpen(files[0], _loadedVideoPath)) ShowTacticalFeedback(Controls.VideoBrowser.AlreadyOpenText);
+            else if (files.Length > 0) await LoadVideoIntoEditorAsync(files[0], "uploaded");
         }
         finally { SetTimelinePopupsVisible(true); }
     }

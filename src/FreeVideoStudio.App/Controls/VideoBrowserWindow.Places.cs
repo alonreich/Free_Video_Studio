@@ -16,6 +16,7 @@ internal sealed partial class VideoBrowserWindow
     private readonly StackPanel _shortcuts = new() { Spacing = 1 };
     private readonly StackPanel _drives = new() { Spacing = 1 };
     private int _driveVersion;
+    private Button? _home;
     private bool _pinsChanged;
     private ScrollViewer BuildPlaces()
     {
@@ -26,7 +27,8 @@ internal sealed partial class VideoBrowserWindow
         line.Bind(BackgroundProperty, line.GetResourceObservable("AppBorderBrush"));
         places.Children.Add(line);
         places.Children.Add(new TextBlock { Text = "This PC", FontWeight = FontWeight.SemiBold });
-        places.Children.Add(LocationLink("Home", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
+        _home = LocationLink("Home", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        places.Children.Add(_home);
         places.Children.Add(_drives);
         Opened += async (_, _) => await LoadPinsAsync();
         Opened += (_, _) => RefreshDrivesAsync().Forget("The drive list could not load.");
@@ -43,8 +45,26 @@ internal sealed partial class VideoBrowserWindow
         Place(content, icon, 0);
         Place(content, new TextBlock { Text = name, FontSize = FreeVideoStudio.App.Infrastructure.ThemeManager.ScaledFontSize(13), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }, 1);
         link.Content = content;
+        link.Tag = path;
         ToolTip.SetTip(link, path);
         return link;
+    }
+    internal static bool SamePlace(string a, string b) =>
+        a.Length > 0 && b.Length > 0 && string.Equals(Path.TrimEndingDirectorySeparator(a), Path.TrimEndingDirectorySeparator(b), StringComparison.OrdinalIgnoreCase);
+    private void MarkPlaces()
+    {
+        var links = _shortcuts.Children.OfType<Grid>().SelectMany(row => row.Children.OfType<Button>().Take(1))
+            .Concat(_drives.Children.OfType<Button>());
+        if (_home != null) links = links.Append(_home);
+        foreach (var link in links)
+        {
+            bool current = link.Tag is string path && SamePlace(path, _folder);
+            link.ClearValue(BackgroundProperty);
+            if (current) link.Bind(BackgroundProperty, link.GetResourceObservable("AppListBoxSelectedBrush"));
+            else link.Background = Brushes.Transparent;
+            link.FontWeight = current ? FontWeight.SemiBold : FontWeight.Normal;
+            Avalonia.Automation.AutomationProperties.SetItemStatus(link, current ? "Current folder" : null);
+        }
     }
     internal static string DriveLabel(string root, string volume, DriveType type)
     {
@@ -82,6 +102,7 @@ internal sealed partial class VideoBrowserWindow
         _drives.Children.Clear();
         foreach (var (root, label) in drives)
             if (label != null) _drives.Children.Add(LocationLink(label, root, true));
+        MarkPlaces();
     }
     private async Task LoadPinsAsync()
     {
@@ -138,12 +159,24 @@ internal sealed partial class VideoBrowserWindow
     }
     private Task PinFolderAsync()
     {
-        if (_folder.Length > 0 && !_pins.Contains(_folder, StringComparer.OrdinalIgnoreCase))
-        {
-            _pins.Add(_folder);
-            RenderPins(true);
-        }
+        if (_folder.Length > 0 && !_pins.Contains(_folder, StringComparer.OrdinalIgnoreCase)) ChangePin(_folder, true);
         return Task.CompletedTask;
+    }
+    internal static List<string> MergePins(string saved, IEnumerable<string> fallback, string path, bool add)
+    {
+        List<string> pins = saved.StartsWith("v1\n", StringComparison.Ordinal)
+            ? [.. saved[3..].Split('\n', StringSplitOptions.RemoveEmptyEntries)]
+            : [.. fallback];
+        pins.RemoveAll(pin => string.Equals(pin, path, StringComparison.OrdinalIgnoreCase));
+        if (add) pins.Add(path);
+        return pins;
+    }
+    private void ChangePin(string path, bool add)
+    {
+        var merged = MergePins(UiStateStore.ReadText(PinsFile), _pins, path, add);
+        _pins.Clear();
+        _pins.AddRange(merged);
+        RenderPins(true);
     }
     internal static string UnpinnedText(string name) => $"Removed {name} from Quick access.";
     private void RenderPins(bool save)
@@ -162,8 +195,7 @@ internal sealed partial class VideoBrowserWindow
             string shown = name.Length == 0 ? path : name;
             var unpin = ActionButton("", () =>
             {
-                _pins.Remove(path);
-                RenderPins(true);
+                ChangePin(path, false);
                 _notice = UnpinnedText(shown);
                 _status.Text = _notice;
                 return Task.CompletedTask;
@@ -183,5 +215,6 @@ internal sealed partial class VideoBrowserWindow
             _shortcuts.Children.Add(row);
         }
         UpdatePinButton();
+        MarkPlaces();
     }
 }

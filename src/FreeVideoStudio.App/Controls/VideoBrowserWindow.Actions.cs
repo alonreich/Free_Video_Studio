@@ -34,7 +34,10 @@ internal sealed partial class VideoBrowserWindow
         _ => "Could not finish. Check the file and the folder, then try again."
     };
     internal const string InUseText = "This video is in use in the app. Close it there first.";
-    internal static string? ActionBlock(FileAction action, VideoBrowserEntry[] selection, VideoBrowserMode mode, IReadOnlyCollection<string> inUse)
+    internal const string RecycleOnlyText = "Only videos on this PC's own drives can go to the Recycle Bin. Use File Explorer here.";
+    private bool _recyclable = true;
+    private bool _clashForRest;
+    internal static string? ActionBlock(FileAction action, VideoBrowserEntry[] selection, VideoBrowserMode mode, IReadOnlyCollection<string> inUse, bool recyclable = true)
     {
         if (action == FileAction.Open) return VideoBrowser.Choose(selection, mode).Length > 0 ? null : "Select a video.";
         if (action is FileAction.NewFolder or FileAction.Paste) return null;
@@ -42,6 +45,7 @@ internal sealed partial class VideoBrowserWindow
         int videos = selection.Count(item => !item.Folder);
         if (!folderRename && (videos == 0 || videos != selection.Length)) return "Select video files for this action.";
         if (!folderRename && action is FileAction.Play or FileAction.Rename && videos != 1) return "Select one video for this action.";
+        if (action == FileAction.Delete && !recyclable) return RecycleOnlyText;
         if (action is FileAction.Rename or FileAction.Cut or FileAction.Delete && selection.Any(item => VideoBrowser.Uses(inUse, item.Path, item.Folder))) return InUseText;
         return null;
     }
@@ -66,7 +70,7 @@ internal sealed partial class VideoBrowserWindow
             var selection = Selected();
             foreach (var (action, item) in items)
             {
-                string? reason = action == FileAction.Open && (_checking || _navigation != null) ? "Still loading…" : ActionBlock(action, selection, _mode, _inUse);
+                string? reason = action == FileAction.Open && (_checking || _navigation != null) ? StillLoadingText : ActionBlock(action, selection, _mode, _inUse, _recyclable);
                 item.IsEnabled = reason == null;
                 ToolTip.SetTip(item, reason);
                 if (action == FileAction.Paste) UpdatePasteItemAsync(item).Forget("The paste menu item could not check the clipboard.");
@@ -116,11 +120,12 @@ internal sealed partial class VideoBrowserWindow
     {
         if (action == FileAction.Open) { await ActivateAsync(); return; }
         if (_busy) { _status.Text = "Still working on the last file action…"; return; }
-        if (_checking || _folder.Length == 0 || _navigation != null) return;
+        if (_navigation != null) { _status.Text = StillLoadingText; return; }
+        if (_checking || _folder.Length == 0) return;
         var selection = Selected();
         string[] paths = selection.Where(item => !item.Folder).Select(item => item.Path).ToArray();
         bool folderRename = action == FileAction.Rename && selection is [{ Folder: true }];
-        if (ActionBlock(action, selection, _mode, _inUse) is { } block)
+        if (ActionBlock(action, selection, _mode, _inUse, _recyclable) is { } block)
         {
             _status.Text = block;
             return;
@@ -214,6 +219,7 @@ internal sealed partial class VideoBrowserWindow
         bool move = paths.SequenceEqual(_cut, StringComparer.OrdinalIgnoreCase);
         int done = 0;
         int skipped = 0;
+        bool? forRest = null;
         for (int i = 0; i < paths.Length; i++)
         {
             token.ThrowIfCancellationRequested();
@@ -222,7 +228,13 @@ internal sealed partial class VideoBrowserWindow
             if (move && string.Equals(Path.GetFullPath(source), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase)) { skipped++; continue; }
             if (await Task.Run(() => File.Exists(target) || Directory.Exists(target)))
             {
-                string? name = await PromptNameAsync(NamePrompt.Clash, Path.GetFileName(source), folder);
+                string? name;
+                if (forRest == null)
+                {
+                    name = await PromptNameAsync(NamePrompt.Clash, Path.GetFileName(source), folder, paths.Length - i - 1);
+                    forRest = ClashRule(_clashForRest, name);
+                }
+                else name = forRest.Value ? await Task.Run(() => FreeName(folder, Path.GetFileName(source))) : null;
                 if (name == null) { skipped++; continue; }
                 target = Path.Combine(folder, name);
             }
@@ -234,6 +246,7 @@ internal sealed partial class VideoBrowserWindow
         _cut = [];
         return PasteResult(done, skipped, move);
     }
+    internal static bool? ClashRule(bool forRest, string? answer) => forRest ? answer != null : null;
     internal static string PasteResult(int done, int skipped, bool move)
     {
         string text = done == 0 ? "Nothing was pasted." : $"{(move ? "Moved" : "Copied")} {Count(done, "video")} here.";
@@ -300,8 +313,9 @@ internal sealed partial class VideoBrowserWindow
         NamePrompt.Clash => "File already here",
         _ => "Rename video"
     };
-    private async Task<string?> PromptNameAsync(NamePrompt kind, string? current, string folder)
+    private async Task<string?> PromptNameAsync(NamePrompt kind, string? current, string folder, int remaining = 0)
     {
+        _clashForRest = false;
         bool clash = kind == NamePrompt.Clash;
         bool renaming = kind is NamePrompt.Rename or NamePrompt.RenameFolder;
         string start = clash ? await Task.Run(() => FreeName(folder, current!)) : current ?? "New folder";
@@ -327,6 +341,9 @@ internal sealed partial class VideoBrowserWindow
         panel.Children.Add(label);
         panel.Children.Add(input);
         panel.Children.Add(error);
+        var rest = new CheckBox { Content = "Do the same for the rest", IsVisible = clash && remaining > 0 };
+        rest.IsCheckedChanged += (_, _) => _clashForRest = rest.IsChecked == true;
+        panel.Children.Add(rest);
         var save = new Button { Content = kind switch { NamePrompt.NewFolder => "Create Folder", NamePrompt.Clash => "Keep both", _ => "Rename" }, IsDefault = true };
         save.Classes.Add("Primary");
         save.Click += async (_, _) =>

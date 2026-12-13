@@ -1495,6 +1495,7 @@ VIDEOBROWSER_02=src/FreeVideoStudio.App/Controls/VideoBrowserWindow.Preview.cs#M
 VIDEOBROWSER_07=src/FreeVideoStudio.App/Controls/VideoBrowserWindow.cs#HandleKeysAsync
 VIDEOBROWSER_08=src/FreeVideoStudio.App/Controls/VideoBrowserWindow.Actions.cs#TransferAsync
 VIDEOBROWSER_09=src/FreeVideoStudio.App/Controls/VideoBrowserWindow.Actions.cs#ActionBlock
+VIDEOBROWSER_10=src/FreeVideoStudio.App/Controls/VideoBrowserWindow.cs#PreviewEntry
 VIDEOPREVIEWSTART_01=src/FreeVideoStudio.App/Controls/VideoBrowserPictures.cs#Seeks
 EDITDIRECT_01=src/FreeVideoStudio.App/MainWindow.QuickRemove.cs#InstallQuickRemoveMenus
 EXPORTMATCH_01=src/FreeVideoStudio.App/Services/ProjectSession.cs#MatchesExport

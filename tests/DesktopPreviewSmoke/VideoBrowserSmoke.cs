@@ -74,7 +74,7 @@ internal sealed class VideoBrowserSmoke : AvaloniaApp
                         Math.Abs(address.TranslatePoint(default, dialog)!.Value.X - search.TranslatePoint(default, dialog)!.Value.X) > 1)
                         throw new InvalidOperationException("Search and folder path are not aligned.");
                     if (dialog.GetVisualDescendants().OfType<Button>().Any(button => button.IsEffectivelyVisible &&
-                        Avalonia.Automation.AutomationProperties.GetName(button) == "Play / Pause"))
+                        Avalonia.Automation.AutomationProperties.GetName(button) is "Play" or "Pause"))
                         throw new InvalidOperationException("Transport visible without a selected video.");
                     Press(dialog, "Pin folder");
                     Press(dialog, "Date created");
@@ -95,9 +95,15 @@ internal sealed class VideoBrowserSmoke : AvaloniaApp
                     Console.WriteLine($"Cached picture visible after {clock.ElapsedMilliseconds} ms.");
                     list.SelectedItems!.Add(list.Items.OfType<VideoBrowserEntry>().Single(item => item.Path == newest));
                     var preview = dialog.GetVisualDescendants().OfType<MpvVideoView>().Single();
-                    await UntilAsync(() => preview.Opacity == 1 && preview.IpcClient?.CurrentTime > 0.2);
-                    if ((await preview.IpcClient!.GetPropertyStringAsync("path")).Value != first)
-                        throw new InvalidOperationException("Preview did not preserve the first selection.");
+                    string expected = VideoBrowserWindow.PreviewEntry(list.SelectedItems!.OfType<VideoBrowserEntry>().ToArray(),
+                        VideoBrowser.Choose(list.SelectedItems!.OfType<VideoBrowserEntry>(), mode), mode)!.Path;
+                    if (mode == VideoBrowserMode.Editor && expected != newest) throw new InvalidOperationException("Editor preview must follow the clip Open Video uses.");
+                    var shown = System.Diagnostics.Stopwatch.StartNew();
+                    while (!(preview.Opacity == 1 && preview.IpcClient?.CurrentTime > 0.2 && (await preview.IpcClient.GetPropertyStringAsync("path")).Value == expected))
+                    {
+                        if (shown.Elapsed > TimeSpan.FromSeconds(12)) throw new InvalidOperationException("Preview did not show the clip Open will use.");
+                        await Task.Delay(30);
+                    }
                     var level = dialog.GetVisualDescendants().OfType<FluidVolumeSlider>().Single();
                     int master = MpvIpcClient.GlobalMasterVolume;
                     bool muted = MpvIpcClient.GlobalMuted;
@@ -145,7 +151,7 @@ internal sealed class VideoBrowserSmoke : AvaloniaApp
                 }
                 var mute = await ipc.GetPropertyStringAsync("mute");
                 if (mute.Value != "yes") throw new InvalidOperationException("Browser playback is audible.");
-                Press(dialog, "Play / Pause");
+                Press(dialog, "Pause");
                 await UntilAsync(() => ipc.IsPaused);
                 Press(dialog, "Forward 20 seconds");
                 await UntilAsync(() => ipc.CurrentTime > 8);

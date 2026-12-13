@@ -926,7 +926,8 @@ public partial class CropToolWindow : Window, System.ComponentModel.INotifyDataE
     private async Task OpenVideoAsync()
     {
         var files = await Controls.VideoBrowserWindow.PickAsync(this, Controls.VideoBrowserMode.Crop, "CropToolUploadDirectory", Controls.VideoBrowser.StartFolder, _videoHost?.IpcClient, _videoPath is { } current ? [current] : []);
-        if (files.Length > 0) await LoadVideoAsync(files[0], startPaused: false);
+        if (files.Length > 0 && Controls.VideoBrowser.IsOpen(files[0], _videoPath)) SetStatus(Controls.VideoBrowser.AlreadyOpenText);
+        else if (files.Length > 0) await LoadVideoAsync(files[0], startPaused: false);
     }
     private async Task LoadVideoAsync(string path, bool startPaused)
     {
