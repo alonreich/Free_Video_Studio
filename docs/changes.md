@@ -11,6 +11,7 @@ What ENGINEERS and AI agents read: every change, in technical terms, as it happe
 
 ## Unreleased
 
+- 2026-12-13 · SIGNPATHREJECTED_01 · SignPath Foundation rejected the application (too little public visibility): route closed for good. Removed the SignPath signing notice from README, release-notes code (`GitHubReleasePublisher.SigningNotice`/`WithSigningNotice`/`WithoutSigningNotice`, ReleaseGate back to `SameNotes(body, notes)`) and the live v2026.12.01.2207 page; CODE_SIGNING_POLICY.md, New-Release.md and `09` FREETRUST_01/SIGNPATH_01 (now dormant) say so; WDSI per release is the chosen route. Replaces SIGNPATHNOTICE_01.
 - 2026-12-13 · AIAUDIT_15 · Review-window tests find caption boxes by name ("Words of line N") now that each row also has start/end time boxes, check that typed times move the line, and find the voice button by AskVoiceLabel after its 🔊 became the AI icon. Tests only (AiCaptionReviewTests)
 
 - 2026-12-13 · VIDEOPREVIEWSTART_01 · Browser preview and cached still start at a setting point, default two thirds (intentional, owner decision); Settings › Files & Folders; mpv start=<pct>%, still key v2 with start point (SettingsManager, SettingsViewModel, SettingsWindow.axaml, MpvIpcClient, VideoBrowserPictures, smoke expects Halfway lime; 04/05)

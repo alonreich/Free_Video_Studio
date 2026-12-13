@@ -105,7 +105,7 @@ Installer script:     .\build\installer\FreeVideoStudio.iss  (docs/09_DISTRIBUTI
 App icon:             .\assets\icons\FreeVideoStudio.ico (APPICON_01, docs/09 DIST-IDENTITY)
 AV hardening:         NODROPPER_01, NOTEMPEXEC_01, PEIDENTITY_01, UPDATECONSENT_01, NOHIDDENTOOLS_01, NOLOGONHOOK_01,
                       NOMEMREAD_01 (.\src\FreeVideoStudio.Core\Infrastructure\ProcessImage.cs), OPENWITHHOME_01, NOMUIWIPE_01,
-                      NOLOCALPORT_01, NOLURKER_01 (docs/05 SYS-AVCLEAN); SIGNDEPS_01, FREETRUST_01, SIGNPATH_01 (docs/09 SYS-SIGNING)
+                      NOLOCALPORT_01, NOLURKER_01 (docs/05 SYS-AVCLEAN); SIGNDEPS_01, FREETRUST_01, SIGNPATH_01 (dormant), SIGNPATHREJECTED_01 (docs/09 SYS-SIGNING)
 Licence & policies:   .\LICENSE (GPL-3.0), .\PRIVACY.md, .\CODE_SIGNING_POLICY.md, .\THIRD_PARTY_NOTICES.md (SIGNPATH_01)
 Controlled folders:   .\src\FreeVideoStudio.Core\Infrastructure\ControlledFolderAccess.cs (read-only) +
                       .\src\FreeVideoStudio.App\Infrastructure\ProtectedFolderGate.cs (CFASAFE_01, docs/09 SYS-CFASAFE)
