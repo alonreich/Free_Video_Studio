@@ -556,10 +556,10 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
 ⚠ IProjectStore.cs                           06 08
 ⚠ IUserNotifier.cs                           04 08
   IFilePickerService.cs                      08
-⚠ VideoBrowserPictures.cs                    03 04 05 VIDEOBROWSER_05
-⚠ VideoBrowserWindow.Audio.cs                02 04 VIDEOBROWSER_06
+⚠ VideoBrowserPictures.cs                    03 04 05 VIDEOBROWSER_05 VIDEOPREVIEWSTART_01
+⚠ VideoBrowserWindow.Audio.cs                02 04 VIDEOBROWSER_06 VIDEOBROWSER_08
   VideoBrowserPictureTests.cs                04 05 VIDEOBROWSER_05
-⚠ VideoBrowserShell.cs / VideoBrowserWindow.Actions.cs / VideoBrowserWindow.Places.cs / VideoBrowserWindow.Table.cs   04 05 VIDEOBROWSER_03
+⚠ VideoBrowserShell.cs / VideoBrowserWindow.Actions.cs / VideoBrowserWindow.Places.cs / VideoBrowserWindow.Table.cs   04 05 VIDEOBROWSER_03 VIDEOBROWSER_08
 ⚠ VideoBrowser.cs / VideoBrowserWindow.cs / VideoBrowserWindow.Preview.cs   04 05 VIDEOBROWSER_01
   VideoBrowserTests.cs / VideoBrowserResilienceTests.cs / VideoBrowserSmoke.cs / VideoBrowserStress.cs   04 05 VIDEOBROWSER_01
 ⚠ StorageProviderFilePicker.cs               05 08
@@ -1655,6 +1655,8 @@ FILTERPATH_01                                03 FFM-CAPTIONS   [FfmpegFilterPath
 VIDEOBROWSER_05                              03 04 05   [VideoBrowserPictures.Prepare, WorkAsync, Pause, ApplicationPaths.VideoBrowserCacheDirectory]
 VIDEOBROWSER_06                              02 04   [VideoBrowserWindow.BuildAudio, InstallMarquee, MarqueeSelection, RebuildHeaders]
 VIDEOBROWSER_07                              04 | 05   [VideoBrowserWindow.HandleKeysAsync, Describe, EmptyText, FailureText, SelectionText, FormatDate, PromptNameAsync]
+VIDEOBROWSER_08                              02 04   [VideoBrowserWindow.TransferAsync, PasteAsync, FreeName, PromptNameAsync, StopPasteThenCloseAsync, GoToTypedAsync, TryBeginPick, VideoMergerWindow.AddToQueueAsync]
+VIDEOPREVIEWSTART_01                         02 03 04 05   [PreviewStartPoints, AppSettings.BrowserPreviewStart, VideoBrowserPictures.Seeks, MpvIpcClient.LoadFileFromAsync]
 EDITDIRECT_01                                02 AUD-VOICEOVER | 07   [MainWindow.QuickRemove.cs, VideoMergerWindow.InstallMusicRemoveMenu]
 EXPORTMATCH_01                               06 PROJ-CLOSEGUARD   [ProjectSession.MarkExported, MatchesExport, RefreshExportedClean]
 VOTIMING_02                                  02 AUD-VOICEOVER   [MainWindow.VoiceTimingNotice, ResolveVoiceTimingChangeAsync]

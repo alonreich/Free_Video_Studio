@@ -317,7 +317,7 @@ With **no video loaded at all**, the size readout shows an em dash, never a zero
 ---
 
 ## 8b. Export Is Single-Flight, And Its Child Processes Are Owned  {#FFM-EXPORTLIFETIME}
-* **VIDEOBROWSER_05** Editor export and the merger worker suspend the import picture queue for the duration of their runners. Browser stills use VideoFrameGrabber with 480-pixel width and the tracked PNG fallback from MemeThumbnailCache. Its normal 160-pixel default is unchanged.
+* **VIDEOBROWSER_05** Editor export and the merger worker suspend the import picture queue for the duration of their runners. Browser stills (seek point: VIDEOPREVIEWSTART_01 in 04, duration read with `MediaProber`) use VideoFrameGrabber with 480-pixel width and the tracked PNG fallback from MemeThumbnailCache. Its normal 160-pixel default is unchanged.
 * **OUTPUTCOMMIT_01:** `FinalOutputCommit.MoveAsync`, shared by `ProcessWorker` and `MergerWorker`, retries only Windows access/sharing/lock violations (native codes 5/32/33) while saving the finished file, at 100 ms intervals for up to 1.5 seconds. It preserves the caller's overwrite policy and propagates persistent failure. `FinalOutputCommitTests` covers released/persistent locks and preservation of an existing output; tests must not rerun the whole export to hide a failed save.
 * **`EXPORTSESSION_01` — the EXPORT button (was PROCESS) is not a lock.** Export previously had exactly one mutual
   exclusion mechanism — `processButton.IsEnabled` — and the overlay's `CancelRequested` handler

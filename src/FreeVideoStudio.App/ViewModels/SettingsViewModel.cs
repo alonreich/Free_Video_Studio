@@ -131,6 +131,19 @@ public sealed partial class SettingsViewModel : ViewModelBase
             OnPropertyChanged(); OnPropertyChanged(nameof(UiSoundVolumeLabel));
         }
     }
+    public IReadOnlyList<string> PreviewStartLabels { get; } = new[] { "One third in", "Halfway", "Two thirds in (recommended)" };
+
+    public int PreviewStartIndex
+    {
+        get => (int)PreviewStartPoints.Normalize(_p.BrowserPreviewStart);
+        set
+        {
+            if (value < 0 || value >= PreviewStartLabels.Count || value == PreviewStartIndex) return;
+            _p.BrowserPreviewStart = (PreviewStartPoint)value;
+            OnPropertyChanged();
+        }
+    }
+
     public IReadOnlyList<string> UiSoundStyleLabels { get; } = new[] { "Current", "Soft", "Crisp" };
 
     public UiSoundStyle SelectedUiSoundStyle => UiSoundEffect.ParseStyle(_p.UiSoundStyle);
@@ -782,6 +795,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
                 to.MergerOutputDirectory = from.MainOutputDirectory ?? "";
                 to.MainOutputBaseName = OutputFileNaming.Sanitize(from.MainOutputBaseName, OutputFileNaming.MainDefaultBaseName);
                 to.MemeDirectoryPath = from.MemeDirectoryPath ?? "";
+                to.BrowserPreviewStart = PreviewStartPoints.Normalize(from.BrowserPreviewStart);
                 break;
             case SettingsSection.Sound:
                 to.UiSoundsEnabled = from.UiSoundsEnabled;

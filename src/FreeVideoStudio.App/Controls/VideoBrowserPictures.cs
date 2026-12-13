@@ -1,5 +1,7 @@
 using System;
+using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -27,7 +29,20 @@ internal static class VideoBrowserPictures
     private static CancellationTokenSource? _running;
     private static Request? _priority;
     private sealed record Request(VideoBrowserEntry Entry, TaskCompletionSource<byte[]?> Completion);
-    internal static string Key(VideoBrowserEntry entry) => $"v1|{entry.Path}|{entry.Size}|{entry.Modified.Ticks}|{entry.Created.Ticks}";
+    private static volatile int _start = (int)PreviewStartPoints.Default;
+    internal static PreviewStartPoint StartPoint
+    {
+        get => (PreviewStartPoint)_start;
+        set => _start = (int)PreviewStartPoints.Normalize(value);
+    }
+    internal static string Key(VideoBrowserEntry entry) => $"v2|{StartPoint}|{entry.Path}|{entry.Size}|{entry.Modified.Ticks}|{entry.Created.Ticks}";
+    internal static string[] Seeks(double duration, PreviewStartPoint start)
+    {
+        if (!(duration > 0) || double.IsInfinity(duration)) return ["1", "0", "3"];
+        double at = duration * PreviewStartPoints.Fraction(start);
+        double[] points = [at, Math.Min(at + 2, Math.Max(0, duration - 0.5)), Math.Max(0, at - 2), 1, 0];
+        return points.Select(value => value.ToString("0.###", CultureInfo.InvariantCulture)).Distinct().ToArray();
+    }
     internal static bool NeedsDownload(FileAttributes attributes) => ((int)attributes & (0x1000 | 0x40000 | 0x400000)) != 0;
     internal static void Prepare(VideoBrowserEntry[] entries)
     {
@@ -155,8 +170,12 @@ internal static class VideoBrowserPictures
     {
         string ffmpeg = BinaryPathResolver.Resolve("ffmpeg.exe", "backend", "binaries");
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-        deadline.CancelAfter(TimeSpan.FromSeconds(8));
-        foreach (string seek in new[] { "1", "0", "3" })
+        deadline.CancelAfter(TimeSpan.FromSeconds(10));
+        var start = StartPoint;
+        double duration = 0;
+        try { duration = await new MediaProber(BinaryPathResolver.Resolve("ffprobe.exe", "backend", "binaries"), entry.Path).GetDurationAsync(deadline.Token).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { RuntimeLog.SwallowedThrottled(ex); }
+        foreach (string seek in Seeks(duration, start))
         {
             using var frame = await VideoFrameGrabber.GrabAsync<SKBitmap>(ffmpeg, entry.Path,
                 VideoFrameRequest.AtFfmpegSeek(seek, Width, evenHeight: true), TimeSpan.FromSeconds(6),

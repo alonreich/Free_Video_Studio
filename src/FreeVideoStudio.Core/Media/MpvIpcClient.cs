@@ -744,11 +744,14 @@ public class MpvIpcClient : IDisposable
     public Task<MpvCommandResult> SetPropertyDoubleAsync(string name, double value) =>
         SetPropertyAsync(name, value.ToString("R", CultureInfo.InvariantCulture));
 
-    public Task<MpvCommandResult> LoadFileAsync(string path, double? startTime = null)
+    public Task<MpvCommandResult> LoadFileAsync(string path, double? startTime = null) =>
+        LoadFileFromAsync(path, (startTime ?? 0).ToString("R", CultureInfo.InvariantCulture));
+
+    public Task<MpvCommandResult> LoadFileFromAsync(string path, string mpvStart)
     {
         lock (_seekGate)
         {
-            Task<MpvCommandResult> start = SetPropertyDoubleAsync("start", startTime ?? 0);
+            Task<MpvCommandResult> start = SetPropertyAsync("start", mpvStart);
             string aid = AudioTrackChoice.MpvAid(path);
             if (aid != _aid) start = LoadResultAsync(start, SetPropertyAsync("aid", aid));
             Task<MpvCommandResult> load = SendCommandAsync("loadfile", path);

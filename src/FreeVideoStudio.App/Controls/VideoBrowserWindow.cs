@@ -49,12 +49,19 @@ internal sealed partial class VideoBrowserWindow : Window
     private bool _closing;
     private bool _checking;
     private const string LayoutFile = "video_browser_layout.txt";
+    private static readonly HashSet<Window> Picking = [];
+    private string? _selectAfter;
+    private bool _holdNotice;
+    internal static bool TryBeginPick(Window owner) => Picking.Add(owner);
+    internal static void EndPick(Window owner) => Picking.Remove(owner);
     internal static async Task<string[]> PickAsync(Window owner, VideoBrowserMode mode, string key, Func<string> fallback, MpvIpcClient? editor)
     {
+        if (!TryBeginPick(owner)) return [];
         bool resume = editor is { IsPaused: false, Duration: > 0 };
 
         try
         {
+            VideoBrowserPictures.StartPoint = FreeVideoStudio.App.Infrastructure.SettingsManager.Instance.BrowserPreviewStart;
             if (resume) await editor!.SetPropertyAsync("pause", "yes");
             var writer = SessionStateWriter.For();
             await writer.PrimeAsync();
@@ -81,16 +88,17 @@ internal sealed partial class VideoBrowserWindow : Window
         }
         finally
         {
+            EndPick(owner);
             if (resume) await editor!.SetPropertyAsync("pause", "no");
         }
     }
     internal static string FailureText(VideoBrowserMode mode) => mode switch
     {
-        VideoBrowserMode.Merger => "The video browser could not open. Press ADD VIDEO to try again.",
+        VideoBrowserMode.Merger => "The video browser could not open. Press ADD VIDEOS to try again.",
         VideoBrowserMode.Crop => "The video browser could not open. Press OPEN VIDEO in the Crop Tool to try again.",
         _ => "The video browser could not open. Press OPEN VIDEO to try again."
     };
-    internal static string OpenLabel(VideoBrowserMode mode) => mode == VideoBrowserMode.Merger ? "Add Videos" : "Select File";
+    internal static string OpenLabel(VideoBrowserMode mode) => mode == VideoBrowserMode.Merger ? "Add Videos" : "Open Video";
     private async Task<string[]> OpenNativeAsync(Window owner)
     {
         var storage = owner.StorageProvider;
@@ -114,7 +122,7 @@ internal sealed partial class VideoBrowserWindow : Window
         _mode = mode;
         _key = key;
         _writer = writer;
-        Title = mode switch { VideoBrowserMode.Merger => "Add Videos to Merger", VideoBrowserMode.Crop => "Open Reference Video", _ => "Open Video" };
+        Title = mode == VideoBrowserMode.Merger ? "Add Videos to Merger" : "Open Video";
         Width = 1120; Height = 670; MinWidth = 720; MinHeight = 460;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         CanResize = true;
@@ -145,7 +153,7 @@ internal sealed partial class VideoBrowserWindow : Window
         var up = ActionButton("Up", GoUpAsync);
         IconButton(up, "Up one folder (Alt+Up)", "M10 20V5L3 12 1 10 11 0 21 10 19 12 12 5V20Z");
         Place(nav, up, 2);
-        _location.KeyDown += async (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; await NavigateAsync(_location.Text ?? ""); } };
+        _location.KeyDown += async (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; await GoToTypedAsync(_location.Text ?? ""); } };
         Place(_body, nav, 0);
         var places = BuildPlaces();
         Place(_body, places, 0, 1);
@@ -214,10 +222,10 @@ internal sealed partial class VideoBrowserWindow : Window
     {
         var header = new Grid { RowDefinitions = new("Auto,Auto"), RowSpacing = 6, Margin = new Thickness(6,0,0,0) };
         var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right };
-        var reveal = ActionButton("Show in File Explorer", RevealAsync);
+        var reveal = ActionButton("Show in Explorer", RevealAsync);
         reveal.Classes.Add("Secondary");
         ToolTip.SetTip(reveal, "Show the selected video or this folder in Windows File Explorer.");
-        var native = ActionButton("Windows File Explorer", () => { _native = true; Close(); return Task.CompletedTask; });
+        var native = ActionButton("Use Windows picker", () => { _native = true; Close(); return Task.CompletedTask; });
         native.Classes.Add("Secondary");
         ToolTip.SetTip(native, "Pick the video with the standard Windows window instead.");
         tools.Children.Add(reveal);
@@ -258,6 +266,11 @@ internal sealed partial class VideoBrowserWindow : Window
             (KeyModifiers.None, Key.Escape) => () =>
             {
                 if (_search.IsFocused && !string.IsNullOrEmpty(_search.Text)) _search.Text = "";
+                else if (_location.IsFocused && !string.Equals(_location.Text ?? "", _folder, StringComparison.Ordinal))
+                {
+                    _location.Text = _folder;
+                    _files.Focus(NavigationMethod.Tab);
+                }
                 else Close();
                 return Task.CompletedTask;
             },
@@ -336,6 +349,32 @@ internal sealed partial class VideoBrowserWindow : Window
         catch (Exception ex) { if (!request.IsCancellationRequested) { _location.Text = _folder; RuntimeLog.Swallowed(ex); _status.Text = "This folder could not be opened. Check the path or choose another folder."; } }
         finally { if (ReferenceEquals(_navigation, request)) _navigation = null; }
     }
+    internal static string? TypedFile(string typed, string current)
+    {
+        if (string.IsNullOrWhiteSpace(typed)) return null;
+        try
+        {
+            string path = Path.GetFullPath(typed.Trim().Trim('"'), current.Length > 0 ? current : Environment.CurrentDirectory);
+            return File.Exists(path) && !Directory.Exists(path) ? path : null;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { RuntimeLog.Swallowed(ex); return null; }
+    }
+    private async Task GoToTypedAsync(string typed)
+    {
+        string current = _folder;
+        string? file = await Task.Run(() => TypedFile(typed, current));
+        if (file == null) { await NavigateAsync(typed); return; }
+        if (!VideoBrowser.Supports(file, _mode))
+        {
+            _status.Text = $"This file type is not supported here. Use {string.Join(", ", VideoBrowser.Patterns(_mode).Select(pattern => pattern[2..].ToUpperInvariant()))}.";
+            return;
+        }
+        _selectAfter = file;
+        await NavigateAsync(Path.GetDirectoryName(file)!);
+        bool found = _selectAfter == null;
+        _selectAfter = null;
+        if (found) _files.Focus(NavigationMethod.Tab);
+    }
     private void Remember(string path) => _writer.Enqueue(new System.Text.Json.Nodes.JsonObject { [_key] = path });
     private async Task RefreshListAsync()
     {
@@ -365,22 +404,32 @@ internal sealed partial class VideoBrowserWindow : Window
         var ordered = entries.Length > 1000 ? await Task.Run(Sorted) : Sorted();
         if (version != _listingVersion || _closing || _closed) return;
         _files.ItemsSource = ordered;
+        if (_selectAfter is { } wanted && ordered.FirstOrDefault(item => string.Equals(item.Path, wanted, StringComparison.OrdinalIgnoreCase)) is { } match)
+        {
+            _selectAfter = null;
+            _holdNotice = true;
+            _files.SelectedItem = match;
+            _files.ScrollIntoView(match);
+        }
         ShowEmptyNotice(ordered, query);
         UpdateSelection();
+        _holdNotice = false;
     }
     private VideoBrowserEntry[] Selected() => _files.SelectedItems?.OfType<VideoBrowserEntry>().ToArray() ?? [];
     internal static string Count(int count, string one) => count == 1 ? $"1 {one}" : $"{count} {one}s";
     internal static string SelectionText(VideoBrowserMode mode, int selected, string[] paths, bool folder) =>
         folder ? "Press Enter to open this folder." : paths.Length == 0 ? "Select a video." :
         mode == VideoBrowserMode.Merger ? $"{Count(paths.Length, "video")} selected." :
-        selected > 1 ? $"{selected} selected. {Path.GetFileName(paths[0])} is the newest and will be used." : $"Selected: {Path.GetFileName(paths[0])}";
+        selected <= 1 ? $"Selected: {Path.GetFileName(paths[0])}" :
+        mode == VideoBrowserMode.Crop ? $"{selected} selected. Only {Path.GetFileName(paths[0])}, selected first, will be used." :
+        $"{selected} selected. {Path.GetFileName(paths[0])} is the newest and will be used.";
     private void UpdateSelection()
     {
         var selection = Selected();
         var paths = VideoBrowser.Choose(selection, _mode);
         bool folder = selection is [{ Folder: true }];
         _open.IsEnabled = !_checking && (paths.Length > 0 || folder);
-        if (selection.Length > 0) _notice = "";
+        if (selection.Length > 0 && !_holdNotice) _notice = "";
         string text = _notice.Length > 0 ? _notice : SelectionText(_mode, selection.Length, paths, folder);
         _status.Text = _skippedNotice.Length == 0 ? text : text + " " + _skippedNotice;
         QueuePreview(selection.FirstOrDefault(item => !item.Folder));

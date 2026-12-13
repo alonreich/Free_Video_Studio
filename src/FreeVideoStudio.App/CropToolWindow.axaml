@@ -297,7 +297,7 @@
                             Padding="16,5">
                         <Grid ColumnDefinitions="Auto, *, Auto">
                             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12">
-                                <Button Name="OpenVideoButton" Classes="Secondary" Content="OPEN VIDEO" MinWidth="120" ToolTip.Tip="Pick a video on this PC. Nothing is uploaded." Cursor="Hand" />
+                                <Button Name="OpenVideoButton" Classes="Secondary" Content="OPEN VIDEO" MinWidth="120" ToolTip.Tip="Pick a video on this PC (Ctrl+O). Nothing is uploaded." Cursor="Hand" />
                                 <Button Name="SnapshotButton" Classes="Primary" Content="START CROPPING" MinWidth="130" ToolTip.Tip="Take a picture of this frame so you can start drawing boxes." IsEnabled="False" Cursor="Hand" />
                                 <Button Name="MagicWandButton" Classes="Secondary AiFeature" Content="MAGIC WAND" MinWidth="150" ToolTip.Tip="Let the computer look through the whole clip and find the HUD pieces for you. Click a box it finds to label it." IsVisible="False" Cursor="Hand" />
                                 <Button Name="WandAskAgainButton" Classes="Secondary AiFeature" Content="Ask AI again" Margin="8,0,0,0" IsVisible="False" Cursor="Hand" AutomationProperties.Name="Ask the AI again" ToolTip.Tip="The Magic Wand reused the AI's earlier answer for this video. Press to send the frozen frame again for a fresh answer." />

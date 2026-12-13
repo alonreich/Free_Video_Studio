@@ -24,6 +24,7 @@ internal sealed partial class VideoBrowserWindow
         if (!(await player.SetPropertyDoubleAsync("volume", _level.Value)).Succeeded) return false;
         return (await player.SetPropertyAsync("mute", _muted ? "yes" : "no")).Succeeded;
     }
+    internal static double PreviewVolumeStep(double level, bool up) => Math.Clamp(level + (up ? 5 : -5), 0, 100);
     private Grid BuildAudio()
     {
         var rail = new Grid { Width = 57, RowDefinitions = new("*,Auto"), Background = Brushes.Transparent,
@@ -45,7 +46,7 @@ internal sealed partial class VideoBrowserWindow
             icon.Data = _muted || _level.Value == 0 ? MasterVolumeUi.SpeakerMuted : MasterVolumeUi.SpeakerOn;
             string action = _muted ? "Unmute preview" : "Mute preview";
             Avalonia.Automation.AutomationProperties.SetName(speaker, action);
-            ToolTip.SetTip(speaker, _muted ? "Preview sound is off. Click to turn it on." : "Click to turn the preview sound off.");
+            ToolTip.SetTip(speaker, (_muted ? "Preview sound is off. Click to turn it on." : "Click to turn the preview sound off.") + " Up and Down arrows change the volume.");
         }
         var idle = new System.Diagnostics.Stopwatch();
         void Reveal()
@@ -55,13 +56,13 @@ internal sealed partial class VideoBrowserWindow
             _level.Opacity = 1;
             idle.Restart();
             _fade.Stop();
-            if (rail.IsPointerOver || _level.IsInteracting) return;
+            if (rail.IsPointerOver || _level.IsInteracting || rail.IsKeyboardFocusWithin) return;
             _fade.Interval = TimeSpan.FromSeconds(3);
             _fade.Start();
         }
         _fade.Tick += (_, _) =>
         {
-            if (rail.IsPointerOver || _level.IsInteracting) { Reveal(); return; }
+            if (rail.IsPointerOver || _level.IsInteracting || rail.IsKeyboardFocusWithin) { Reveal(); return; }
             _fade.Interval = TimeSpan.FromMilliseconds(40);
             _level.Opacity = Math.Clamp((5 - idle.Elapsed.TotalSeconds) / 2, 0, 1);
             if (_level.Opacity <= 0)
@@ -71,6 +72,14 @@ internal sealed partial class VideoBrowserWindow
             }
         };
         rail.PointerEntered += (_, _) => Reveal();
+        rail.GotFocus += (_, _) => Reveal();
+        rail.LostFocus += (_, _) => Reveal();
+        speaker.KeyDown += (_, e) =>
+        {
+            if (e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.Up or Key.Down)) return;
+            e.Handled = true;
+            _level.Value = PreviewVolumeStep(_level.Value, e.Key == Key.Up);
+        };
         rail.PointerExited += (_, _) => Reveal();
         _level.PointerCaptureLost += (_, _) => Reveal();
         _level.ValueChanged += (_, _) =>

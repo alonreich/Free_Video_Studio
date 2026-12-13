@@ -102,12 +102,12 @@ public sealed class VideoBrowserTests
     [Fact]
     public void WordingNamesTheRealButtonAndCountsCorrectly()
     {
-        Assert.Equal("Select File", VideoBrowserWindow.OpenLabel(VideoBrowserMode.Editor));
-        Assert.Equal("Select File", VideoBrowserWindow.OpenLabel(VideoBrowserMode.Crop));
+        Assert.Equal("Open Video", VideoBrowserWindow.OpenLabel(VideoBrowserMode.Editor));
+        Assert.Equal("Open Video", VideoBrowserWindow.OpenLabel(VideoBrowserMode.Crop));
         Assert.Equal("Add Videos", VideoBrowserWindow.OpenLabel(VideoBrowserMode.Merger));
         Assert.Contains("Add Videos", VideoBrowserWindow.PreviewFailedText(VideoBrowserMode.Merger));
         Assert.DoesNotContain("editor", VideoBrowserWindow.PreviewFailedText(VideoBrowserMode.Crop));
-        Assert.Contains("ADD VIDEO", VideoBrowserWindow.FailureText(VideoBrowserMode.Merger));
+        Assert.Contains("ADD VIDEOS", VideoBrowserWindow.FailureText(VideoBrowserMode.Merger));
         Assert.Contains("Crop Tool", VideoBrowserWindow.FailureText(VideoBrowserMode.Crop));
         Assert.Equal("1 video", VideoBrowserWindow.Count(1, "video"));
         Assert.Equal("3 videos", VideoBrowserWindow.Count(3, "video"));
@@ -115,6 +115,118 @@ public sealed class VideoBrowserTests
         Assert.Equal("Selected: a.mp4", VideoBrowserWindow.SelectionText(VideoBrowserMode.Editor, 1, ["C:\\a.mp4"], false));
         Assert.Contains("newest", VideoBrowserWindow.SelectionText(VideoBrowserMode.Editor, 2, ["C:\\b.mp4"], false));
         Assert.DoesNotContain("(s)", VideoBrowserWindow.SelectionText(VideoBrowserMode.Merger, 1, ["a.mp4"], false));
+        string crop = VideoBrowserWindow.SelectionText(VideoBrowserMode.Crop, 2, ["C:\\a.mp4"], false);
+        Assert.DoesNotContain("newest", crop);
+        Assert.Contains("a.mp4, selected first, will be used", crop);
+    }
+    private static string Root()
+    {
+        string root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "FreeVideoStudio.sln"))) root = Path.GetDirectoryName(root)!;
+        return root;
+    }
+    private static string Work(string name)
+    {
+        string folder = Path.Combine(TestArtifactDirectory.SuiteWork(TestOutputSuite.Name), name);
+        if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        return Directory.CreateDirectory(folder).FullName;
+    }
+    [Fact]
+    public void PasteClashOffersAFreeNameAndReportsSkippedFiles()
+    {
+        string folder = Work("video-browser-clash");
+        File.WriteAllText(Path.Combine(folder, "clip.mp4"), "a");
+        File.WriteAllText(Path.Combine(folder, "clip (2).mp4"), "b");
+        Assert.Equal("clip (3).mp4", VideoBrowserWindow.FreeName(folder, "clip.mp4"));
+        Assert.Equal("File already here", VideoBrowserWindow.PromptTitle(VideoBrowserWindow.NamePrompt.Clash));
+        Assert.Equal("Rename folder", VideoBrowserWindow.PromptTitle(VideoBrowserWindow.NamePrompt.RenameFolder));
+        Assert.Equal("Copied 2 videos here. 1 skipped.", VideoBrowserWindow.PasteResult(2, 1, false));
+        Assert.Equal("Moved 1 video here.", VideoBrowserWindow.PasteResult(1, 0, true));
+        Assert.Equal("Nothing was pasted. 2 skipped.", VideoBrowserWindow.PasteResult(0, 2, false));
+        string actions = File.ReadAllText(Path.Combine(Root(), "src", "FreeVideoStudio.App", "Controls", "VideoBrowserWindow.Actions.cs"));
+        Assert.Contains("PromptNameAsync(NamePrompt.Clash", actions);
+        Assert.Contains("clash ? \"Skip\" : \"Cancel\"", actions);
+    }
+    [Fact]
+    public async System.Threading.Tasks.Task StoppedCopyRemovesTheUnfinishedFileAndKeepsTheSource()
+    {
+        string folder = Work("video-browser-transfer");
+        string source = Path.Combine(folder, "big.mp4");
+        File.WriteAllBytes(source, new byte[4 << 20]);
+        string copy = Path.Combine(folder, "copy.mp4");
+        await VideoBrowserWindow.TransferAsync(source, copy, false, CancellationToken.None);
+        Assert.Equal(new FileInfo(source).Length, new FileInfo(copy).Length);
+        string stopped = Path.Combine(folder, "stopped.mp4");
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => VideoBrowserWindow.TransferAsync(source, stopped, false, new CancellationToken(true)));
+        Assert.False(File.Exists(stopped));
+        Assert.True(File.Exists(source));
+        await Assert.ThrowsAsync<IOException>(() => VideoBrowserWindow.TransferAsync(source, copy, false, CancellationToken.None));
+        Assert.True(File.Exists(copy));
+        Assert.Contains("unfinished video was removed", VideoBrowserWindow.FailureText(new OperationCanceledException(), false));
+        string preview = File.ReadAllText(Path.Combine(Root(), "src", "FreeVideoStudio.App", "Controls", "VideoBrowserWindow.Preview.cs"));
+        Assert.Contains("if (_paste != null)", preview);
+        Assert.Contains("StopPasteThenCloseAsync", preview);
+    }
+    [Fact]
+    public void TypedFilePathIsRecognisedSoTheBrowserCanSelectIt()
+    {
+        string folder = Work("video-browser-typed");
+        string clip = Path.Combine(folder, "match.mp4");
+        File.WriteAllText(clip, "");
+        Assert.Equal(clip, VideoBrowserWindow.TypedFile("\"" + clip + "\"", ""));
+        Assert.Equal(clip, VideoBrowserWindow.TypedFile("match.mp4", folder));
+        Assert.Null(VideoBrowserWindow.TypedFile(folder, ""));
+        Assert.Null(VideoBrowserWindow.TypedFile("   ", folder));
+        Assert.Null(VideoBrowserWindow.TypedFile("bad|name", folder));
+    }
+    [Fact]
+    public void PreviewVolumeWorksFromTheKeyboard()
+    {
+        Assert.Equal(65, VideoBrowserWindow.PreviewVolumeStep(60, true));
+        Assert.Equal(100, VideoBrowserWindow.PreviewVolumeStep(98, true));
+        Assert.Equal(0, VideoBrowserWindow.PreviewVolumeStep(3, false));
+        string audio = File.ReadAllText(Path.Combine(Root(), "src", "FreeVideoStudio.App", "Controls", "VideoBrowserWindow.Audio.cs"));
+        Assert.Contains("rail.GotFocus += (_, _) => Reveal();", audio);
+        Assert.Contains("rail.IsKeyboardFocusWithin", audio);
+    }
+    [Fact]
+    public void BrowserNamesAndKeysMatchAcrossTheThreeApps()
+    {
+        string app = Path.Combine(Root(), "src", "FreeVideoStudio.App");
+        string window = File.ReadAllText(Path.Combine(app, "Controls", "VideoBrowserWindow.cs"));
+        Assert.Contains("\"Show in Explorer\"", window);
+        Assert.Contains("\"Use Windows picker\"", window);
+        Assert.DoesNotContain("\"Windows File Explorer\"", window);
+        Assert.DoesNotContain("Open Reference Video", window);
+        Assert.Contains("_location.IsFocused && !string.Equals(_location.Text", window);
+        Assert.Contains("if (!TryBeginPick(owner)) return [];", window);
+        Assert.Contains("EndPick(owner);", window);
+        string merger = File.ReadAllText(Path.Combine(app, "VideoMergerWindow.axaml"));
+        Assert.Contains("Header=\"Add Videos...\" InputGesture=\"Ctrl+O\"", merger);
+        Assert.Contains("Content=\"ADD VIDEOS\"", merger);
+        Assert.Contains("Key.O && e.KeyModifiers == Avalonia.Input.KeyModifiers.Control", File.ReadAllText(Path.Combine(app, "VideoMergerWindow.axaml.cs")));
+        Assert.Contains("Key.O && e.KeyModifiers == KeyModifiers.Control", File.ReadAllText(Path.Combine(app, "CropToolWindow.axaml.cs")));
+    }
+    [Fact]
+    public void CancelStaysRedOnPurpose()
+    {
+        string preview = File.ReadAllText(Path.Combine(Root(), "src", "FreeVideoStudio.App", "Controls", "VideoBrowserWindow.Preview.cs"));
+        Assert.Contains("var cancel = ActionButton(\"Cancel\"", preview);
+        Assert.Contains("cancel.Classes.Add(\"Danger\");", preview);
+    }
+    [Fact]
+    public void MergerAddsDuplicatesWithOneQuestionAndPlainCounts()
+    {
+        Assert.Equal("2 videos added. 1 skipped.", VideoMergerWindow.AddedText(2, 1));
+        Assert.Equal("1 video added.", VideoMergerWindow.AddedText(1, 0));
+        string many = VideoMergerWindow.DuplicatesMessage(Enumerable.Range(1, 8).Select(i => $"C:\\v\\clip{i}.mp4").ToArray());
+        Assert.StartsWith("8 of these videos are already in the list:", many);
+        Assert.Contains("clip6.mp4", many);
+        Assert.DoesNotContain("clip7.mp4", many);
+        Assert.Contains("…and 2 more", many);
+        string source = File.ReadAllText(Path.Combine(Root(), "src", "FreeVideoStudio.App", "VideoMergerWindow.axaml.cs"));
+        Assert.DoesNotContain("video file(s) added", source);
+        Assert.DoesNotContain("No files selected.", source);
     }
     [Fact]
     public void FileActionErrorsNameTheRealCause()
