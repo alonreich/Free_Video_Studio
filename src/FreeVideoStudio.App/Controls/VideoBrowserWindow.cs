@@ -68,20 +68,31 @@ internal sealed partial class VideoBrowserWindow : Window
             var writer = SessionStateWriter.For();
             await writer.PrimeAsync();
             string[] saved = VideoBrowser.StartCandidates(writer.ReadSnapshot(), key).ToArray();
-            var dialog = new VideoBrowserWindow(mode, key, writer) { _inUse = inUse?.Where(path => path.Length > 0).ToArray() ?? [] };
-            dialog.Opened += async (_, _) =>
+            string[] used = inUse?.Where(path => path.Length > 0).ToArray() ?? [];
+            string? reopen = null;
+            string? reselect = null;
+            while (true)
             {
-                string first = await Task.Run(() =>
+                var dialog = new VideoBrowserWindow(mode, key, writer) { _inUse = used, _selectAfter = reselect };
+                string[] starts = reopen == null ? saved : [reopen, .. saved];
+                dialog.Opened += async (_, _) =>
                 {
-                    if (saved.FirstOrDefault(Directory.Exists) is { } last) return last;
-                    string folder = fallback();
-                    return Directory.Exists(folder) ? folder : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-                });
-                if (dialog._history.Count == 0 && dialog._navigation == null && !dialog._closing && !dialog._closed) await dialog.NavigateAsync(first);
-                if (!dialog._closing && !dialog._closed) dialog._files.Focus(NavigationMethod.Tab);
-            };
-            await dialog.ShowDialog(owner);
-            return dialog._native ? await dialog.OpenNativeAsync(owner) : dialog._result;
+                    string first = await Task.Run(() =>
+                    {
+                        if (starts.FirstOrDefault(Directory.Exists) is { } last) return last;
+                        string folder = fallback();
+                        return Directory.Exists(folder) ? folder : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                    });
+                    if (dialog._history.Count == 0 && dialog._navigation == null && !dialog._closing && !dialog._closed) await dialog.NavigateAsync(first);
+                    if (!dialog._closing && !dialog._closed) dialog._files.Focus(NavigationMethod.Tab);
+                };
+                await dialog.ShowDialog(owner);
+                if (!dialog._native) return dialog._result;
+                string[] picked = await dialog.OpenNativeAsync(owner);
+                if (!ReturnToBrowser(dialog._native, picked)) return picked;
+                reopen = dialog._folder.Length > 0 ? dialog._folder : reopen;
+                reselect = dialog._lastSelected;
+            }
         }
         catch (Exception ex)
         {
@@ -100,6 +111,26 @@ internal sealed partial class VideoBrowserWindow : Window
         VideoBrowserMode.Crop => "The video browser could not open. Press OPEN VIDEO in the Crop Tool to try again.",
         _ => "The video browser could not open. Press OPEN VIDEO to try again."
     };
+    internal static bool ReturnToBrowser(bool native, string[] picked) => native && picked.Length == 0;
+    private string? _lastSelected;
+    internal const string StillLoadingText = "Still loading this folder…";
+    internal static string LoadingText(string folder)
+    {
+        string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder));
+        return $"Loading {(name.Length == 0 ? folder : name)}…";
+    }
+    internal static string NavigateFailText(Exception ex, bool typed) => ex switch
+    {
+        DirectoryNotFoundException or FileNotFoundException when typed => "Folder not found. Fix the path and press Enter, or press Esc.",
+        DirectoryNotFoundException or FileNotFoundException => "This folder is no longer there. Choose another folder.",
+        UnauthorizedAccessException => "Windows did not allow opening this folder. Choose another folder.",
+        _ when typed => "This folder could not be opened. Fix the path and press Enter, or press Esc.",
+        _ => "This folder could not be opened. Check the path or choose another folder."
+    };
+    internal static VideoBrowserEntry? PreviewEntry(VideoBrowserEntry[] selection, string[] chosen, VideoBrowserMode mode) =>
+        mode == VideoBrowserMode.Merger || chosen.Length == 0
+            ? selection.FirstOrDefault(item => !item.Folder)
+            : selection.FirstOrDefault(item => string.Equals(item.Path, chosen[0], StringComparison.OrdinalIgnoreCase));
     internal static string OpenLabel(VideoBrowserMode mode) => mode == VideoBrowserMode.Merger ? "Add Videos" : "Open Video";
     private async Task<string[]> OpenNativeAsync(Window owner)
     {
@@ -217,6 +248,7 @@ internal sealed partial class VideoBrowserWindow : Window
         frame.Bind(Border.BorderBrushProperty, frame.GetResourceObservable("WindowTitleBorder"));
         Content = new Grid { Children = { frame } };
         WindowResizeGrip.Attach(this, "Drag to resize this window");
+        DialogFit.AttachTitleDrag(this);
         AddHandler(KeyDownEvent, async (_, e) => await HandleKeysAsync(e), RoutingStrategies.Tunnel);
         Closing += HandleClosing;
     }
@@ -265,6 +297,9 @@ internal sealed partial class VideoBrowserWindow : Window
             (KeyModifiers.None, Key.F5) => async () => { RefreshDrivesAsync().Forget("The drive list could not refresh."); if (_folder.Length > 0) await NavigateAsync(_folder, keepView: true); },
             (KeyModifiers.Control, Key.F) or (KeyModifiers.None, Key.F3) => () => { _search.Focus(); _search.SelectAll(); return Task.CompletedTask; },
             (KeyModifiers.Control, Key.L) or (KeyModifiers.Alt, Key.D) => () => { _location.Focus(); _location.SelectAll(); return Task.CompletedTask; },
+            (KeyModifiers.None, Key.Space) when !typing && _files.IsKeyboardFocusWithin => TogglePlayAsync,
+            (KeyModifiers.Shift, Key.Left) when !typing && _files.IsKeyboardFocusWithin => () => SeekAsync(-20),
+            (KeyModifiers.Shift, Key.Right) when !typing && _files.IsKeyboardFocusWithin => () => SeekAsync(20),
             (KeyModifiers.None, Key.Escape) => () =>
             {
                 if (_search.IsFocused && !string.IsNullOrEmpty(_search.Text)) _search.Text = "";
@@ -324,7 +359,13 @@ internal sealed partial class VideoBrowserWindow : Window
         int next = _index + delta;
         return next >= 0 && next < _history.Count ? NavigateAsync(_history[next], next) : Task.CompletedTask;
     }
-    private async Task NavigateAsync(string path, int? historyIndex = null, bool keepView = false)
+    private async Task ShowLoadingLaterAsync(CancellationTokenSource request, string path)
+    {
+        try { await Task.Delay(300, request.Token); }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { return; }
+        if (ReferenceEquals(_navigation, request) && !_closing && !_closed) _status.Text = LoadingText(path);
+    }
+    private async Task NavigateAsync(string path, int? historyIndex = null, bool keepView = false, bool typed = false)
     {
         _navigation?.Cancel();
         QueuePreview(null);
@@ -334,8 +375,10 @@ internal sealed partial class VideoBrowserWindow : Window
         {
             if (string.IsNullOrWhiteSpace(path)) return;
             path = Path.GetFullPath(path.Trim().Trim('"'), _folder.Length > 0 ? _folder : Environment.CurrentDirectory);
-            var (entries, skipped) = await Task.Run(() => (VideoBrowser.Read(path, _mode, request.Token, out int count), count), request.Token);
+            ShowLoadingLaterAsync(request, path).Forget("The folder loading text could not show.");
+            var (entries, skipped, recyclable) = await Task.Run(() => (VideoBrowser.Read(path, _mode, request.Token, out int count), count, VideoBrowser.Recyclable(path)), request.Token);
             if (request.IsCancellationRequested) return;
+            _recyclable = recyclable;
             _skippedNotice = VideoBrowser.SkippedNotice(skipped);
             if (historyIndex.HasValue) _index = historyIndex.Value;
             else if (!string.Equals(path, _folder, StringComparison.OrdinalIgnoreCase))
@@ -348,11 +391,19 @@ internal sealed partial class VideoBrowserWindow : Window
             _folder = path; _location.Text = path; _entries = entries;
             if (!same) _search.Text = "";
             VideoBrowserPictures.Prepare(entries);
-            Remember(path); UpdatePinButton(); await RefreshListAsync(); _back.IsEnabled = _index > 0; _forward.IsEnabled = _index + 1 < _history.Count;
+            Remember(path); UpdatePinButton(); MarkPlaces(); await RefreshListAsync(); _back.IsEnabled = _index > 0; _forward.IsEnabled = _index + 1 < _history.Count;
             if (same) RestoreView(offset);
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { return; }
-        catch (Exception ex) { if (!request.IsCancellationRequested) { _location.Text = _folder; RuntimeLog.Swallowed(ex); _status.Text = "This folder could not be opened. Check the path or choose another folder."; } }
+        catch (Exception ex)
+        {
+            if (request.IsCancellationRequested) return;
+            RuntimeLog.Swallowed(ex);
+            _status.Text = NavigateFailText(ex, typed);
+            if (!typed) { _location.Text = _folder; return; }
+            _location.Focus();
+            _location.SelectAll();
+        }
         finally { if (ReferenceEquals(_navigation, request)) _navigation = null; }
     }
     internal static string? TypedFile(string typed, string current)
@@ -369,7 +420,7 @@ internal sealed partial class VideoBrowserWindow : Window
     {
         string current = _folder;
         string? file = await Task.Run(() => TypedFile(typed, current));
-        if (file == null) { await NavigateAsync(typed); return; }
+        if (file == null) { await NavigateAsync(typed, typed: true); return; }
         if (!VideoBrowser.Supports(file, _mode))
         {
             _status.Text = $"This file type is not supported here. Use {string.Join(", ", VideoBrowser.Patterns(_mode).Select(pattern => pattern[2..].ToUpperInvariant()))}.";
@@ -451,12 +502,14 @@ internal sealed partial class VideoBrowserWindow : Window
         if (selection.Length > 0 && !_holdNotice) _notice = "";
         string text = _notice.Length > 0 ? _notice : SelectionText(_mode, selection.Length, paths, folder);
         _status.Text = _skippedNotice.Length == 0 ? text : text + " " + _skippedNotice;
-        QueuePreview(selection.FirstOrDefault(item => !item.Folder));
+        _lastSelected = selection.FirstOrDefault()?.Path;
+        QueuePreview(PreviewEntry(selection, paths, _mode));
     }
     private async Task ActivateAsync()
     {
         var selected = Selected();
-        if (_navigation != null || _busy) return;
+        if (_navigation != null) { _status.Text = StillLoadingText; return; }
+        if (_busy) { _status.Text = "Still working on the last file action…"; return; }
         if (selected is [{ Folder: true } folder]) { await NavigateAsync(folder.Path); return; }
         var paths = VideoBrowser.Choose(selected, _mode);
         if (paths.Length == 0) return;
@@ -478,7 +531,7 @@ internal sealed partial class VideoBrowserWindow : Window
         }
         finally { _checking = false; _open.IsEnabled = !_closing && !_closed && Selected().Length > 0; }
         if (_closing || _closed || listing != _listingVersion || _navigation != null || !selected.SequenceEqual(Selected())) return;
-        if (existing.Length != paths.Length) { await NavigateAsync(_folder); _status.Text = "A selected file is gone. Select another video."; return; }
+        if (existing.Length != paths.Length) { await NavigateAsync(_folder, keepView: true); _status.Text = "A selected file is gone. Select another video."; return; }
         _result = paths; Close();
     }
     private Task RevealAsync()

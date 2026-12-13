@@ -43,6 +43,22 @@ internal static class VideoBrowser
     internal static bool Uses(IReadOnlyCollection<string> inUse, string path, bool folder) =>
         inUse.Any(used => string.Equals(used, path, StringComparison.OrdinalIgnoreCase) ||
             folder && used.StartsWith(Path.TrimEndingDirectorySeparator(path) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+    internal const string AlreadyOpenText = "This video is already open. Your work is kept.";
+    internal static bool IsOpen(string picked, string? current) =>
+        !string.IsNullOrWhiteSpace(current) && string.Equals(Path.TrimEndingDirectorySeparator(picked), Path.TrimEndingDirectorySeparator(current), StringComparison.OrdinalIgnoreCase);
+    internal static bool Recyclable(string folder)
+    {
+        try
+        {
+            string? root = Path.GetPathRoot(folder);
+            return root is { Length: > 0 } && !root.StartsWith(@"\\", StringComparison.Ordinal) && new DriveInfo(root).DriveType == DriveType.Fixed;
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            RuntimeLog.Swallowed(ex);
+            return false;
+        }
+    }
     internal static string InUseTag(VideoBrowserMode mode) => mode == VideoBrowserMode.Merger ? "Added" : "In use";
     internal static VideoBrowserEntry[] Read(string folder, VideoBrowserMode mode, CancellationToken token) => Read(folder, mode, token, out _);
     internal static VideoBrowserEntry[] Read(string folder, VideoBrowserMode mode, CancellationToken token, out int skipped)

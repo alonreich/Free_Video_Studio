@@ -105,7 +105,7 @@ public static class DialogFit
         window.Content = host;
     }
 
-    private static void AttachTitleDrag(Window window)
+    internal static void AttachTitleDrag(Window window)
     {
         window.PointerPressed += (_, e) =>
         {

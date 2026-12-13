@@ -52,16 +52,20 @@ internal sealed partial class VideoBrowserWindow
         _previewMessage.Margin = new Thickness(2,6,2,0);
         var controls = _transport;
         var back = ActionButton("", () => SeekAsync(-20));
-        var toggle = ActionButton("", async () =>
-        {
-            if (_video.IpcClient is { } player && _video.Opacity > 0)
-                await player.SetPropertyAsync("pause", player.IsPaused ? "no" : "yes");
-        });
+        var toggle = ActionButton("", TogglePlayAsync);
         var forward = ActionButton("", () => SeekAsync(20));
         Transport(back, "Back 20 seconds", "M12 1L0 10 12 19Z M24 1L12 10 24 19Z");
+        ToolTip.SetTip(back, "Back 20 seconds (Shift+Left)");
         Transport(forward, "Forward 20 seconds", "M0 1L12 10 0 19Z M12 1L24 10 12 19Z");
-        Transport(toggle, "Play / Pause", "M3 1L21 12 3 23Z");
-        void ShowPlay(bool paused) => ((PathIcon)toggle.Content!).Data = Geometry.Parse(paused ? "M3 1L21 12 3 23Z" : "M2 1H9V23H2Z M15 1H22V23H15Z");
+        ToolTip.SetTip(forward, "Forward 20 seconds (Shift+Right)");
+        Transport(toggle, PlayName(true), "M3 1L21 12 3 23Z");
+        void ShowPlay(bool paused)
+        {
+            ((PathIcon)toggle.Content!).Data = Geometry.Parse(paused ? "M3 1L21 12 3 23Z" : "M2 1H9V23H2Z M15 1H22V23H15Z");
+            Avalonia.Automation.AutomationProperties.SetName(toggle, PlayName(paused));
+            ToolTip.SetTip(toggle, PlayName(paused) + " (Space)");
+        }
+        ShowPlay(true);
         _onPause = paused => Avalonia.Threading.Dispatcher.UIThread.Post(() => ShowPlay(paused));
         controls.Children.Add(back);
         controls.Children.Add(toggle);
@@ -93,6 +97,12 @@ internal sealed partial class VideoBrowserWindow
         button.Height = 40;
         ((PathIcon)button.Content!).Width = 20;
         ((PathIcon)button.Content!).Height = 18;
+    }
+    internal static string PlayName(bool paused) => paused ? "Play" : "Pause";
+    private async Task TogglePlayAsync()
+    {
+        if (_video.IpcClient is { } player && _video.Opacity > 0)
+            await player.SetPropertyAsync("pause", player.IsPaused ? "no" : "yes");
     }
     private async Task SeekAsync(int seconds)
     {
