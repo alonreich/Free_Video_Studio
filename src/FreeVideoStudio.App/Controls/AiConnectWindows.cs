@@ -43,10 +43,11 @@ internal static class AiDialogParts
         return t;
     }
 
-    internal static Button Button(string text, string cls, bool isDefault = false)
+    internal static Button Button(string text, string cls, bool isDefault = false, bool ai = false)
     {
         var b = new Button { Content = text, IsDefault = isDefault, Margin = new Thickness(8, 0, 0, 0) };
         b.Classes.Add(cls);
+        if (ai) b.Classes.Add(AiIcon.ButtonClass);
         return b;
     }
 
@@ -152,7 +153,7 @@ public sealed class AiConnectWindow : Window
         refresh.Click += (_, _) => { AiCliBridge.ForgetDetection(); Fill(); };
         var cancel = AiDialogParts.Button(firstRun ? "Not now" : "Cancel", "Secondary");
         cancel.Click += (_, _) => Close();
-        _done = AiDialogParts.Button("Done", "Primary", true);
+        _done = AiDialogParts.Button("Done", "Primary", true, ai: true);
         _done.MinWidth = 110;
         _done.Click += (_, _) => DoneAsync().Forget("Could not switch the AI.");
         root.Children.Add(AiDialogParts.Row(refresh, cancel, _done));
@@ -458,7 +459,7 @@ public sealed class AiFallbackWindow : Window
         if (q.Choices.Count > 0) root.Children.Add(AiDialogParts.Text(this, "Continue with (best first)", true));
         foreach (AiFallbackChoice c in q.Choices)
         {
-            var b = AiDialogParts.Button($"{c.Title}  ·  {c.Detail}", "Primary");
+            var b = AiDialogParts.Button($"{c.Title}  ·  {c.Detail}", "Primary", ai: true);
             b.HorizontalAlignment = HorizontalAlignment.Stretch;
             b.Margin = new Thickness(0, 2);
             string id = c.ConnectionId.Length > 0 ? c.ConnectionId : AiConnections.MainId(c.Vendor);
@@ -477,7 +478,7 @@ public sealed class AiFallbackWindow : Window
         }
         var stop = AiDialogParts.Button("Stop this job", "Secondary", true);
         stop.Click += (_, _) => { Answer = AiFallbackAnswer.Stop; Close(); };
-        var accounts = AiDialogParts.Button("AI accounts…", "Secondary");
+        var accounts = AiDialogParts.Button("AI accounts…", "Secondary", ai: true);
         accounts.Click += (_, _) => AiAccountsWindow.OpenAsync(this).Forget("The AI accounts window could not open.");
         root.Children.Add(AiDialogParts.Row(accounts, stop));
         AiDialogParts.Finish(this, Title1, root);

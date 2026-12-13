@@ -36,11 +36,15 @@ internal sealed class AiCaptionReviewWindow : Window
     public const string AddLabel = "＋ Add a line at the play position";
     public const string UndoLabel = "↶ Undo";
     public const string PlayAllLabel = "▶ Play from the start";
-    public const string AskVoiceLabel = "🔊 Ask the AI how to say new words";
+    public const string AskVoiceLabel = "Ask the AI how to say new words";
     public const string KeepLabel = "✔ KEEP these captions";
     public const string DiscardLabel = "✖ Throw them away";
     public const string CancelEditLabel = "✖ Cancel my changes";
-    public const string WriteNewLabel = "✨ Write new captions with AI…";
+    public const string WriteNewLabel = "Write new captions with AI…";
+    public const string SoundTag = "AIREVIEWSOUND_01";
+    public const string TimesTag = "AIREVIEWTIMES_01";
+    public const string DuckLabel = "Lower the game and music while the AI voice talks (ducking)";
+    public const string CarveLabel = "Cut a space in the game and music sound for the voice (EQ carving)";
 
     private readonly ICaptionReviewHost _host;
     private readonly bool _speaks;
@@ -56,6 +60,7 @@ internal sealed class AiCaptionReviewWindow : Window
     private readonly Button _discardBtn = new() { Content = DiscardLabel };
     private readonly DispatcherTimer _follow = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private CaptionTrack _track;
+    private readonly CaptionTrack _original;
     private CaptionTrack _checkedForVoice;
     private CancellationTokenSource? _askCts;
     private int? _playingId;
@@ -67,7 +72,9 @@ internal sealed class AiCaptionReviewWindow : Window
     {
         _host = host;
         _track = track with { Lines = CaptionReviewEdits.Lines(track) };
+        if (writeNew == null) _track = WithRememberedSound(_track, SettingsManager.Instance.AiVoiceDuckLast, SettingsManager.Instance.AiVoiceCarveLast);
         _checkedForVoice = _track;
+        _original = _track;
         _speaks = track.Speaks;
         Title = WindowTitle;
         Width = 600;
@@ -100,6 +107,7 @@ internal sealed class AiCaptionReviewWindow : Window
         {
             var again = new Button { Content = WriteNewLabel };
             again.Classes.Add("Secondary");
+            again.Classes.Add(AiIcon.ButtonClass);
             ToolTip.SetTip(again, "Closes this list without changes and opens AI Captions to write new lines. Your captions stay until you keep new ones.");
             again.Click += (_, _) => { Finish(false); writeNew(); };
             controls.Add(again);
@@ -113,6 +121,7 @@ internal sealed class AiCaptionReviewWindow : Window
         var scroll = new ScrollViewer { Content = _rows, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
 
         _askBtn.Classes.Add("Secondary");
+        _askBtn.Classes.Add(AiIcon.ButtonClass);
         _askBtn.IsVisible = _speaks;
         ToolTip.SetTip(_askBtn, "Sends only your changed lines (text, no pictures) to your AI so the voice says names and game words right. Happens by itself when you press KEEP.");
         _askBtn.Click += async (_, _) => await AskHowToSayAsync(applyAfter: false);
@@ -128,6 +137,7 @@ internal sealed class AiCaptionReviewWindow : Window
         buttons.Children.Add(_keepBtn);
 
         var footer = new StackPanel { Spacing = 6, Margin = new Thickness(0, 8, 0, 0) };
+        if (_speaks) footer.Children.Add(BuildSoundPanel());
         footer.Children.Add(_status);
         footer.Children.Add(_askBtn);
         footer.Children.Add(buttons);
@@ -155,6 +165,136 @@ internal sealed class AiCaptionReviewWindow : Window
         Opened += (_, _) => { PlaceBesideOwner(); _follow.Start(); };
         Closed += (_, _) => { _follow.Stop(); _askCts?.Cancel(); };
         Rebuild();
+    }
+
+    internal static CaptionTrack WithRememberedSound(CaptionTrack track, bool duck, bool carve)
+        => track with { DuckUnderVoice = duck, CarveUnderVoice = carve };
+
+    internal static int VolumePercent(double volume) => (int)Math.Round(VoiceOverLevel.Clamp(volume) * 100.0);
+
+    private Control BuildSoundPanel()
+    {
+        var label = new TextBlock { Text = "AI voice volume", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+        var value = new TextBlock { Text = $"{VolumePercent(_track.VoiceVolume)}%", MinWidth = 44, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+        var slider = new Slider
+        {
+            Minimum = 0,
+            Maximum = VoiceOverLevel.MaxGain * 100,
+            Value = VolumePercent(_track.VoiceVolume),
+            TickFrequency = 10,
+            IsSnapToTickEnabled = false,
+            MinWidth = 180,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        AutomationPropertiesName(slider, "AI voice volume");
+        ToolTip.SetTip(slider, "How loud the AI voice is in the preview and in the finished video. 150% is the normal level.");
+        slider.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != Avalonia.Controls.Primitives.RangeBase.ValueProperty) return;
+            int p = (int)Math.Round(slider.Value);
+            value.Text = $"{p}%";
+            double volume = VoiceOverLevel.Clamp(p / 100.0);
+            if (Math.Abs(volume - _track.VoiceVolume) < 0.001) return;
+            _track = _track with { VoiceVolume = volume };
+            _checkedForVoice = _checkedForVoice with { VoiceVolume = volume };
+            _host.ReviewPreview(_track);
+        };
+        var volumeRow = new DockPanel();
+        DockPanel.SetDock(label, Dock.Left);
+        DockPanel.SetDock(value, Dock.Right);
+        volumeRow.Children.Add(label);
+        volumeRow.Children.Add(value);
+        volumeRow.Children.Add(slider);
+
+        var duck = new CheckBox { Content = DuckLabel, IsChecked = _track.DuckUnderVoice };
+        ToolTip.SetTip(duck, $"In the finished video the game sound and the music get {VoiceDuck.NarrationGameDip:P0} quieter only while the AI voice speaks. Remembered for next time.");
+        var carve = new CheckBox { Content = CarveLabel, IsChecked = _track.CarveUnderVoice };
+        ToolTip.SetTip(carve, "In the finished video the voice's frequencies are turned down a little in the game sound and the music while the AI voice speaks, so the voice is clear without making everything quieter. Remembered for next time.");
+        duck.IsCheckedChanged += (_, _) => SetSound(duck.IsChecked == true, carve.IsChecked == true);
+        carve.IsCheckedChanged += (_, _) => SetSound(duck.IsChecked == true, carve.IsChecked == true);
+
+        var panel = new StackPanel { Spacing = 4 };
+        panel.Children.Add(volumeRow);
+        panel.Children.Add(duck);
+        panel.Children.Add(carve);
+        return new Border
+        {
+            Child = panel,
+            Padding = new Thickness(8),
+            CornerRadius = new CornerRadius(6),
+            BorderThickness = new Thickness(1),
+            BorderBrush = ThemeResources.Brush(this, "AppBorderBrush", Brushes.Gray),
+        };
+    }
+
+    private void SetSound(bool duck, bool carve)
+    {
+        _track = _track with { DuckUnderVoice = duck, CarveUnderVoice = carve };
+        _checkedForVoice = _checkedForVoice with { DuckUnderVoice = duck, CarveUnderVoice = carve };
+        _host.ReviewPreview(_track);
+        var s = SettingsManager.Instance;
+        if (s.AiVoiceDuckLast == duck && s.AiVoiceCarveLast == carve) return;
+        bool saved = SettingsManager.Update(x => { x.AiVoiceDuckLast = duck; x.AiVoiceCarveLast = carve; });
+        RuntimeLog.Info("AiCommentary", $"{SoundTag}: under the AI voice: ducking {(duck ? "on" : "off")}, EQ carving {(carve ? "on" : "off")}{(saved ? " (remembered)" : " (could not save)")}.");
+    }
+
+    internal static string ClockText(double sec)
+    {
+        sec = Math.Round(Math.Max(0, sec), 1);
+        int minutes = (int)(sec / 60);
+        return FormattableString.Invariant($"{minutes}:{sec - minutes * 60:00.0}");
+    }
+
+    private TextBox TimeBox(int id, int number, bool start, double sec)
+    {
+        var box = new TextBox { Text = ClockText(sec), Width = 66, Padding = new Thickness(4, 2), HorizontalContentAlignment = HorizontalAlignment.Center };
+        AutomationPropertiesName(box, $"{(start ? "Start" : "End")} time of line {number}");
+        ToolTip.SetTip(box, $"When this line {(start ? "starts" : "ends")}, as minutes:seconds (for example 1:05.5). Press Enter to set it.");
+        void Commit()
+        {
+            var line = CaptionReviewEdits.Lines(_track).FirstOrDefault(l => l.Id == id);
+            if (line == null) return;
+            double current = start ? line.SourceStartSec : line.SourceEndSec;
+            if (!EditCaptionDialogWindow.TryParseTime(box.Text, out double typed))
+            {
+                box.Text = ClockText(current);
+                Say("Type a time like 1:05.5 (minutes:seconds).");
+                return;
+            }
+            if (Math.Abs(typed - current) < 0.05) { box.Text = ClockText(current); return; }
+            double s = start ? typed : line.SourceStartSec;
+            double e = start ? typed + (line.SourceEndSec - line.SourceStartSec) : typed;
+            if (e <= s) { box.Text = ClockText(current); Say("The end must be after the start."); return; }
+            RuntimeLog.Info("AiCommentary", $"{TimesTag}: line #{id} {(start ? "start" : "end")} typed as {typed:0.0} s.");
+            Change(t => CaptionReviewEdits.SetTimes(t, id, s, e, Min, Max), start ? "Start time set." : "End time set.");
+        }
+        box.LostFocus += (_, _) => Commit();
+        box.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key == Key.Enter) { Commit(); e.Handled = true; }
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        return box;
+    }
+
+    internal const string ProvenanceTag = "AICAPTIONSOURCE_01";
+
+    internal static IReadOnlyList<string> Provenance(CaptionTrack before, CaptionTrack after)
+    {
+        var old = CaptionReviewEdits.Lines(before).ToDictionary(l => l.Id);
+        var now = CaptionReviewEdits.Lines(after);
+        var result = new List<string>();
+        foreach (var l in now)
+        {
+            string at = TimeText(l);
+            if (!old.TryGetValue(l.Id, out var was)) { result.Add($"#{l.Id} {at} ADDED BY USER: \"{l.Text}\""); continue; }
+            bool text = !string.Equals(was.Text, l.Text, StringComparison.Ordinal);
+            bool time = Math.Abs(was.SourceStartSec - l.SourceStartSec) > 0.001 || Math.Abs(was.SourceEndSec - l.SourceEndSec) > 0.001;
+            if (!text && !time) result.Add($"#{l.Id} {at} AI: \"{l.Text}\"");
+            else result.Add($"#{l.Id} {at} {(text ? "TEXT EDITED BY USER" : "AI TEXT")}{(time ? $", TIME MOVED BY USER (was {TimeText(was)})" : "")}: \"{l.Text}\"{(text ? $" (AI wrote: \"{was.Text}\")" : "")}");
+        }
+        foreach (var gone in old.Values.Where(o => now.All(n => n.Id != o.Id)))
+            result.Add($"#{gone.Id} {TimeText(gone)} DELETED BY USER (AI wrote: \"{gone.Text}\")");
+        return result;
     }
 
     internal static string TimeText(CaptionLine l)
@@ -202,10 +342,10 @@ internal sealed class AiCaptionReviewWindow : Window
         play.Classes.Add("Primary");
         ToolTip.SetTip(play, "Play the video from this line.");
         play.Click += (_, _) => _host.ReviewPlayFrom(CaptionReviewEdits.Lines(_track).FirstOrDefault(l => l.Id == id)?.SourceStartSec ?? line.SourceStartSec);
-        var time = Muted(TimeText(line));
         var left = new StackPanel { Spacing = 2, Margin = new Thickness(0, 0, 8, 0) };
         left.Children.Add(play);
-        left.Children.Add(time);
+        left.Children.Add(TimeBox(id, number, true, line.SourceStartSec));
+        left.Children.Add(TimeBox(id, number, false, line.SourceEndSec));
 
         var box = new TextBox { Text = line.Text, TextWrapping = TextWrapping.Wrap, AcceptsReturn = false, MinHeight = 34 };
         AutomationPropertiesName(box, $"Words of line {number}");
@@ -382,6 +522,7 @@ internal sealed class AiCaptionReviewWindow : Window
         if (_finished) return;
         _finished = true;
         RuntimeLog.Info("AiCommentary", $"{ReviewTag}: review {(accept ? "kept" : "thrown away")} with {CaptionReviewEdits.Lines(_track).Count} line(s).");
+        foreach (string line in Provenance(_original, _track)) RuntimeLog.Info("AiCommentary", $"{ProvenanceTag}: {line}");
         _host.ReviewFinish(accept, _track);
         Close();
     }

@@ -212,6 +212,7 @@ public partial class GranularSpeedEditorWindow : Window
         if (string.IsNullOrEmpty(_killScanStatus)) return;
         var danger = Infrastructure.ThemeResources.Brush(this, "AppDangerBrush", Avalonia.Media.Brushes.IndianRed);
         var panel = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8 };
+        panel.Children.Add(Controls.AiIcon.Make(_killScanIsError ? danger : Infrastructure.ThemeResources.Brush(this, "AppTextPrimaryBrush", Avalonia.Media.Brushes.White), 12));
         panel.Children.Add(new TextBlock
         {
             Text = _killScanStatus,

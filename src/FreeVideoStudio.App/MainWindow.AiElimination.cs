@@ -384,6 +384,7 @@ public partial class MainWindow
             if (_isAiEliminationScanning)
             {
                 var panel = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6 };
+                panel.Children.Add(Controls.AiIcon.Make(Infrastructure.ThemeResources.Brush(this, "AppTextPrimaryBrush", Avalonia.Media.Brushes.White), 12));
                 panel.Children.Add(new TextBlock
                 {
                     Text = _aiEliminationStatus,
@@ -421,15 +422,20 @@ public partial class MainWindow
             }
             else
             {
-                chipContent = new TextBlock
+                var chipBrush = _aiEliminationStatusIsError
+                    ? (Avalonia.Media.IBrush)elimBrush
+                    : Infrastructure.ThemeResources.Brush(this, "AppTextPrimaryBrush", Avalonia.Media.Brushes.White);
+                var line = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6 };
+                line.Children.Add(Controls.AiIcon.Make(chipBrush, 12));
+                line.Children.Add(new TextBlock
                 {
                     Text = _aiEliminationStatus,
                     FontSize = Infrastructure.ThemeManager.ScaledFontSize(10),
-                    Foreground = _aiEliminationStatusIsError
-                        ? elimBrush
-                        : Infrastructure.ThemeResources.Brush(this, "AppTextPrimaryBrush", Avalonia.Media.Brushes.White),
+                    Foreground = chipBrush,
                     TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis,
-                };
+                    VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+                });
+                chipContent = line;
             }
 
             var chip = new Border

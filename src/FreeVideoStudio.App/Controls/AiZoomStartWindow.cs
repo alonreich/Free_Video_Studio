@@ -143,6 +143,7 @@ public sealed class AiZoomStartWindow : Window
         cancel.Classes.Add("Secondary");
         var start = new Button { Content = "Start", IsDefault = true, MinWidth = 110 };
         start.Classes.Add("Primary");
+        start.Classes.Add("AiFeature");
         cancel.Click += (_, _) => Close();
         start.Click += (_, _) => Accept();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };

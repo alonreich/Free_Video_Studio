@@ -57,6 +57,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   CommentaryWholeStoryTests.cs               10 SYS-AICOMMWHOLE | 01 TL-CAPTIONS | 06 PROJ-SCHEMA (AISTORYWHOLE_01, AICOMMPROFILE_01)
   AiAudit13Tests.cs                          10 SYS-AIAUDIT13 | 04 UI-AIAUDIT13
   AiAudit14Tests.cs                          10 SYS-AIAUDIT14 | 04 UI-AICOMMENTARY | 04 UI-SETTINGS-ABOUT
+  AiAudit15Tests.cs                          10 SYS-AIAUDIT15 | 04 UI-AICOMMENTARY | 02 AUD-VOICEOVER
   MainWindow.AiProvider.cs                   04 UI-AIEASE | 10 SYS-AISUBPLAN | 10 SYS-AICAPFALLOVER (unfinished-job notice)
   AiSubscriptionBridgeTests.cs               10 SYS-AISUBPLAN
   AiMultiBlockZoomWindow.cs                  04 UI-AIZOOM (AIMULTIBLOCK_01) | 07 UNDO-GRANULAR-APPLY
@@ -2293,6 +2294,8 @@ AICHOOSER_03 / AIFIRSTKEY_01 / AICONNECTTRUE_01 / AINOMODEGATE_01 / AIPLANTEXT_0
 SETAIONEROW_01 / AISESSIONLINE_01 / AIGOOGLEFREECOST_01 / AIMERGERETRY_01 / AICAPTIONINTRO_01 / AIREWRITENOTICE_01 / AIZOOMWHAT_01 / AISTORYREUSE_01   10 SYS-AIAUDIT13 | 04 UI-AIAUDIT13
 AIAUDIT_14                                   10 SYS-AIAUDIT14   [SettingsViewModel.cs, GranularSpeedEditorWindow.AiCommentary.cs, AiCaptionReviewWindow.cs, AiConnectWindows.cs, MainWindow.AiElimination.cs, AiAccountFix.cs, SettingsWindow.AiStatus.cs]
 SETPLANREADY_01 / AIEDITKEPT_01 / AISTARTEASY_01 / AIINSTALLLINE_01 / AIVOICENOTE_01 / AIMERGETIP_01 / AIMAINRETRY_01 / AIKILLCANCELBTN_01 / AIPLANWORDS_01 / SETACCOUNTSADV_01 / AIREUSEONE_01   10 SYS-AIAUDIT14 | 04 UI-AICOMMENTARY
+AIAUDIT_15                                   10 SYS-AIAUDIT15   [AiIcon.cs, AiCaptionReviewWindow.cs, GranularSpeedEditorWindow.AiCommentary.cs, CommentaryPacing.cs, VoiceDuck.cs, AudioFilterChain.cs, ProcessWorker.cs, MergerWorker.cs]
+AIICONALL_01 / AIOVERSOUNDNOASK_01 / AIWALKTHROUGH_01 / AICAPTIONSOURCE_01 / AIREVIEWTIMES_01 / AIREVIEWSOUND_01 / NARRATIONCHOICE_01   10 SYS-AIAUDIT15 | 04 UI-AICOMMENTARY
 AICOMMREUSE_01 / AICOMMBENCH_01              10 SYS-AICOMMREUSE | 05 SYS-STORAGE-TABLE | 03 FFM-LIBAVFRAME | 04 UI-AICOMMENTARY | 01 TL-CAPTIONS   [CommentaryEvidence.cs, CommentaryService.cs, GranularSpeedEditorWindow.AiCommentary.cs (LastCommentaryKey), CommentaryReuseTests.cs, CommentaryBenchmarkTests.cs]
 AISTORYWHOLE_01                              10 SYS-AICOMMWHOLE | 01 TL-CAPTIONS | 04 UI-AICOMMENTARY   [CommentaryStory.cs, CommentaryService.cs, GranularSpeedEditorWindow.AiCommentary.cs]
 AICOMMPROFILE_01                             10 SYS-AICOMMWHOLE | 01 TL-CAPTIONS | 04 UI-AICOMMENTARY | 06 PROJ-SCHEMA   [CaptionModel.cs, CaptionTrackJson.cs, AiCommentaryOptionsViewModel.cs]

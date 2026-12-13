@@ -15,22 +15,29 @@ public static class VoiceDuck
 
     public static double WeightFor(double gameDip) => Math.Clamp(gameDip / AudioFilterChain.VoiceDuckDepth, 0, 1);
 
+    public const string ChoiceTag = "NARRATIONCHOICE_01";
+
     public static IEnumerable<DuckWindow> GameWindows(VoiceOverTake take, double outputStartSec, double durationSec, bool userDuckOn)
     {
-        if (take.GameDip is double dip)
-        {
-            double w = WeightFor(dip);
-            if (w <= 0) yield break;
-            if (take.Spans is { Count: > 0 } spans)
-            {
-                foreach (var sp in spans)
-                    if (sp.EndSec > sp.StartSec) yield return new DuckWindow(outputStartSec + sp.StartSec, outputStartSec + sp.EndSec, w);
-            }
-            else yield return new DuckWindow(outputStartSec, outputStartSec + durationSec, w);
-        }
-        else if (userDuckOn)
+        if (take.IsNarration) yield break;
+        if (userDuckOn)
             yield return new DuckWindow(outputStartSec, outputStartSec + durationSec, 1);
     }
+
+    public static IEnumerable<DuckWindow> NarrationWindows(VoiceOverTake take, double outputStartSec, double durationSec)
+    {
+        if (!take.Protects) yield break;
+        if (take.Spans is { Count: > 0 } spans)
+        {
+            foreach (var sp in spans)
+                if (sp.EndSec > sp.StartSec) yield return new DuckWindow(outputStartSec + sp.StartSec, outputStartSec + sp.EndSec, 1);
+        }
+        else yield return new DuckWindow(outputStartSec, outputStartSec + durationSec, 1);
+    }
+
+    public static string Describe(VoiceOverTake take) => !take.Protects
+        ? "game and music stay at full volume while the AI voice speaks"
+        : $"while the AI voice speaks the game and music are {(take.Ducks ? $"lowered {take.GameDip!.Value:P0}" : "not lowered")} and {(take.Carve ? "EQ-carved at 2.5 kHz" : "not carved")}";
 
     public static IEnumerable<DuckWindow> MusicWindows(VoiceOverTake take, double outputStartSec, double durationSec, bool protectOn)
     {

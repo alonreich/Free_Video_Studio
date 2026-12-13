@@ -149,6 +149,10 @@ public partial class GranularSpeedEditorWindow
 
     internal const string ReuseInOneTag = "AIREUSEONE_01";
 
+    internal const string OverSoundNoAskTag = "AIOVERSOUNDNOASK_01";
+
+    internal const string OverSoundNotice = "No quiet moment fit, so these captions play over game sounds. Check the timing in the list, then KEEP or throw them away.";
+
     internal static string ReuseOrSendMessage(string runMessage)
         => "You made captions for this part with the same settings a few minutes ago. Use them again for free (nothing is sent), or ask the AI again:\n\n" + runMessage;
 
@@ -558,14 +562,7 @@ public partial class GranularSpeedEditorWindow
             }
 
             if (result.ReviewOverSound)
-            {
-                string voiceNote = dialogResult.Voice == CaptionVoice.Off ? "" : " The export lowers game sound while the voice speaks.";
-                bool review = await ConfirmDialogWindow.AskAsync(this,
-                    $"No quiet gap fit. You can preview {generatedTrack.Lines.Count} caption(s) over game sounds. The sound check can miss speech.{voiceNote}\n\n" +
-                    "Check the timing and edit or remove lines before keeping them. Your current captions stay unchanged until you apply.",
-                    "Review Over Game Sound?", "Review captions", "Discard");
-                if (!review) return;
-            }
+                RuntimeLog.Info("AiCommentary", $"{OverSoundNoAskTag}: no quiet gap fit; the review list opens straight away with a notice.");
             CaptionTrack finalTrack = generatedTrack;
             if (_edit.IsMergeMode && mergeClip != null && generatedTrack.Lines != null)
             {
@@ -596,6 +593,8 @@ public partial class GranularSpeedEditorWindow
                 NotifyError($"{silentLines} caption line(s) are visible but silent. Try shorter wording in Check & Edit Lines.");
             if (AiCommentaryPreviewBarCtl is { } bar) SetAiUsageLines(bar, "AiCommentary", (usage.PlainSummary(), ""), $"{usageLines.Usage}\n{usageLines.Allowance}");
 
+            if (result.ReviewOverSound)
+                NotifyError(OverSoundNotice);
             if (result.ContextNote is { } contextNote)
                 NotifyError(contextNote);
             if (result.FailedChunks > 0)

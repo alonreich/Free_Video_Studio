@@ -435,7 +435,7 @@
                                                     <TextBlock Name="AiStatusHintText" Classes="Hint" TextWrapping="Wrap" Text=""/>
                                                     <TextBlock Name="AiInUseText" Classes="Hint" Text="" TextWrapping="Wrap" IsVisible="False" AutomationProperties.Name="AI in use"/>
                                                 </StackPanel>
-                                                <Button Name="AiStatusTestBtn" Grid.Column="1" Classes="Secondary" Content="Test" Cursor="Hand" VerticalAlignment="Center" Margin="10,0,0,0"
+                                                <Button Name="AiStatusTestBtn" Grid.Column="1" Classes="Secondary AiFeature" Content="Test" Cursor="Hand" VerticalAlignment="Center" Margin="10,0,0,0"
                                                         ToolTip.Tip="Checks every saved AI key with its company right now and says which ones work. It is free: nothing is sent except the key."/>
                                                 <Button Name="AiStatusFixBtn" Grid.Column="2" Classes="Primary AiFeature" Content="Connect AI…" Cursor="Hand" VerticalAlignment="Center" Margin="8,0,0,0"
                                                         ToolTip.Tip="Pick which AI the app uses: your own plan or a key. Takes about a minute."/>
@@ -450,7 +450,7 @@
                                                 <TextBlock Name="AiAccountsStatusText" FontWeight="SemiBold" Text="AI accounts and backup order" AutomationProperties.Name="AI accounts status"/>
                                                 <TextBlock Classes="Hint" TextWrapping="Wrap" Text="Which AIs are ready or out of their 5-hour or weekly limit, when they reset, the order to fall back in, and extra Claude accounts."/>
                                             </StackPanel>
-                                            <Button Name="AiAccountsBtn" Grid.Column="1" Classes="Secondary" Content="AI accounts…" Cursor="Hand" VerticalAlignment="Center"
+                                            <Button Name="AiAccountsBtn" Grid.Column="1" Classes="Secondary AiFeature" Content="AI accounts…" Cursor="Hand" VerticalAlignment="Center"
                                                     ToolTip.Tip="See every connected AI and account, change the backup order, and add more Claude accounts."/>
                                         </Grid>
                                     </Border>
@@ -510,7 +510,7 @@
                                                 <ToggleButton Name="AiNewKeyRevealBtn" Grid.Column="1" Classes="Secondary" Content="Show" MinWidth="40" Margin="0,0,10,0" Cursor="Hand"
                                                               IsChecked="{Binding #AiNewKeyTextBox.RevealPassword, Mode=TwoWay}" AutomationProperties.Name="Show the key"
                                                               ToolTip.Tip="Shows the key as letters so you can check it. It goes back to dots when you leave this tab."/>
-                                                <Button Name="AiAddKeyBtn" Grid.Column="2" Classes="Primary" Content="Connect" Cursor="Hand" MinWidth="90"
+                                                <Button Name="AiAddKeyBtn" Grid.Column="2" Classes="Primary AiFeature" Content="Connect" Cursor="Hand" MinWidth="90"
                                                         ToolTip.Tip="Recognises the company, checks the key with that company, and saves it right away."/>
                                             </Grid>
                                             <TextBlock Name="AiAddKeyStatusText" Classes="Hint" Text="" TextWrapping="Wrap"/>

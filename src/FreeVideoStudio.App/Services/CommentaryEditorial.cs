@@ -98,7 +98,7 @@ public static class CommentaryEditorial
     public const double SetupHorizonSec = 45.0;
     public const double SetupLinkReachSec = 5.0;
     public const double BreatherAfterActionSec = 12.0;
-    public const double SameIdeaSec = 3.0;
+    public const double SameIdeaSec = 1.5;
     public const double SoundPadSec = 0.15;
     public const double LineGuardSec = 0.3;
     public const double SceneToleranceSec = 0.5;
