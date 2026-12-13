@@ -32,14 +32,14 @@ public partial class EditCaptionDialogWindow : Window
     {
     }
 
-    public EditCaptionDialogWindow(CaptionLine line, double minSec = 0, double? maxSec = null)
+    public EditCaptionDialogWindow(CaptionLine line, double minSec = 0, double? maxSec = null, int number = 0, bool speaks = false)
     {
         ArgumentNullException.ThrowIfNull(line);
         InitializeComponent();
         DialogFit.Apply(this, drag: true);
 
         if (ResolveControl<TextBlock>("DialogTitleText") is { } title)
-            title.Text = $"Edit Commentary Caption (Line #{line.Id})";
+            title.Text = number > 0 ? $"Edit caption line {number}" : "Edit caption line";
 
         var startBox = ResolveControl<TextBox>("StartTimeBox");
         var endBox = ResolveControl<TextBox>("EndTimeBox");
@@ -47,9 +47,10 @@ public partial class EditCaptionDialogWindow : Window
         var saveBtn = ResolveControl<Button>("SaveBtn");
         var regenBtn = ResolveControl<Button>("RegenerateBtn");
         var problemText = ResolveControl<TextBlock>("ValidationText");
+        var voiceText = ResolveControl<TextBlock>("VoiceNoteText");
 
-        if (startBox != null) startBox.Text = line.SourceStartSec.ToString("0.00", CultureInfo.InvariantCulture);
-        if (endBox != null) endBox.Text = line.SourceEndSec.ToString("0.00", CultureInfo.InvariantCulture);
+        if (startBox != null) startBox.Text = AiCaptionReviewWindow.ClockText(line.SourceStartSec);
+        if (endBox != null) endBox.Text = AiCaptionReviewWindow.ClockText(line.SourceEndSec);
         if (textBox != null) textBox.Text = line.Text;
 
         CaptionEditValidation Current(bool requireText) =>
@@ -65,6 +66,12 @@ public partial class EditCaptionDialogWindow : Window
             {
                 problemText.Text = forSave.Problem == null ? string.Empty : "⚠ " + forSave.Problem;
                 problemText.IsVisible = forSave.Problem != null;
+            }
+            if (voiceText != null)
+            {
+                string? note = forSave.IsValid ? AiCaptionReviewWindow.VoiceWarning(textBox?.Text ?? string.Empty, forSave.StartSec, forSave.EndSec, speaks) : null;
+                voiceText.Text = note ?? string.Empty;
+                voiceText.IsVisible = note != null;
             }
         }
 
@@ -118,21 +125,19 @@ public partial class EditCaptionDialogWindow : Window
         double minSec = 0, double? maxSec = null)
     {
         if (!TryParseTime(startText, out double start))
-            return new(false, 0, 0, "Start time is not a number. Use seconds, for example 12.5 or 0:12.5.");
+            return new(false, 0, 0, "Start time is not a time. Type it like 1:05.5.");
         if (!TryParseTime(endText, out double end))
-            return new(false, start, 0, "End time is not a number. Use seconds, for example 14 or 0:14.");
+            return new(false, start, 0, "End time is not a time. Type it like 1:07.");
         if (end < start + MinimumLineSeconds)
             return new(false, start, end, "End time must be after the start time.");
         if (start < minSec - BoundsToleranceSeconds)
-            return new(false, start, end, $"Start time is before the video starts ({FormatSeconds(minSec)} s).");
+            return new(false, start, end, $"Start time is before the video starts ({AiCaptionReviewWindow.ClockText(minSec)}).");
         if (maxSec is double max && end > max + BoundsToleranceSeconds)
-            return new(false, start, end, $"End time is past the end of the video ({FormatSeconds(max)} s).");
+            return new(false, start, end, $"End time is past the end of the video ({AiCaptionReviewWindow.ClockText(max)}).");
         if (requireText && string.IsNullOrWhiteSpace(captionText))
             return new(false, start, end, "The caption is empty. Type some words, or use Delete line to remove it.");
         return new(true, start, end, null);
     }
-
-    private static string FormatSeconds(double seconds) => seconds.ToString("0.00", CultureInfo.InvariantCulture);
 
     internal static bool TryParseTime(string? text, out double seconds)
     {

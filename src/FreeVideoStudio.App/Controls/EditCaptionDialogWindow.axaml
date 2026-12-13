@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="FreeVideoStudio.App.Controls.EditCaptionDialogWindow"
-        Title="Edit Commentary Caption"
+        Title="Edit caption line"
         Width="540" MinHeight="300" SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
         CanResize="True"
@@ -12,30 +12,30 @@
     <Border Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource WindowTitleBorder}" BorderThickness="3">
         <Grid RowDefinitions="30,Auto,Auto,Auto">
             <Border Grid.Row="0" Background="{DynamicResource TitleBarBackground}">
-                <TextBlock Name="DialogTitleText" Text="Edit Commentary Caption" Classes="WindowTitleText"
+                <TextBlock Name="DialogTitleText" Text="Edit caption line" Classes="WindowTitleText"
                            Foreground="{DynamicResource TitleBarForeground}"/>
             </Border>
 
             <TextBlock Grid.Row="1" Margin="20,14,20,12" TextWrapping="Wrap"
-                       Text="Change the words or timing, rewrite this line with AI, or delete it."
+                       Text="Change the words or times, rewrite the line with AI, or delete it."
                        FontSize="{DynamicResource AppFontSize11}"
                        Foreground="{DynamicResource AppTextSecondaryBrush}"/>
 
             <StackPanel Grid.Row="2" Spacing="12" Margin="20,0,20,0">
                 <Grid ColumnDefinitions="*,16,*">
                     <StackPanel Grid.Column="0">
-                        <TextBlock Text="Start (seconds)" FontSize="{DynamicResource AppFontSize11}"
+                        <TextBlock Text="Start" FontSize="{DynamicResource AppFontSize11}"
                                    Foreground="{DynamicResource AppTextSecondaryBrush}" Margin="0,0,0,4"/>
                         <TextBox Name="StartTimeBox" Classes="FormInput" MinHeight="32"
-                                 AutomationProperties.Name="Start time in seconds"
-                                 ToolTip.Tip="Seconds, for example 12.5 or 0:12.5"/>
+                                 AutomationProperties.Name="Start time"
+                                 ToolTip.Tip="Minutes:seconds, for example 1:05.5"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2">
-                        <TextBlock Text="End (seconds)" FontSize="{DynamicResource AppFontSize11}"
+                        <TextBlock Text="End" FontSize="{DynamicResource AppFontSize11}"
                                    Foreground="{DynamicResource AppTextSecondaryBrush}" Margin="0,0,0,4"/>
                         <TextBox Name="EndTimeBox" Classes="FormInput" MinHeight="32"
-                                 AutomationProperties.Name="End time in seconds"
-                                 ToolTip.Tip="Seconds, for example 14 or 0:14"/>
+                                 AutomationProperties.Name="End time"
+                                 ToolTip.Tip="Minutes:seconds, for example 1:07"/>
                     </StackPanel>
                 </Grid>
 
@@ -47,6 +47,11 @@
                              AutomationProperties.Name="Caption text"/>
                 </StackPanel>
 
+                <TextBlock Name="VoiceNoteText" IsVisible="False" TextWrapping="Wrap"
+                           FontSize="{DynamicResource AppFontSize12}"
+                           Foreground="{DynamicResource AppWarningBrush}"
+                           AutomationProperties.LiveSetting="Polite"/>
+
                 <TextBlock Name="ValidationText" IsVisible="False" TextWrapping="Wrap"
                            FontSize="{DynamicResource AppFontSize12}" FontWeight="SemiBold"
                            Foreground="{DynamicResource AppWarningBrush}"
@@ -57,9 +62,9 @@
                 <Button Grid.Column="0" Name="DeleteBtn" Content="🗑️ DELETE LINE"
                         Classes="Danger" Margin="0,0,8,0"
                         ToolTip.Tip="Remove this caption line. Ctrl+Z brings it back."/>
-                <Button Grid.Column="1" Name="RegenerateBtn" Content="REWRITE WITH AI"
+                <Button Grid.Column="1" Name="RegenerateBtn" Content="REWRITE THIS LINE"
                         Classes="Secondary AiFeature"
-                        ToolTip.Tip="Ask AI to write a new caption for this line's time."/>
+                        ToolTip.Tip="The AI writes new words for this line's time."/>
 
                 <Button Grid.Column="3" Name="CancelBtn" Content="CANCEL"
                         Classes="Secondary" Margin="0,0,8,0" IsCancel="True"/>

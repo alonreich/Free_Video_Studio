@@ -12,6 +12,7 @@ public partial class GranularSpeedEditorWindow
     private Slider? _voiceVolumeSlider;
     private TextBlock? _voiceVolumeText;
     private bool _syncingVoiceVolume;
+    internal const string VoiceVolumeUndoKey = "ai-voice-volume";
 
     private CaptionTrack? SpeakingTrack => _isAiCommentaryPreviewing ? _aiCommentaryCandidateTrack : _edit.CaptionTrack;
 
@@ -56,9 +57,16 @@ public partial class GranularSpeedEditorWindow
         if (_syncingVoiceVolume) return;
         double volume = p / 100.0;
         if (_isAiCommentaryPreviewing && _aiCommentaryCandidateTrack is { } candidate)
+        {
             _aiCommentaryCandidateTrack = candidate with { VoiceVolume = volume };
+            _captionReview?.SetVolumeFromHost(volume);
+        }
         else if (_edit.CaptionTrack is { } track && Math.Abs(track.VoiceVolume - volume) > 0.001)
+        {
+            PushUndo("AI voice volume", VoiceVolumeUndoKey);
             _edit.CaptionTrack = track with { VoiceVolume = volume };
+            ScheduleGranularRecoverySave();
+        }
         RuntimeLog.Info("LocalVoice", $"{CaptionTrack.VoiceVolumeTag}: AI Voice volume set to {p}% (preview and export).");
         WantNarrationPreview();
     }

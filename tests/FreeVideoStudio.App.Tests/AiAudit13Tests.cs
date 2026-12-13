@@ -199,7 +199,7 @@ public sealed class AiAudit13Tests
     public void RewriteNotice_HasNoModelIdOrTokens()
     {
         string notice = GranularSpeedEditorWindow.RewriteNotice(3, AiVendor.Google);
-        Assert.Equal("Rewriting line #3 with Gemini (Google)…", notice);
+        Assert.Equal("Rewriting line 3 with Gemini (Google)…", notice);
         Assert.DoesNotContain("token", notice);
     }
 

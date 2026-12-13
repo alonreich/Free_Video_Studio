@@ -87,6 +87,8 @@ public partial class GranularSpeedEditorWindow
                 RefreshUndoRedoButtons();
                 UpdateAiCommentaryBtnVisualState();
                 SyncCaptionsPreviewSubtitles();
+                RedrawCaptionsLane();
+                WantNarrationPreview();
             }
             catch (Exception ex) { RuntimeLog.Fail("UNDO", ex); }
         }

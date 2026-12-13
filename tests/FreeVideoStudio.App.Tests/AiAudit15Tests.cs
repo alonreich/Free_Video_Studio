@@ -90,6 +90,7 @@ public sealed class AiAudit15Tests
         Assert.Equal(150, AiCaptionReviewWindow.VolumePercent(CaptionTrack.DefaultVoiceVolume));
         string src = Src("Controls", "AiCaptionReviewWindow.cs");
         Assert.Contains("x.AiVoiceDuckLast = duck; x.AiVoiceCarveLast = carve;", src);
-        Assert.Contains("if (_speaks) footer.Children.Add(BuildSoundPanel());", src);
+        Assert.Contains("footer.Children.Add(_soundPanel);", src);
+        Assert.Contains("IsVisible = Speaks,", src);
     }
 }

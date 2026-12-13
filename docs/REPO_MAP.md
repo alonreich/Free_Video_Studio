@@ -334,11 +334,11 @@ AI story captions:    Services\CommentaryStory.cs (whole-video story pass, joine
                       (AI VOICE slider, VOICEVOLUME_01); tests CommentaryStoryTests.cs, CommentaryPersonalityTests.cs, CommentaryServiceTests.cs.
                       Services\CommentaryOutcome.cs (what a run without captions tells the user, AIOUTCOME_01) + CommentaryNoRoomTests.cs.
                       Spec: 10 SYS-AIINTEG, 10 SYS-AIEDITORIAL, 04 UI-AICOMMENTARY.
-AI captions review:   Controls\AiCaptionReviewWindow.cs (Check Your AI Captions list: play, edit, move, add, delete, keep/throw away),
+AI captions review:   Controls\AiCaptionReviewWindow.cs (Check captions list: play, edit, move, add, delete, voice and look, keep/throw away),
                       GranularSpeedEditorWindow.CaptionReview.cs (editor as ICaptionReviewHost), Services\VoicePronunciationHints.cs
                       (edited lines' text back to the AI for how to say them), Core Media\CaptionReviewEdits.cs (pure line edits);
                       whole-video story + profile in CommentaryStory.cs (CommentaryExamine) and CaptionModel.cs (CommentaryProfile);
-                      tests AiCaptionReviewTests.cs, CommentaryWholeStoryTests.cs, AiAudit13Tests.cs, AiAudit14Tests.cs, AiAudit15Tests.cs. Spec: 10 SYS-AICOMMWHOLE, 10 SYS-AIAUDIT13, 10 SYS-AIAUDIT14, 10 SYS-AIAUDIT15,
+                      tests AiCaptionReviewTests.cs, CommentaryWholeStoryTests.cs, AiAudit13Tests.cs, AiAudit14Tests.cs, AiAudit15Tests.cs, AiAudit16Tests.cs. Spec: 10 SYS-AICOMMWHOLE, 10 SYS-AIAUDIT13, 10 SYS-AIAUDIT14, 10 SYS-AIAUDIT15, 10 SYS-AIAUDIT16,
                       04 UI-AICOMMENTARY, 04 UI-AIAUDIT13.
 AI commentary checks: CommentaryTimingTests (in CommentaryServiceTests.cs) replays the selected water crossing and pedestrian junction through Generate.
                       VoiceFitOrderTests and LocalVoiceModelTests measure the voice boundary. MergeVoiceTests decodes the FFmpeg narration channel.

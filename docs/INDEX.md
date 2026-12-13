@@ -58,6 +58,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   AiAudit13Tests.cs                          10 SYS-AIAUDIT13 | 04 UI-AIAUDIT13
   AiAudit14Tests.cs                          10 SYS-AIAUDIT14 | 04 UI-AICOMMENTARY | 04 UI-SETTINGS-ABOUT
   AiAudit15Tests.cs                          10 SYS-AIAUDIT15 | 04 UI-AICOMMENTARY | 02 AUD-VOICEOVER
+  AiAudit16Tests.cs                          10 SYS-AIAUDIT16 | 04 UI-AICOMMENTARY | 07 UNDO
   MainWindow.AiProvider.cs                   04 UI-AIEASE | 10 SYS-AISUBPLAN | 10 SYS-AICAPFALLOVER (unfinished-job notice)
   AiSubscriptionBridgeTests.cs               10 SYS-AISUBPLAN
   AiMultiBlockZoomWindow.cs                  04 UI-AIZOOM (AIMULTIBLOCK_01) | 07 UNDO-GRANULAR-APPLY
@@ -2318,6 +2319,7 @@ SETAIONEROW_01 / AISESSIONLINE_01 / AIGOOGLEFREECOST_01 / AIMERGERETRY_01 / AICA
 AIAUDIT_14                                   10 SYS-AIAUDIT14   [SettingsViewModel.cs, GranularSpeedEditorWindow.AiCommentary.cs, AiCaptionReviewWindow.cs, AiConnectWindows.cs, MainWindow.AiElimination.cs, AiAccountFix.cs, SettingsWindow.AiStatus.cs]
 SETPLANREADY_01 / AIEDITKEPT_01 / AISTARTEASY_01 / AIINSTALLLINE_01 / AIVOICENOTE_01 / AIMERGETIP_01 / AIMAINRETRY_01 / AIKILLCANCELBTN_01 / AIPLANWORDS_01 / SETACCOUNTSADV_01 / AIREUSEONE_01   10 SYS-AIAUDIT14 | 04 UI-AICOMMENTARY
 AIAUDIT_15                                   10 SYS-AIAUDIT15   [AiIcon.cs, AiCaptionReviewWindow.cs, GranularSpeedEditorWindow.AiCommentary.cs, CommentaryPacing.cs, VoiceDuck.cs, AudioFilterChain.cs, ProcessWorker.cs, MergerWorker.cs]
+AIAUDIT_16 / AIAUDIT16_01                   10 SYS-AIAUDIT16 | 04 UI-AICOMMENTARY | 07   [AiCaptionReviewWindow.cs, EditCaptionDialogWindow.axaml(.cs), GranularSpeedEditorWindow.CaptionsLane.cs, .CaptionReview.cs, .VoiceVolume.cs, .AiCommentary.cs, .History.cs, .axaml(.cs)]
 AIICONALL_01 / AIOVERSOUNDNOASK_01 / AIWALKTHROUGH_01 / AICAPTIONSOURCE_01 / AIREVIEWTIMES_01 / AIREVIEWSOUND_01 / NARRATIONCHOICE_01   10 SYS-AIAUDIT15 | 04 UI-AICOMMENTARY
 AICOMMREUSE_01 / AICOMMBENCH_01              10 SYS-AICOMMREUSE | 05 SYS-STORAGE-TABLE | 03 FFM-LIBAVFRAME | 04 UI-AICOMMENTARY | 01 TL-CAPTIONS   [CommentaryEvidence.cs, CommentaryService.cs, GranularSpeedEditorWindow.AiCommentary.cs (LastCommentaryKey), CommentaryReuseTests.cs, CommentaryBenchmarkTests.cs]
 AISTORYWHOLE_01                              10 SYS-AICOMMWHOLE | 01 TL-CAPTIONS | 04 UI-AICOMMENTARY   [CommentaryStory.cs, CommentaryService.cs, GranularSpeedEditorWindow.AiCommentary.cs]

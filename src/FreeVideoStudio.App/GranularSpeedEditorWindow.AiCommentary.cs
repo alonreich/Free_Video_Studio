@@ -43,7 +43,7 @@ public partial class GranularSpeedEditorWindow
         }
         if (AiCommentaryCancelBtnCtl is { } cancelBtn) cancelBtn.Click += (_, _) => CancelAiCommentary();
         if (AiCommentaryAcceptBtnCtl is { } acceptBtn) acceptBtn.Click += (_, _) => EndAiCommentaryPreview(accept: true);
-        if (AiCommentaryDiscardBtnCtl is { } discardBtn) discardBtn.Click += (_, _) => EndAiCommentaryPreview(accept: false);
+        if (AiCommentaryDiscardBtnCtl is { } discardBtn) discardBtn.Click += async (_, _) => await ThrowAwayPreviewAsync();
         if (AiCommentaryEditLinesBtnCtl is { } editLinesBtn) editLinesBtn.Click += (_, _) => OpenCaptionReview();
 
         this.Closing += (_, e) =>
@@ -70,10 +70,10 @@ public partial class GranularSpeedEditorWindow
         {
             bool applyAnyway = await ConfirmDialogWindow.AskAsync(
                 this,
-                "The AI is still writing your commentary.\n\n" +
-                "If you apply now, the commentary is cancelled and your video will have no captions from this run.",
-                "Commentary Still Running",
-                "Apply without commentary",
+                "The AI is still writing your captions.\n\n" +
+                "If you apply now, AI Captions stops and your video gets no captions from this run.",
+                "AI Captions Still Writing",
+                "Apply without captions",
                 "Keep waiting",
                 destructive: true);
             if (!applyAnyway)
@@ -99,9 +99,9 @@ public partial class GranularSpeedEditorWindow
     {
         bool closeAnyway = await ConfirmDialogWindow.AskAsync(
             this,
-            "The AI is still writing your commentary.\n\nIf you close now, the commentary is cancelled.",
-            "Commentary Still Running",
-            "Close without commentary",
+            "The AI is still writing your captions.\n\nIf you close now, AI Captions stops.",
+            "AI Captions Still Writing",
+            "Close without captions",
             "Keep waiting",
             destructive: true);
         if (!closeAnyway)
@@ -118,9 +118,9 @@ public partial class GranularSpeedEditorWindow
     private void UpdateApplyButtonForCommentary()
     {
         if (_applyGranularBtn == null) return;
-        _applyGranularBtn.Content = _isAiCommentaryPreviewing ? "APPLY (incl. commentary)" : "APPLY";
+        _applyGranularBtn.Content = _isAiCommentaryPreviewing ? "APPLY (with captions)" : "APPLY";
         ToolTip.SetTip(_applyGranularBtn, _isAiCommentaryPreviewing
-            ? "Apply all changes, INCLUDING the AI captions you are previewing, and return"
+            ? "Apply all changes, including the AI captions you are checking, and return"
             : "Apply all speed blocks and return");
     }
 
@@ -538,7 +538,7 @@ public partial class GranularSpeedEditorWindow
                 bool keep = await ConfirmDialogWindow.AskAsync(this,
                     $"You stopped AI Captions. {keptCount} caption line(s) from the parts that already finished are ready.\n\n" +
                     "Keep them for review (nothing is applied until you press ACCEPT), or throw them away?",
-                    "Keep What Was Written?", "Keep lines", "Discard");
+                    "Keep What Was Written?", "Keep lines", "Throw away");
                 if (!keep) throw;
                 RuntimeLog.Info("AiCommentary", $"Run cancelled; user kept {keptCount} line(s) from finished parts.");
                 result = stopped.Partial;
@@ -590,7 +590,7 @@ public partial class GranularSpeedEditorWindow
 
             BeginAiCommentaryPreview(candidate, startSec, openReview: true);
             if (silentLines > 0)
-                NotifyError($"{silentLines} caption line(s) are visible but silent. Try shorter wording in Check & Edit Lines.");
+                NotifyError($"{silentLines} caption line(s) are visible but silent. Try shorter wording in Check captions.");
             if (AiCommentaryPreviewBarCtl is { } bar) SetAiUsageLines(bar, "AiCommentary", (usage.PlainSummary(), ""), $"{usageLines.Usage}\n{usageLines.Allowance}");
 
             if (result.ReviewOverSound)
@@ -735,6 +735,7 @@ public partial class GranularSpeedEditorWindow
         _isAiCommentaryPreviewing = true;
 
         MountPreviewCaptions(candidate);
+        RedrawCaptionsLane();
 
         if (AiCommentaryPreviewBarCtl is { } bar) bar.IsVisible = true;
         UpdateApplyButtonForCommentary();
