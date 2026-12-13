@@ -39,6 +39,8 @@ internal sealed class AiCaptionReviewWindow : Window
     public const string AskVoiceLabel = "🔊 Ask the AI how to say new words";
     public const string KeepLabel = "✔ KEEP these captions";
     public const string DiscardLabel = "✖ Throw them away";
+    public const string CancelEditLabel = "✖ Cancel my changes";
+    public const string WriteNewLabel = "✨ Write new captions with AI…";
 
     private readonly ICaptionReviewHost _host;
     private readonly bool _speaks;
@@ -61,7 +63,7 @@ internal sealed class AiCaptionReviewWindow : Window
 
     public CaptionTrack Track => _track;
 
-    public AiCaptionReviewWindow(ICaptionReviewHost host, CaptionTrack track)
+    public AiCaptionReviewWindow(ICaptionReviewHost host, CaptionTrack track, Action? writeNew = null)
     {
         _host = host;
         _track = track with { Lines = CaptionReviewEdits.Lines(track) };
@@ -93,7 +95,16 @@ internal sealed class AiCaptionReviewWindow : Window
         ToolTip.SetTip(_undoBtn, "Takes back your last change in this list (Ctrl+Z).");
         _undoBtn.Click += (_, _) => Undo();
         var tools = new WrapPanel { Orientation = Orientation.Horizontal };
-        foreach (var b in new Control[] { add, playAll, _undoBtn })
+        var controls = new List<Control> { add, playAll, _undoBtn };
+        if (writeNew != null)
+        {
+            var again = new Button { Content = WriteNewLabel };
+            again.Classes.Add("Secondary");
+            ToolTip.SetTip(again, "Closes this list without changes and opens AI Captions to write new lines. Your captions stay until you keep new ones.");
+            again.Click += (_, _) => { Finish(false); writeNew(); };
+            controls.Add(again);
+        }
+        foreach (var b in controls)
         {
             b.Margin = new Thickness(0, 0, 8, 6);
             tools.Children.Add(b);
@@ -107,7 +118,8 @@ internal sealed class AiCaptionReviewWindow : Window
         _askBtn.Click += async (_, _) => await AskHowToSayAsync(applyAfter: false);
         _discardBtn.Classes.Add("Danger");
         _discardBtn.Click += (_, _) => Finish(false);
-        ToolTip.SetTip(_discardBtn, "Removes all the new AI captions. Your video stays as it was.");
+        if (writeNew != null) _discardBtn.Content = CancelEditLabel;
+        ToolTip.SetTip(_discardBtn, writeNew != null ? "Closes this list. Your captions stay as they were." : "Removes all the new AI captions. Your video stays as it was.");
         _keepBtn.Classes.Add("Success");
         ToolTip.SetTip(_keepBtn, "Puts these captions on your video. Ctrl+Z in the editor takes them off again.");
         _keepBtn.Click += async (_, _) => await AskHowToSayAsync(applyAfter: true);

@@ -84,7 +84,7 @@
                                 <StackPanel VerticalAlignment="Center" Spacing="2">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <Border Width="8" Height="8" CornerRadius="4" Background="{DynamicResource AppSuccessBrush}" VerticalAlignment="Center"/>
-                                        <TextBlock Text="AI COMMENTARY PREVIEW" Foreground="{DynamicResource AppAccentBrush}" FontWeight="Bold" FontSize="{DynamicResource AppFontSize12}"/>
+                                        <TextBlock Text="AI CAPTIONS PREVIEW" Foreground="{DynamicResource AppAccentBrush}" FontWeight="Bold" FontSize="{DynamicResource AppFontSize12}"/>
                                     </StackPanel>
                                     <TextBlock Text="Check each line first: press CHECK &amp; EDIT LINES to change, move, add or delete lines." Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize11}"/>
                                     <TextBlock Name="AiCommentaryUsageText" IsVisible="False" Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="{DynamicResource AppFontSize11}" TextWrapping="Wrap" MaxWidth="560" Margin="0,4,0,0"/>
@@ -266,7 +266,7 @@
                                 ToolTip.Tip="Draw a zoom (punch-in) box. If no speed block is selected, one is created for you at normal speed."/>
                         <Button Name="AiCommentaryBtn" Classes="Primary AiFeature" Content="AI CAPTIONS" Width="150"
                                 HorizontalContentAlignment="Center"
-                                ToolTip.Tip="Writes on-screen AI commentary captions that light up word by word (does not create a voice). Requires online AI. You see a preview before anything is kept."/>
+                                ToolTip.Tip="Writes on-screen AI captions for your video. Turn on Speak it to also hear them in an AI voice. Needs online AI. You check every line before anything is kept."/>
                     </StackPanel>
                 </Grid>
 
@@ -536,14 +536,14 @@
                         <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
                             <ProgressBar IsIndeterminate="True" Width="26" Height="26" VerticalAlignment="Center" Foreground="{DynamicResource AppAccentBrush}"/>
                             <StackPanel Spacing="2">
-                                <TextBlock Text="AI COMMENTARY CAPTIONS" FontSize="{DynamicResource AppFontSize18}"
+                                <TextBlock Text="AI CAPTIONS" FontSize="{DynamicResource AppFontSize18}"
                                            FontWeight="Bold" Foreground="{DynamicResource AppTextPrimaryBrush}"/>
-                                <TextBlock Text="Analyzing the selected range and writing synchronized on-screen captions (does not create a voice)"
+                                <TextBlock Text="The AI is watching your video and writing on-screen captions"
                                            FontSize="{DynamicResource AppFontSize12}" Foreground="{DynamicResource AppTextMutedBrush}"/>
                             </StackPanel>
                         </StackPanel>
                         <Button Name="AiCommentaryCancelBtn" Grid.Column="2" Classes="Danger" Content="CANCEL" MinWidth="100" MinHeight="36"
-                                HorizontalAlignment="Right" Cursor="Hand" ToolTip.Tip="Cancel the active AI commentary caption run"/>
+                                HorizontalAlignment="Right" Cursor="Hand" ToolTip.Tip="Stop writing AI captions"/>
                     </Grid>
 
                     <Grid ColumnDefinitions="*, Auto">

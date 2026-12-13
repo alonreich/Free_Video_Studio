@@ -20,7 +20,7 @@ public sealed class AiVoiceSwitchTests
         var vm = Vm(offered: false, lastVoice: "Male");
         Assert.False(vm.CanSpeak);
         Assert.Equal(CaptionVoice.Off, vm.ToResult().Voice);
-        Assert.Equal("Generate written AI commentary captions (no voice is created)", vm.GenerateTip);
+        Assert.Equal("Write AI captions (no voice)", vm.GenerateTip);
     }
 
     [Fact]

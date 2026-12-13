@@ -133,9 +133,9 @@ public partial class SettingsWindow
 
     internal static string LocalVoiceStatusLine(LocalAiPackStatus s) => s.State switch
     {
-        LocalAiPackState.Ready => "Installed. Speak it in AI COMMENTARY uses it.",
-        LocalAiPackState.Damaged => "Damaged. AI COMMENTARY offers to download it again when Speak it is on.",
-        _ => "Not installed. AI COMMENTARY offers it when you switch Speak it on.",
+        LocalAiPackState.Ready => "Installed. Speak it in AI CAPTIONS uses it.",
+        LocalAiPackState.Damaged => "Damaged. AI CAPTIONS offers to download it again when Speak it is on.",
+        _ => "Not installed. AI CAPTIONS offers it when you switch Speak it on.",
     };
 
     private void BuildLocalVoiceUi(INameScope scope)
@@ -158,7 +158,7 @@ public partial class SettingsWindow
         remove.Click += async (_, _) =>
         {
             if (!await ConfirmDialogWindow.AskAsync(this,
-                    "Remove the AI Voice from this computer? Your captions keep working. AI COMMENTARY asks to download the voice again when Speak it is on.\n\nThis happens right away, even if you press CANCEL afterwards.",
+                    "Remove the AI Voice from this computer? Your captions keep working. AI CAPTIONS asks to download the voice again when Speak it is on.\n\nThis happens right away, even if you press CANCEL afterwards.",
                     "Remove AI Voice", "Remove", "Keep", destructive: true)) return;
             bool gone = await LocalVoicePackService.RemoveAsync(paths);
             Show();

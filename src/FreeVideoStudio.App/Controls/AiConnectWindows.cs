@@ -276,7 +276,7 @@ public sealed class AiConnectWindow : Window
         }
         else if (o.Subscription && !o.Ready)
         {
-            _summary.Text = $"{AiCliBridge.ToolName(tool)} is needed first. Done opens its download page; install it, open it once and sign in, then press Look again.";
+            _summary.Text = InstallFirstLine(AiCliBridge.ToolName(tool));
             _done.Content = $"Get {AiCliBridge.ToolName(tool)}";
         }
         else if (!o.Subscription && !o.Ready)
@@ -343,6 +343,9 @@ public sealed class AiConnectWindow : Window
         }
     }
 
+    internal static string InstallFirstLine(string tool)
+        => $"{tool} is needed first. Press Get {tool} to open its download page. Install it, open it once, sign in, then press Look again.";
+
     internal const string SavedVendorTag = "AICONNECTTRUE_01";
 
     internal static AiVendor? KeySavedBy(AiVendor? connectedInWizard, AiVendor asked, Func<AiVendor, bool> usable)
@@ -397,6 +400,10 @@ public sealed class AiConnectWindow : Window
         return AiSetup.UsesOnline(AiSetup.Current()) && AiAccountFix.IsUsable(s, now);
     }
 
+    internal const string StartupEasyTag = "AISTARTEASY_01";
+
+    internal static bool StartupOpensKeySteps(bool anyToolFound) => !anyToolFound;
+
     public static void OfferOnceAtStartup(Window owner)
     {
         _ = Task.Run(() =>
@@ -412,7 +419,13 @@ public sealed class AiConnectWindow : Window
                 try
                 {
                     if (!await SettingsManager.UpdateOrReportAsync(x => x.AiConnectOffered = true, "Your AI setup reminder")) return;
-                    if (owner.IsVisible) await OpenAsync(owner, firstRun: true);
+                    if (!owner.IsVisible) return;
+                    if (StartupOpensKeySteps(anyTool))
+                    {
+                        RuntimeLog.Info("AiSetup", $"{StartupEasyTag}: first start with nothing connected and no plan tool; offering the free Google key steps.");
+                        await ConnectFirstTimeAsync(owner);
+                    }
+                    else await OpenAsync(owner, firstRun: true);
                 }
                 catch (Exception ex)
                 {

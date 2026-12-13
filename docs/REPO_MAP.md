@@ -335,7 +335,7 @@ AI captions review:   Controls\AiCaptionReviewWindow.cs (Check Your AI Captions 
                       GranularSpeedEditorWindow.CaptionReview.cs (editor as ICaptionReviewHost), Services\VoicePronunciationHints.cs
                       (edited lines' text back to the AI for how to say them), Core Media\CaptionReviewEdits.cs (pure line edits);
                       whole-video story + profile in CommentaryStory.cs (CommentaryExamine) and CaptionModel.cs (CommentaryProfile);
-                      tests AiCaptionReviewTests.cs, CommentaryWholeStoryTests.cs, AiAudit13Tests.cs. Spec: 10 SYS-AICOMMWHOLE, 10 SYS-AIAUDIT13,
+                      tests AiCaptionReviewTests.cs, CommentaryWholeStoryTests.cs, AiAudit13Tests.cs, AiAudit14Tests.cs. Spec: 10 SYS-AICOMMWHOLE, 10 SYS-AIAUDIT13, 10 SYS-AIAUDIT14,
                       04 UI-AICOMMENTARY, 04 UI-AIAUDIT13.
 AI commentary checks: CommentaryTimingTests (in CommentaryServiceTests.cs) replays the selected water crossing and pedestrian junction through Generate.
                       VoiceFitOrderTests and LocalVoiceModelTests measure the voice boundary. MergeVoiceTests decodes the FFmpeg narration channel.

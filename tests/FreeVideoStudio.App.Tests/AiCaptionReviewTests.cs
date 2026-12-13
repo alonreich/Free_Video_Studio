@@ -199,7 +199,7 @@ public sealed class AiCaptionReviewTests
         string run = Src("GranularSpeedEditorWindow.AiCommentary.cs");
         Assert.Contains("BeginAiCommentaryPreview(candidate, startSec, openReview: true);", run);
         Assert.Contains("CloseCaptionReview();", run);
-        Assert.Contains("PushUndo(\"apply AI commentary captions\");", run);
+        Assert.Contains("PushUndo(editedKept ? \"edit captions\" : \"apply AI captions\");", run);
         string host = Src("GranularSpeedEditorWindow.CaptionReview.cs");
         Assert.Contains("MountPreviewCaptions(track);", host);
         Assert.Contains("WantNarrationPreview();", host);

@@ -24,6 +24,19 @@ public partial class SettingsWindow
     private bool HasAiKey(AiVendor vendor)
         => !string.IsNullOrWhiteSpace(Vm.PendingKey(vendor)) || Vm.Services.Store.Current.UsesSubscription(vendor) || (vendor == AiVendor.OpenAI && ChatGptAuth.IsSignedIn);
 
+    internal const string AccountsAdvancedTag = "SETACCOUNTSADV_01";
+
+    internal static bool AccountsCardOnTop(int connections) => connections >= 2;
+
+    private static void PlaceAccountsCard(INameScope scope, int connections)
+    {
+        if (AccountsCardOnTop(connections)) return;
+        if (scope.Find("AiAccountsCard") is not Control card || card.Parent is not Panel from || scope.Find("AiAdvancedHost") is not Panel advanced) return;
+        from.Children.Remove(card);
+        advanced.Children.Insert(0, card);
+        RuntimeLog.Info("Settings", $"{AccountsAdvancedTag}: {connections} AI connection(s), so AI accounts sits under Advanced.");
+    }
+
     private void WireAiAccounts(INameScope scope)
     {
         var btn = scope.Find("AiAccountsBtn") as Button;
@@ -38,6 +51,7 @@ public partial class SettingsWindow
                 : $"AI accounts: {all.Count} connected" + (ready > 0 ? $" · {ready} ready" : string.Empty) + (capped > 0 ? $" · {capped} out of limit" : string.Empty);
         }
         Show();
+        PlaceAccountsCard(scope, AiConnections.Statuses(AiProviderSwitch.Store.Current).Count);
         if (btn != null)
             btn.Click += async (_, _) =>
             {

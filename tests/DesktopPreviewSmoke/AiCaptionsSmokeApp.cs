@@ -212,7 +212,7 @@ internal sealed class AiCaptionsSmokeApp : AvaloniaApp
             (_partOne, _partTwo) = ("[]", "[]");
             await CheckMessageAsync("none-suggested", "The AI Suggested No Captions", ["suggested no captions", "Your existing captions were not changed."], ["Allowance"]);
             _refusal = "The scripted AI crashed.";
-            await CheckMessageAsync("ai-failed", "AI Commentary Stopped", ["could not finish"], ["Allowance"]);
+            await CheckMessageAsync("ai-failed", "AI Captions Stopped", ["could not finish"], ["Allowance"]);
             _refusal = null;
 
             (_partOne, _partTwo) = (Fits, "[]");

@@ -12,7 +12,7 @@ public partial class VideoMergerWindow
 
     internal const string CaptionWipeMessage =
         "The clip order changed, so the AI captions and AI Voice were wiped: they no longer fit the story. " +
-        "Ctrl+Z puts them back, or run AI Commentary again for a fresh start.";
+        "Ctrl+Z puts them back, or run AI Captions again for a fresh start.";
 
     private bool _captionGuardPosted;
 
