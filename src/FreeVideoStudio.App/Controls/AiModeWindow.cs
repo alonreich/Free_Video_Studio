@@ -44,7 +44,7 @@ public sealed class AiModeWindow : Window
             : $" The free PC AI{(size.Length > 0 ? $" ({size})" : string.Empty)} downloads only when AI Zoom first needs it.";
 
         _local = Option("On this PC only", "Nothing leaves your PC. Your graphics card follows the target.",
-            "100% free." + pcNote + " Online features like AI Commentary captions and Kill Tracker stay off.", string.Empty, _pcAvailable);
+            "100% free." + pcNote + " Online features like AI Captions and Kill Tracker stay off.", string.Empty, _pcAvailable);
         _online = Option("Online only", _pcAvailable
                 ? "Cloud AI finds targets and writes captions. If the free PC AI is installed, your graphics card follows the target."
                 : "Cloud AI finds and follows targets and writes captions.",

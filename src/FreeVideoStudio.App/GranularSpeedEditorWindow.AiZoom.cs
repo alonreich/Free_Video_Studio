@@ -53,7 +53,7 @@ public partial class GranularSpeedEditorWindow
         }
 
         if (_edit.IsMergeMode && AiSmartZoomBtnCtl is { } mergeZoomBtn)
-            ToolTip.SetTip(mergeZoomBtn, "Follow a target with AI. In Video Merger mode, select a speed block inside a single clip first.");
+            ToolTip.SetTip(mergeZoomBtn, MergeZoomTip);
 
         this.Closing += (_, e) =>
         {
@@ -1051,6 +1051,8 @@ public partial class GranularSpeedEditorWindow
     public const string SplitOneDialogTag = "AISPLITONE_01";
 
     private bool _splitZoomAll;
+
+    internal const string MergeZoomTip = "The camera zooms in and follows one person or thing through the selected block. A block that runs across two clips can be split at the clip edge in one click. You see a preview before anything is kept.";
 
     private async Task OnAiSmartZoomClickedAsync()
     {

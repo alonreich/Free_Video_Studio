@@ -82,8 +82,8 @@ public sealed class AiCommentaryOptionsViewModel : ViewModelBase
     public CaptionVoice Voice => CanSpeak && _speak ? _voiceChoice : CaptionVoice.Off;
 
     public string GenerateTip => Voice == CaptionVoice.Off
-        ? "Generate written AI commentary captions (no voice is created)"
-        : $"Generate AI commentary captions and say them out loud in the {(_voiceChoice == CaptionVoice.Male ? "male" : "female")} AI voice";
+        ? "Write AI captions (no voice)"
+        : $"Write AI captions and say them out loud in the {(_voiceChoice == CaptionVoice.Male ? "male" : "female")} AI voice";
 
     private void SetVoiceChoice(CaptionVoice v)
     {

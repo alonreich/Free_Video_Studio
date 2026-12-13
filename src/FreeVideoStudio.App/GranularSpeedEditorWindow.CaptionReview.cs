@@ -21,7 +21,7 @@ public partial class GranularSpeedEditorWindow : ICaptionReviewHost
     {
         if (!_isAiCommentaryPreviewing || _aiCommentaryCandidateTrack is not { } candidate) return;
         if (_captionReview != null) { _captionReview.Activate(); return; }
-        var review = new AiCaptionReviewWindow(this, candidate);
+        var review = new AiCaptionReviewWindow(this, candidate, _editingKeptCaptions ? WriteNewCaptionsWithAi : null);
         review.Closed += (_, _) => { if (ReferenceEquals(_captionReview, review)) _captionReview = null; };
         _captionReview = review;
         RuntimeLog.Info("AiCommentary", $"{CaptionReviewTag}: opened the caption review list with {candidate.Lines?.Count ?? 0} line(s).");

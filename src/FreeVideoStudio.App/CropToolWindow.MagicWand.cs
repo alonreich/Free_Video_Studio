@@ -116,7 +116,7 @@ public partial class CropToolWindow
             SetStatus(hasKey
                 ? $"Magic Wand ready, with extra suggestions from {providerName}. Press MAGIC WAND to find the HUD pieces."
                 : broken && s.AiMode != AiMode.LocalOnly
-                    ? $"Magic Wand ready (PC finds only): your {providerName} key does not work. Press Fix AI key… to connect it again."
+                    ? $"Magic Wand ready (PC finds only): {AiAccountFix.NotWorkingShort(s, cfg.Vendor)}. Press Fix AI… to connect it again."
                 : s.AiMode == AiMode.LocalOnly
                     ? "Magic Wand ready. Press MAGIC WAND to find the HUD pieces."
                     : "Magic Wand ready. Press MAGIC WAND to find the HUD pieces. (Press Add AI suggestions… for extra ideas from an AI.)");
@@ -147,7 +147,7 @@ public partial class CropToolWindow
         var cfg = s.GetUsageConfig(AiUsage.MagicWand);
         bool broken = AiAccountFix.IsBroken(s, cfg.Vendor);
         SetVisible("WandAddAiButton", _wandSnapshotShown && !AiAccountFix.IsUsable(s, cfg.Vendor) && s.AiMode != AiMode.LocalOnly);
-        SetContent("WandAddAiButton", broken ? "Fix AI key…" : "Add AI suggestions…");
+        SetContent("WandAddAiButton", broken ? "Fix AI…" : "Add AI suggestions…");
     }
 
     private async Task RunMagicWandAsync()

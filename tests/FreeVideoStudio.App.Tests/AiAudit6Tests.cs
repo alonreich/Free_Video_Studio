@@ -92,7 +92,7 @@ public sealed class AiAudit6Tests
         var edges = GranularSpeedEditorWindow.ClipEdgesInside(1000, 9000, new[] { 500.0, 4000, 9000, 12000 }, 16.7);
         Assert.Equal(new[] { 4000.0 }, edges);
         Assert.Empty(GranularSpeedEditorWindow.ClipEdgesInside(1000, 3000, new[] { 3000.0, 1005 }, 16.7));
-        Assert.Contains("OfferSplitAtClipEdgesAsync(_edit.SelectedSegmentIndex, \"AI COMMENTARY\")", Src("GranularSpeedEditorWindow.AiCommentary.cs"));
+        Assert.Contains("OfferSplitAtClipEdgesAsync(_edit.SelectedSegmentIndex, \"AI CAPTIONS\")", Src("GranularSpeedEditorWindow.AiCommentary.cs"));
         Assert.Contains("OfferSplitAtClipEdgesAsync(segIndex, \"AI Zoom\")", Src("GranularSpeedEditorWindow.AiZoom.cs"));
     }
 

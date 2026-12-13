@@ -622,8 +622,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
     public bool KeyReadyFor(AiUsage usage)
     {
         if (_onlineAiOff) return false;
-        AiVendor v = _p.GetUsageConfig(usage).Vendor;
-        return !string.IsNullOrWhiteSpace(PendingKey(v)) || (v == AiVendor.OpenAI && ChatGptAuth.IsSignedIn);
+        return HasCredential(_p.GetUsageConfig(usage).Vendor);
     }
     public bool AiViralReady => KeyReadyFor(AiUsage.ViralPost);
     public bool AiOnlineReady => KeyReadyFor(AiUsage.Commentary);
@@ -664,6 +663,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         GeminiApiKey = stored.GeminiApiKey ?? string.Empty;
         ClaudeApiKey = stored.ClaudeApiKey ?? string.Empty;
         OpenAiApiKey = stored.OpenAiApiKey ?? string.Empty;
+        _p.AiSubscriptionVendors = stored.AiSubscriptionVendors;
         _savedKeys = KeysMark();
         OnlineAiOff = stored.AiMode == AiMode.LocalOnly;
         if (stored.AiDefaultUsage is { } saved && HasCredential(saved.Vendor))
@@ -676,7 +676,9 @@ public sealed partial class SettingsViewModel : ViewModelBase
     }
 
     private bool HasCredential(AiVendor vendor)
-        => !string.IsNullOrWhiteSpace(PendingKey(vendor)) || (vendor == AiVendor.OpenAI && ChatGptAuth.IsSignedIn);
+        => !string.IsNullOrWhiteSpace(PendingKey(vendor)) || _p.UsesSubscription(vendor) || (vendor == AiVendor.OpenAI && ChatGptAuth.IsSignedIn);
+
+    internal const string PlanReadyTag = "SETPLANREADY_01";
 
     public AiVendor? KeepAKeyedCompany()
     {

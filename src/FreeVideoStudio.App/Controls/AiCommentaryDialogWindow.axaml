@@ -4,7 +4,7 @@
         xmlns:local="clr-namespace:FreeVideoStudio.App.Controls"
         x:Class="FreeVideoStudio.App.Controls.AiCommentaryDialogWindow"
         x:DataType="vm:AiCommentaryOptionsViewModel" x:CompileBindings="True"
-        Title="AI Commentary Captions — AI Generation"
+        Title="AI Captions"
         Width="680" Height="700" MinWidth="600" MinHeight="560"
         Background="{DynamicResource AppSurfaceBrush}"
         WindowStartupLocation="CenterOwner"
@@ -16,11 +16,11 @@
         <Border Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource WindowTitleBorder}" BorderThickness="3">
             <Grid RowDefinitions="30, Auto, *, Auto">
                 <Border Grid.Row="0" Background="{DynamicResource TitleBarBackground}">
-                    <TextBlock Text="AI COMMENTARY CAPTIONS" Classes="WindowTitleText" Foreground="{DynamicResource TitleBarForeground}" />
+                    <TextBlock Text="AI CAPTIONS" Classes="WindowTitleText" Foreground="{DynamicResource TitleBarForeground}" />
                 </Border>
 
                 <StackPanel Grid.Row="1" Margin="24,14,24,10" Spacing="6">
-                    <TextBlock Text="Generate AI Commentary Captions" FontSize="{DynamicResource AppFontSize18}" FontWeight="Bold" Foreground="{DynamicResource AppTextPrimaryBrush}"/>
+                    <TextBlock Text="Generate AI Captions" FontSize="{DynamicResource AppFontSize18}" FontWeight="Bold" Foreground="{DynamicResource AppTextPrimaryBrush}"/>
                     <TextBlock Text="{Binding IntroText}"
                                Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize12}" TextWrapping="Wrap"/>
                     <Border Background="{DynamicResource AppSurfaceSubtleBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,7">

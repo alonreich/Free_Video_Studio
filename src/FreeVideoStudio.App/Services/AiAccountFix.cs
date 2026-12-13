@@ -62,6 +62,15 @@ internal static class AiAccountFix
         return !string.IsNullOrWhiteSpace(key) && (health ?? AiKeyHealth.Shared).IsNotWorking(vendor, key);
     }
 
+    internal const string PlanWordsTag = "AIPLANWORDS_01";
+
+    internal static string NotWorkingShort(AppSettings settings, AiVendor vendor)
+    {
+        if (settings.UsesSubscription(vendor)) return $"{AiCliBridge.ToolName(AiCliBridge.ToolFor(vendor))} is not signed in or not working";
+        if (ChatGptAuth.IsMarker(settings.GetApiKey(vendor))) return "your ChatGPT sign-in has ended";
+        return $"your {AiVisionProviders.DisplayName(vendor)} key does not work";
+    }
+
     internal static string BrokenKeyReason(AiVendor vendor, string? key)
         => ChatGptAuth.IsMarker(key)
             ? "Your ChatGPT sign-in has ended. Press Continue with ChatGPT below to sign in again."

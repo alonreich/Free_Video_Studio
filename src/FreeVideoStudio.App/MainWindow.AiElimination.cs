@@ -53,6 +53,26 @@ public partial class MainWindow
 
     internal const string ScanOwnerTag = "AIELIMOWNER_01";
 
+    internal const string MainRetryTag = "AIMAINRETRY_01";
+
+    internal const string CancelScanName = "Cancel AI kill scan";
+
+    internal static string TryAgainChipText(string status) => "↻ Try again · " + status;
+
+    private void OfferKillScanRetry(string videoPath, string text, bool isError)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_loadedVideoPath != videoPath) return;
+            RuntimeLog.Info("AIElimination", $"{MainRetryTag}: the chip offers a new scan ({text}).");
+            _aiEliminationStatus = TryAgainChipText(text);
+            _aiEliminationDetail = text + "\nClick to scan this video again.";
+            _aiEliminationStatusIsError = isError;
+            _aiEliminationStartAction = () => RunAiEliminationScanAsync(videoPath, userAsked: true).Forget();
+            QueueTimelineRedrawPass(DispatcherPriority.Background);
+        });
+    }
+
     private bool IsCurrentAiEliminationScan(CancellationTokenSource cts) => ReferenceEquals(_aiEliminationScanCts, cts);
 
     private void EndAiEliminationScan(CancellationTokenSource cts)
@@ -158,9 +178,9 @@ public partial class MainWindow
                     _aiEliminationStatus = settings.AiMode == AiMode.LocalOnly
                         ? "AI kill scan needs online AI: click to change how AI works"
                         : broken
-                        ? $"AI kill scan: your {AiVisionProviders.DisplayName(setupVendor)} key does not work. Click to fix"
+                        ? $"AI kill scan: {AiAccountFix.NotWorkingShort(settings, setupVendor)}. Click to fix"
                         : "AI kill scan: click to connect an AI";
-                    _aiEliminationDetail = "Opens the short setup: pick an AI company, get a key from its page, paste it. Then the scan starts.";
+                    _aiEliminationDetail = "Opens the short AI setup. When your AI is connected, the scan starts.";
                     _aiEliminationStatusIsError = true;
                     QueueTimelineRedrawPass(DispatcherPriority.Background);
                 });
@@ -191,9 +211,7 @@ public partial class MainWindow
                 {
                     if (cts.IsCancellationRequested || _loadedVideoPath != videoPath) return;
                     _aiEliminationStartAction = () => RunAiEliminationScanAsync(videoPath, userAsked: true).Forget();
-                    _aiEliminationStatus = AiEliminationTrackerService.MayUseFreeDailyLimit(config.Vendor)
-                        ? $"AI kill scan: click to start ({price}, estimate · Google requests used today: {AiUsageMeter.GoogleRequestsToday()})"
-                        : $"AI kill scan: click to start ({price}, estimate)";
+                    _aiEliminationStatus = $"AI kill scan: click to start ({price}, estimate)";
                     _aiEliminationDetail = $"Sends up to {AiEliminationTrackerService.MomentBudget(durationSec) * AiEliminationTrackerService.FrameOffsetsSec.Length} still pictures to {vendorName}.\n{costNote}\n" + (AiEliminationTrackerService.MayUseFreeDailyLimit(config.Vendor)
                         ? "Google keys may be on the free plan, so this scan waits for your click and never uses up your free daily requests by itself.\n" + AiUsageMeter.GoogleTodayLine()
                         : $"Scans under ${AutoScanUnderUsd.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)} start by themselves.");
@@ -264,6 +282,11 @@ public partial class MainWindow
                 _aiEliminationStatus = result.Failed ? "AI kill scan failed: " + result.Summary : "AI: " + result.Summary;
                 _aiEliminationDetail = usageSummary.Length > 0 ? _aiEliminationStatus + usageSummary : null;
                 _aiEliminationStatusIsError = result.Failed;
+                if (result.Failed)
+                {
+                    _aiEliminationStatus = TryAgainChipText(_aiEliminationStatus);
+                    _aiEliminationStartAction = () => RunAiEliminationScanAsync(videoPath, userAsked: true).Forget();
+                }
                 QueueTimelineRedrawPass(DispatcherPriority.Background);
 
                 _openGranularEditor?.SetAiEliminations(_aiEliminationTimestamps);
@@ -300,7 +323,7 @@ public partial class MainWindow
                 });
                 return;
             }
-            SetAiEliminationStatus($"AI kill scan failed: {reason} (Reference: {reference})", true, videoPath);
+            OfferKillScanRetry(videoPath, $"AI kill scan failed: {reason} (Reference: {reference})", true);
             if (ex is AiProviderException)
                 Dispatcher.UIThread.Post(() =>
                 {
@@ -371,21 +394,27 @@ public partial class MainWindow
                 });
                 if (_aiEliminationProgress.Parent is Panel oldHost) oldHost.Children.Remove(_aiEliminationProgress);
                 panel.Children.Add(_aiEliminationProgress);
-                var cancelBtn = new TextBlock
+                var cancelBtn = new Button
                 {
-                    Text = "✕ Cancel",
+                    Content = "✕ Cancel",
                     FontSize = Infrastructure.ThemeManager.ScaledFontSize(10),
                     FontWeight = Avalonia.Media.FontWeight.Bold,
                     Foreground = elimBrush,
+                    Background = Avalonia.Media.Brushes.Transparent,
+                    BorderThickness = new Avalonia.Thickness(0),
+                    Padding = new Avalonia.Thickness(4, 0),
+                    MinHeight = 0,
                     Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
                     VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
                 };
-                cancelBtn.PointerPressed += (_, e) =>
+                Avalonia.Automation.AutomationProperties.SetName(cancelBtn, CancelScanName);
+                ToolTip.SetTip(cancelBtn, "Stops the AI kill scan. Nothing more is sent.");
+                cancelBtn.Click += (_, e) =>
                 {
                     e.Handled = true;
                     _aiEliminationScanCts?.Cancel();
                     _isAiEliminationScanning = false;
-                    SetAiEliminationStatus("AI kill scan cancelled", false, _loadedVideoPath);
+                    if (_loadedVideoPath is { Length: > 0 } path) OfferKillScanRetry(path, "AI kill scan cancelled", false);
                 };
                 panel.Children.Add(cancelBtn);
                 chipContent = panel;

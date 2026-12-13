@@ -16,7 +16,7 @@ public sealed class SettingsAudit7Tests
         Assert.DoesNotContain("asks first before closing with work in progress", x);
         Assert.DoesNotContain("phone format, teammates and fades", x);
         Assert.Contains("Teammates are set with the other overlay parts above.", x);
-        Assert.Contains("The AI model, the PC AI and the AI Voice.", x);
+        Assert.Contains("The AI model, which AI ZOOM choices to offer, AI accounts, the PC AI and the AI Voice.", x);
         Assert.DoesNotContain("Usage this session and the PC AI", x);
         Assert.Contains("Switch it on with Change mode… above.", x);
         Assert.DoesNotContain("Change… at the top of this tab", x);

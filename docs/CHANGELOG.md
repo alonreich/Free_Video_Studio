@@ -10,7 +10,7 @@ What people who use Free Video Studio read: plain-English notes about what chang
 
 ## Upcoming
 
-- **AI Commentary Over Game Sounds:** If no quiet gap fits, you can review captions over game effects and check for missed speech. Long lines can reach the voice shortener, and the app skips sections too short to read.
+- **AI Captions Over Game Sounds:** If no quiet gap fits, you can review captions over game effects. Long lines can reach the voice shortener, and too-short sections are skipped. EDIT CAPTIONS opens your lines to change, without asking the AI again.
 
 - **Preview Before Opening:** Pick videos in a new window with a preview player, a clear Select File button, dates with times, a note when a folder has no videos, and Explorer keys like Alt+Left and Backspace. Pin folders and drag to select clips. Delete moves one video to the Recycle Bin and asks first for several.
 
@@ -19,7 +19,7 @@ What people who use Free Video Studio read: plain-English notes about what chang
 
 - **See How Far The AI Has Got:** Every AI job shows a big progress bar with the current step and the time left. AI buttons carry a small computer icon. Pick the AI inside AI ZOOM and AI CAPTIONS. Plans show no extra charge. Magic Wand, music and post ideas reuse earlier answers and say what to do when they fail.
 
-- **Use Your Own AI Plan:** Pick Claude, ChatGPT or Google for the app, or add another Claude account. When a limit is reached, see when it resets and continue with another AI from the last finished part. You can retry a Merger kill scan. The development app opens again.
+- **Use Your Own AI Plan:** Pick Claude, ChatGPT or Google for the app, or add another Claude account. When a limit is reached, see when it resets and continue with another AI from the last finished part. Retry a failed kill scan in one click; plans need no key in Settings. The development app opens again.
 
 - **Projects Keep Everything:** Saved projects remember your cover frame, fade choice and sound track, and keep your edits safer when closing, undoing, relinking a moved video or when another program has a file open. A newer project never opens its older backup, and a failed crash restore keeps your last session.
 

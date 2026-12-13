@@ -55,7 +55,7 @@ public sealed record CommentaryResult(CaptionTrack Track, int FailedChunks, int 
 
 public sealed class CommentaryCancelledException : OperationCanceledException
 {
-    public CommentaryCancelledException(CommentaryResult partial) : base("AI Commentary was cancelled.") => Partial = partial;
+    public CommentaryCancelledException(CommentaryResult partial) : base("AI Captions was cancelled.") => Partial = partial;
     public CommentaryResult Partial { get; }
 }
 
