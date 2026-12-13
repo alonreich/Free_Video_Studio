@@ -83,7 +83,7 @@
 
                 <Menu Grid.Row="1" Background="{DynamicResource AppSurfaceBrush}" Foreground="{DynamicResource AppTextMutedBrush}" Padding="10,0" FontSize="{DynamicResource AppFontSize12}">
                     <MenuItem Header="_File">
-                        <MenuItem Name="MenuAddVideo" Header="Add Video..." ToolTip.Tip="Browse your computer to select a new video file and add it to the merger list." />
+                        <MenuItem Name="MenuAddVideo" Header="Add Videos..." InputGesture="Ctrl+O" ToolTip.Tip="Add videos from this PC to the list." />
                         <Separator />
                         <MenuItem Name="MenuOutputFolder" Header="Output Folder..." ToolTip.Tip="Choose the folder on your computer where the final merged video will be saved." />
                         <Separator />
@@ -294,7 +294,7 @@
                                     <ToggleSwitch Grid.Column="1" Name="CanvasTextSwitch" OnContent="{x:Null}" OffContent="{x:Null}" MinWidth="36" MinHeight="36" VerticalAlignment="Center" AutomationProperties.Name="Replace the canvas text of every video"/>
                                 </Grid>
                                 <TextBox Name="CanvasTextInput" IsVisible="{Binding #CanvasTextSwitch.IsChecked}" Watermark="Your text (leave empty for no text)" HorizontalAlignment="Stretch" MinHeight="36" MaxHeight="80" FontSize="{DynamicResource AppFontSize12}" TextWrapping="Wrap" AcceptsReturn="True" ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="New canvas text" ToolTip.Tip="This text replaces the old text at the top of every tall video. Leave it empty to remove the old text and keep the top clean."/>
-                                <Button Name="AddVideoButton" Classes="Primary" Content="ADD VIDEO" HorizontalAlignment="Stretch" MinHeight="{DynamicResource AppButtonMinHeight}" KeyboardNavigation.IsTabStop="True" AutomationProperties.Name="Add video to queue" ToolTip.Tip="Browse your computer and add another video to your list."/>
+                                <Button Name="AddVideoButton" Classes="Primary" Content="ADD VIDEOS" HorizontalAlignment="Stretch" MinHeight="{DynamicResource AppButtonMinHeight}" KeyboardNavigation.IsTabStop="True" AutomationProperties.Name="Add videos to the list" ToolTip.Tip="Add videos from this PC to the list (Ctrl+O)."/>
                                 <Button Name="AddMusicButton" Classes="Secondary" HorizontalAlignment="Stretch" MinHeight="{DynamicResource AppButtonMinHeight}" KeyboardNavigation.IsTabStop="True" AutomationProperties.Name="Add background music" IsEnabled="False" ToolTip.Tip="Add a background song to play over your combined videos.">
                                     <StackPanel Orientation="Horizontal" Spacing="0" HorizontalAlignment="Center" VerticalAlignment="Center">
                                         <Path Fill="{DynamicResource AppTextPrimaryBrush}" Width="{DynamicResource AppFontSize14}" Height="{DynamicResource AppFontSize14}" Stretch="Uniform" VerticalAlignment="Center" Data="{DynamicResource AppMusicNoteIconGeometry}" />

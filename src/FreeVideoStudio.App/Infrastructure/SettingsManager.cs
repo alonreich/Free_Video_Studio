@@ -31,6 +31,27 @@ public enum FontScale
     ExtraLarge
 }
 
+public enum PreviewStartPoint
+{
+    OneThird,
+    Middle,
+    TwoThirds
+}
+
+public static class PreviewStartPoints
+{
+    public const PreviewStartPoint Default = PreviewStartPoint.TwoThirds;
+    public static PreviewStartPoint Normalize(PreviewStartPoint point) => Enum.IsDefined(point) ? point : Default;
+    public static double Fraction(PreviewStartPoint point) => Normalize(point) switch
+    {
+        PreviewStartPoint.OneThird => 1d / 3,
+        PreviewStartPoint.Middle => 0.5,
+        _ => 2d / 3
+    };
+    public static string MpvStart(PreviewStartPoint point) =>
+        (Fraction(point) * 100).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "%";
+}
+
 public static class FontScaleExtensions
 {
     public static double ToMultiplier(this FontScale scale) => scale switch
@@ -522,6 +543,8 @@ public class AppSettings : FreezableSettings
 
     public bool PreviewMuted { get => _previewMutedField; set => Set(ref _previewMutedField, value); }
     private bool _previewMutedField = false;
+    public PreviewStartPoint BrowserPreviewStart { get => _browserPreviewStartField; set => Set(ref _browserPreviewStartField, value); }
+    private PreviewStartPoint _browserPreviewStartField = PreviewStartPoints.Default;
     public bool ConfirmCropToolReset { get => _confirmCropToolResetField; set => Set(ref _confirmCropToolResetField, value); }
     private bool _confirmCropToolResetField = true;
     public bool ConfirmCropToolDelete { get => _confirmCropToolDeleteField; set => Set(ref _confirmCropToolDeleteField, value); }
@@ -965,6 +988,7 @@ public class DefaultValues : FreezableSettings
 [JsonSerializable(typeof(AudioFixPrompt))]
 [JsonSerializable(typeof(ThemeMode))]
 [JsonSerializable(typeof(FontScale))]
+[JsonSerializable(typeof(PreviewStartPoint))]
 [JsonSerializable(typeof(AiUsageConfig))]
 [JsonSerializable(typeof(AiVendor))]
 [JsonSerializable(typeof(AiUsage))]

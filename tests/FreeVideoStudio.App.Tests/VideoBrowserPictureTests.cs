@@ -90,4 +90,50 @@ public sealed class VideoBrowserPictureTests
         Assert.InRange(files.Sum(f => f.Length), 1, 1000);
         Assert.DoesNotContain(files, f => f.Extension == ".tmp");
     }
+    [Fact]
+    public void PreviewStartsTwoThirdsInByDefaultAndTheStillComesFromTheSameSpot()
+    {
+        Assert.Equal(PreviewStartPoint.TwoThirds, new AppSettings().BrowserPreviewStart);
+        Assert.Equal(PreviewStartPoint.TwoThirds, PreviewStartPoints.Default);
+        Assert.Equal("66.667%", PreviewStartPoints.MpvStart(PreviewStartPoint.TwoThirds));
+        Assert.Equal("50%", PreviewStartPoints.MpvStart(PreviewStartPoint.Middle));
+        Assert.Equal("33.333%", PreviewStartPoints.MpvStart(PreviewStartPoint.OneThird));
+        Assert.Equal(PreviewStartPoint.TwoThirds, PreviewStartPoints.Normalize((PreviewStartPoint)42));
+        Assert.Equal(["60", "62", "58", "1", "0"], VideoBrowserPictures.Seeks(90, PreviewStartPoint.TwoThirds));
+        Assert.Equal("45", VideoBrowserPictures.Seeks(90, PreviewStartPoint.Middle)[0]);
+        Assert.Equal("30", VideoBrowserPictures.Seeks(90, PreviewStartPoint.OneThird)[0]);
+        Assert.Equal(["1", "0", "3"], VideoBrowserPictures.Seeks(0, PreviewStartPoint.TwoThirds));
+        var item = new VideoBrowserEntry("clip.mp4", false, DateTime.UnixEpoch, 1);
+        var before = VideoBrowserPictures.StartPoint;
+        try
+        {
+            VideoBrowserPictures.StartPoint = PreviewStartPoint.TwoThirds;
+            string late = VideoBrowserPictures.Key(item);
+            VideoBrowserPictures.StartPoint = PreviewStartPoint.OneThird;
+            Assert.NotEqual(late, VideoBrowserPictures.Key(item));
+        }
+        finally { VideoBrowserPictures.StartPoint = before; }
+        string preview = File.ReadAllText(Path.Combine(Root(), "src", "FreeVideoStudio.App", "Controls", "VideoBrowserWindow.Preview.cs"));
+        Assert.Contains("LoadFileFromAsync(path, FreeVideoStudio.App.Infrastructure.PreviewStartPoints.MpvStart(VideoBrowserPictures.StartPoint))", preview);
+    }
+    [Fact]
+    public void PreviewStartIsASavedSettingWithThreeClearChoices()
+    {
+        var vm = new FreeVideoStudio.App.ViewModels.SettingsViewModel(new AppSettings(), "", Array.Empty<string>());
+        Assert.Equal(3, vm.PreviewStartLabels.Count);
+        Assert.Equal(2, vm.PreviewStartIndex);
+        Assert.Contains("recommended", vm.PreviewStartLabels[2]);
+        vm.PreviewStartIndex = 1;
+        var saved = new AppSettings();
+        vm.WriteTo(saved);
+        Assert.Equal(PreviewStartPoint.Middle, saved.BrowserPreviewStart);
+        string xaml = File.ReadAllText(Path.Combine(Root(), "src", "FreeVideoStudio.App", "Controls", "SettingsWindow.axaml"));
+        Assert.Contains("Vm.PreviewStartIndex", xaml);
+    }
+    private static string Root()
+    {
+        string root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "FreeVideoStudio.sln"))) root = Path.GetDirectoryName(root)!;
+        return root;
+    }
 }

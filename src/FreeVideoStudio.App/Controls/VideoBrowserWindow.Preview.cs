@@ -178,7 +178,7 @@ internal sealed partial class VideoBrowserWindow
             var player = _video.IpcClient ?? throw new InvalidOperationException("Player unavailable.");
             player.PauseChanged -= _onPause;
             player.PauseChanged += _onPause;
-            if (!await ApplyBrowserAudioAsync(player) || !(await player.LoadFileAsync(path)).Succeeded)
+            if (!await ApplyBrowserAudioAsync(player) || !(await player.LoadFileFromAsync(path, FreeVideoStudio.App.Infrastructure.PreviewStartPoints.MpvStart(VideoBrowserPictures.StartPoint))).Succeeded)
                 throw new InvalidOperationException("The player could not open the clip.");
             if (generation != _generation) return;
             await player.SetPropertyAsync("pause", "no");
@@ -214,6 +214,11 @@ internal sealed partial class VideoBrowserWindow
         if (_closed) return;
         e.Cancel = true;
         if (_closing) return;
+        if (_paste != null)
+        {
+            StopPasteThenCloseAsync().Forget("The video browser could not stop copying.");
+            return;
+        }
         _closing = true;
         IsEnabled = false;
         _generation++;
@@ -221,6 +226,21 @@ internal sealed partial class VideoBrowserWindow
         _fade.Stop();
         _navigation?.Cancel();
         CloseAfterPreviewAsync().Forget("The video browser could not close cleanly.");
+    }
+    private bool _askingStop;
+    private async Task StopPasteThenCloseAsync()
+    {
+        if (_askingStop) return;
+        _askingStop = true;
+        try
+        {
+            if (!await ConfirmDialogWindow.AskAsync(this, "A video is still being copied. Stop now? The unfinished copy is removed. Videos already copied stay.",
+                "Stop copying?", "Stop and close", "Keep copying", true)) return;
+            _paste?.Cancel();
+            for (int i = 0; i < 600 && _busy; i++) await Task.Delay(50);
+            Close();
+        }
+        finally { _askingStop = false; }
     }
     internal static bool MayCloseAfterFailedPreview(int attempts) => attempts >= MaxPreviewCloseAttempts;
     private async Task CloseAfterPreviewAsync()

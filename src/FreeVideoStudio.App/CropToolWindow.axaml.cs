@@ -3853,6 +3853,13 @@ public partial class CropToolWindow : Window, System.ComponentModel.INotifyDataE
             return;
         }
 
+        if (e.Key == Key.O && e.KeyModifiers == KeyModifiers.Control)
+        {
+            e.Handled = true;
+            if (this.FindControl<Button>("OpenVideoButton") is { IsEffectivelyEnabled: true }) OpenVideoAsync().Forget("The Crop Tool could not open a video.");
+            return;
+        }
+
         if (e.Key is Key.Enter or Key.Return
             && _sourceSelection != null
             && SnapshotPanelCtl?.IsVisible == true)

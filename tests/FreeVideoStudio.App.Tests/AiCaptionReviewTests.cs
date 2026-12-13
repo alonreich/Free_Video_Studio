@@ -140,23 +140,40 @@ public sealed class AiCaptionReviewTests
 
     private static void Click(Button b) => b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
+    private static TextBox[] Boxes(Window w, string name)
+        => w.GetLogicalDescendants().OfType<TextBox>().Where(b => (Avalonia.Automation.AutomationProperties.GetName(b) ?? "").StartsWith(name, StringComparison.Ordinal)).ToArray();
+
+    private static TextBox[] Words(Window w) => Boxes(w, "Words of line");
+
     [AvaloniaFact]
     public void Window_ListsEveryLine_PlaysDeletesUndoesAddsAndMoves()
     {
         var host = new FakeHost();
         var w = new AiCaptionReviewWindow(host, Track());
-        Assert.Equal(3, w.GetLogicalDescendants().OfType<TextBox>().Count());
+        Assert.Equal(3, Words(w).Length);
+        Assert.Equal(3, Boxes(w, "Start time of line").Length);
+        Assert.Equal(3, Boxes(w, "End time of line").Length);
         Click(Btn(w, "▶ 2"));
         Assert.Equal(6, host.PlayedFrom);
         Click(w.GetLogicalDescendants().OfType<Button>().First(b => (b.Content as string) == "🗑 Delete"));
         Assert.DoesNotContain(host.Previews[^1].Lines!, l => l.Id == 1);
-        Assert.Equal(2, w.GetLogicalDescendants().OfType<TextBox>().Count());
+        Assert.Equal(2, Words(w).Length);
         Click(Btn(w, AiCaptionReviewWindow.UndoLabel));
         Assert.Contains(host.Previews[^1].Lines!, l => l.Id == 1);
         Click(Btn(w, AiCaptionReviewWindow.AddLabel));
         Assert.Contains(host.Previews[^1].Lines!, l => l.SourceStartSec == 9 && l.Text == "New line");
         Click(w.GetLogicalDescendants().OfType<Button>().First(b => (b.Content as string) == "Later ▶"));
         Assert.Equal(2.5, host.Previews[^1].Lines!.Single(l => l.Id == 1).SourceStartSec, 3);
+        var start = Boxes(w, "Start time of line").Last();
+        start.Text = "0:10.0";
+        start.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+        var typed = host.Previews[^1].Lines!.Single(l => l.Id == 3);
+        Assert.Equal(10, typed.SourceStartSec, 3);
+        Assert.Equal(12, typed.SourceEndSec, 3);
+        var end = Boxes(w, "End time of line").Last();
+        end.Text = "0:13.0";
+        end.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+        Assert.Equal(13, host.Previews[^1].Lines!.Single(l => l.Id == 3).SourceEndSec, 3);
     }
 
     [AvaloniaFact]
@@ -164,7 +181,7 @@ public sealed class AiCaptionReviewTests
     {
         var host = new FakeHost();
         var w = new AiCaptionReviewWindow(host, Track(CaptionVoice.Male));
-        var box = w.GetLogicalDescendants().OfType<TextBox>().ElementAt(1);
+        var box = Words(w)[1];
         box.Text = "Ninja hit the Zapotron";
         box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
         Assert.Equal("Ninja hit the Zapotron", host.Previews[^1].Lines!.Single(l => l.Id == 2).Text);
@@ -181,10 +198,10 @@ public sealed class AiCaptionReviewTests
     {
         var host = new FakeHost();
         var w = new AiCaptionReviewWindow(host, Track());
-        var box = w.GetLogicalDescendants().OfType<TextBox>().First();
+        var box = Words(w)[0];
         box.Text = "Changed";
         box.RaiseEvent(new RoutedEventArgs(InputElement.LostFocusEvent));
-        Assert.False(Btn(w, "🔊").IsVisible);
+        Assert.False(Btn(w, AiCaptionReviewWindow.AskVoiceLabel).IsVisible);
         Click(Btn(w, AiCaptionReviewWindow.KeepLabel));
         Assert.Empty(host.Asked);
         Assert.Equal("Changed", host.Finished!.Value.Track.Lines!.Single(l => l.Id == 1).Text);

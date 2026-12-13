@@ -12,7 +12,7 @@ What people who use Free Video Studio read: plain-English notes about what chang
 
 - **AI Captions Talk You Through:** More captions that walk through the video. The check list opens straight away: type start and end times, set the AI voice volume, and choose to lower or EQ-carve game and music under the voice (off until you pick; remembered). EDIT CAPTIONS edits your lines.
 
-- **Preview Before Opening:** Pick videos in a new window with a preview player, a clear Select File button, dates with times, a note when a folder has no videos, and Explorer keys like Alt+Left and Backspace. Pin folders and drag to select clips. Delete moves one video to the Recycle Bin and asks first for several.
+- **Preview Before Opening:** Pick videos in a window whose preview starts two thirds in, where highlights usually are (change it in Settings, Files & Folders). Ctrl+O opens it in every tool, a pasted file path jumps to the video, and pasting asks before reusing a name. Delete asks first for several videos.
 
 - **Names With An Apostrophe:** If your Windows user name has an apostrophe, like O'Neil, videos with captions, merger text or freeze sounds now export instead of failing.
 

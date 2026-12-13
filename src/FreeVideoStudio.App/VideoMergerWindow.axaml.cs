@@ -601,54 +601,55 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
         if (topLevel == null) return;
 
         var files = await Controls.VideoBrowserWindow.PickAsync(this, Controls.VideoBrowserMode.Merger, "MergerUploadDirectory", GetDownloadsPath, _videoHost?.IpcClient);
-        int addedCount = 0;
-        int skippedCount = 0;
+        if (files.Length == 0) return;
+        var (added, skipped) = await AddToQueueAsync(files);
+        SetQueueStatus(AddedText(added, skipped), false);
+    }
 
-        foreach (var file in files)
+    internal static string AddedText(int added, int skipped) =>
+        skipped == 0 ? $"{Controls.VideoBrowserWindow.Count(added, "video")} added." : $"{Controls.VideoBrowserWindow.Count(added, "video")} added. {skipped} skipped.";
+
+    internal static string DuplicatesMessage(IReadOnlyList<string> paths)
+    {
+        const int shown = 6;
+        string names = string.Join("\n", paths.Take(shown).Select(Path.GetFileName));
+        if (paths.Count > shown) names += $"\n…and {paths.Count - shown} more";
+        return $"{paths.Count} of these videos are already in the list:\n\n{names}\n\nAdding them again repeats those clips in the merged video.";
+    }
+
+    private async Task<(int Added, int Skipped)> AddToQueueAsync(IReadOnlyList<string> paths)
+    {
+        int added = 0;
+        int skipped = 0;
+        List<(string Path, string? Twin)> duplicates = [];
+        foreach (string raw in paths)
         {
-            string path = NormalizeVideoPath(file);
-            if (!await ShouldAddVideoToQueueAsync(path))
-            {
-                skippedCount++;
-                continue;
-            }
-
+            string path = NormalizeVideoPath(raw);
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) { skipped++; continue; }
+            if (VideoQueue.Any(existing => SameVideoPath(existing, path))) { duplicates.Add((path, null)); continue; }
+            string? twin = await FindContentDuplicatePathAsync(path);
+            if (twin != null) { duplicates.Add((path, twin)); continue; }
             VideoQueue.Add(path);
-            addedCount++;
+            added++;
         }
-
-        if (addedCount > 0)
+        if (duplicates.Count > 0)
+        {
+            bool addAll = duplicates.Count > 1
+                ? await Controls.ConfirmDialogWindow.AskAsync(this, DuplicatesMessage(duplicates.Select(item => item.Path).ToArray()), "Duplicate Videos", "ADD ALL", "SKIP DUPLICATES")
+                : duplicates[0].Twin is { } twin ? await ConfirmContentDuplicateAsync(duplicates[0].Path, twin) : await ConfirmExactDuplicateAsync(duplicates[0].Path);
+            foreach (var item in duplicates)
+            {
+                if (!addAll) { skipped++; continue; }
+                VideoQueue.Add(item.Path);
+                added++;
+            }
+        }
+        if (added > 0)
         {
             var vl = VideoListCtl;
             if (vl != null && vl.SelectedIndex < 0 && VideoQueue.Count > 0) vl.SelectedIndex = 0;
         }
-
-        string status = files.Length == 0
-            ? "No files selected."
-            : skippedCount > 0
-                ? $"{addedCount} video file(s) added. {skippedCount} duplicate file(s) skipped."
-                : $"{addedCount} video file(s) added.";
-        SetQueueStatus(status, false);
-    }
-
-    private async Task<bool> ShouldAddVideoToQueueAsync(string path)
-    {
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
-        {
-            SetQueueStatus("Skipped a missing video file.", true);
-            return false;
-        }
-
-        string normalizedPath = NormalizeVideoPath(path);
-        string? exactDuplicatePath = VideoQueue.FirstOrDefault(existing => SameVideoPath(existing, normalizedPath));
-        if (exactDuplicatePath != null)
-            return await ConfirmExactDuplicateAsync(normalizedPath);
-
-        string? contentDuplicatePath = await FindContentDuplicatePathAsync(normalizedPath);
-        if (contentDuplicatePath != null)
-            return await ConfirmContentDuplicateAsync(normalizedPath, contentDuplicatePath);
-
-        return true;
+        return (added, skipped);
     }
 
     private async Task<string?> FindContentDuplicatePathAsync(string candidatePath)
@@ -1251,6 +1252,13 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
     {
         if (FreeVideoStudio.App.Controls.PhaseOverlayControl.FightInputActive) return;
 
+        if (e.Key == Avalonia.Input.Key.O && e.KeyModifiers == Avalonia.Input.KeyModifiers.Control)
+        {
+            e.Handled = true;
+            if (this.FindControl<Avalonia.Controls.Button>("AddVideoButton") is { IsEffectivelyEnabled: true }) OnAddVideoClicked();
+            return;
+        }
+
         if (Avalonia.Controls.TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Avalonia.Controls.TextBox or Avalonia.Controls.NumericUpDown) return;
         var fEl = Avalonia.Controls.TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
         if (fEl is Avalonia.Controls.Button sb && sb.Name == "SpeakerHitBox" && e.Key == Avalonia.Input.Key.Space) return;
@@ -1834,41 +1842,13 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
 
     private async Task AddExternalVideosCoreAsync(string[] paths)
     {
-        int addedCount = 0;
-        int skippedCount = 0;
-        int unsupportedCount = 0;
-
-        foreach (var rawPath in paths)
-        {
-            string ext = System.IO.Path.GetExtension(rawPath).ToLowerInvariant();
-            if (ext is not (".mp4" or ".mkv" or ".avi" or ".mov"))
-            {
-                unsupportedCount++;
-                continue;
-            }
-
-            string path = NormalizeVideoPath(rawPath);
-            if (!await ShouldAddVideoToQueueAsync(path))
-            {
-                skippedCount++;
-                continue;
-            }
-
-            VideoQueue.Add(path);
-            addedCount++;
-        }
-
-        if (addedCount > 0)
-        {
-            var vl = VideoListCtl;
-            if (vl != null && vl.SelectedIndex < 0 && VideoQueue.Count > 0) vl.SelectedIndex = 0;
-        }
+        string[] supported = paths.Where(path => Controls.VideoBrowser.Supports(path, Controls.VideoBrowserMode.Merger)).ToArray();
+        int unsupportedCount = paths.Length - supported.Length;
+        var (addedCount, skippedCount) = await AddToQueueAsync(supported);
 
         string status = addedCount == 0 && skippedCount == 0 && unsupportedCount > 0
             ? "Drop MP4, MKV, AVI, or MOV files."
-            : skippedCount > 0 || unsupportedCount > 0
-                ? $"{addedCount} video file(s) added. {skippedCount + unsupportedCount} file(s) skipped."
-                : $"{addedCount} video file(s) added.";
+            : AddedText(addedCount, skippedCount + unsupportedCount);
         SetQueueStatus(status, addedCount == 0);
         RuntimeLog.Info("UI", $"Added {addedCount} external video file(s) via drag & drop.");
     }

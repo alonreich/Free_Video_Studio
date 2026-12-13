@@ -34,6 +34,7 @@ internal sealed class VideoBrowserSmoke : AvaloniaApp
         try
         {
             owner.Topmost = false;
+            FreeVideoStudio.App.Infrastructure.SettingsManager.ReplaceInstanceForTests(settings => settings.BrowserPreviewStart = FreeVideoStudio.App.Infrastructure.PreviewStartPoint.Middle);
             VideoRenderMode.Initialize();
             var warm = VideoBrowser.Read(folder, VideoBrowserMode.Editor, CancellationToken.None);
             var cache = FreeVideoStudio.Core.Infrastructure.ApplicationPaths.CreateDefault().VideoBrowserCacheDirectory;
@@ -60,7 +61,7 @@ internal sealed class VideoBrowserSmoke : AvaloniaApp
                 {
                     await UntilAsync(() => HasItem(list, folder));
                     Select(list, folder);
-                    Press(dialog, "Select File");
+                    Press(dialog, "Open Video");
                 }
                 await UntilAsync(() => HasItem(list, first));
                 if (cancel)
@@ -163,7 +164,7 @@ internal sealed class VideoBrowserSmoke : AvaloniaApp
                     File.Move(vanished, first);
                     dialog.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });
                 }
-                else Press(dialog, mode == VideoBrowserMode.Merger ? "Add Videos" : "Select File");
+                else Press(dialog, mode == VideoBrowserMode.Merger ? "Add Videos" : "Open Video");
                 var paths = await pick.WaitAsync(TimeSpan.FromSeconds(12));
                 if (cancel && paths.Length != 0 || !cancel && (paths.Length != (mode == VideoBrowserMode.Merger ? 2 : 1) || !paths.Contains(newest)))
                     throw new InvalidOperationException("Picker returned the wrong clips.");
@@ -217,7 +218,7 @@ internal sealed class VideoBrowserSmoke : AvaloniaApp
         var hwnd = dialog.TryGetPlatformHandle()!.Handle;
         if (GetAncestor(WindowFromPoint(center), 2) == hwnd)
         {
-            await SmokeApp.WaitForDisplayedColorAsync(view, 0, () => view.Opacity == 1, "muted browser preview");
+            await SmokeApp.WaitForDisplayedColorAsync(view, 1, () => view.Opacity == 1, "muted browser preview halfway in");
             return;
         }
         var origin = dialog.PointToScreen(default);
@@ -232,7 +233,7 @@ internal sealed class VideoBrowserSmoke : AvaloniaApp
             {
                 if (!PrintWindow(hwnd, memory, 3)) return false;
                 uint pixel = GetPixel(memory, center.X - origin.X, center.Y - origin.Y);
-                return (pixel & 255) > 160 && ((pixel >> 8) & 255) < 80 && ((pixel >> 16) & 255) < 80;
+                return (pixel & 255) < 80 && ((pixel >> 8) & 255) > 160 && ((pixel >> 16) & 255) < 80;
             });
         }
         finally

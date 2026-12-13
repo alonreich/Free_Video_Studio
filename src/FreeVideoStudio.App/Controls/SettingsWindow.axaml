@@ -312,6 +312,16 @@
                                         <Button Name="OpenMemeFolderBtn" Classes="Secondary" Content="Open folder" Click="OnOpenMemeFolder" Cursor="Hand" ToolTip.Tip="Open the meme folder in Windows Explorer, to add your own files."/>
                                         <Button Name="ResetMemeFolderBtn" Classes="Secondary" Content="Use default" Click="OnResetMemeFolder" Cursor="Hand" ToolTip.Tip="Go back to the default meme folder (Videos\FreeVideoStudio\Memes)."/>
                                     </StackPanel>
+                                    <Separator Background="{DynamicResource AppBorderBrush}" Height="1" Margin="0,8,0,0"/>
+                                    <TextBlock Classes="H1" Text="Video preview when opening"/>
+                                    <TextBlock Classes="Hint" Text="Where a clip starts playing when you click it in the Open Video window. Highlights are usually near the end, so it starts two thirds in. You can still skip back or forward."/>
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <TextBlock Text="Start at" VerticalAlignment="Center"/>
+                                        <ComboBox Name="PreviewStartCombo" MinWidth="220" MinHeight="44" VerticalAlignment="Center"
+                                                  ItemsSource="{Binding Vm.PreviewStartLabels}" SelectedIndex="{Binding Vm.PreviewStartIndex, Mode=TwoWay}"
+                                                  AutomationProperties.Name="Preview start point"
+                                                  ToolTip.Tip="Used by Open Video, Add Videos in the Video Merger and Open Video in the Crop Tool. The picture shown before playback comes from the same spot."/>
+                                    </StackPanel>
                                     <TextBlock Name="OutputFilesStatusText" Text="{Binding Vm.OutputFilesStatus}" Foreground="{DynamicResource AppWarningBrush}" FontSize="{DynamicResource AppFontSize11}" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </ScrollViewer>

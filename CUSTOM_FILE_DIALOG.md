@@ -4,6 +4,11 @@
 
 # Custom video browser · live engineering handoff
 
+## Intentional behavior: do not "fix" (owner, 13 December 2026)
+
+- **The preview starts two thirds into each clip by default, not at 0:00.** Highlights are usually near the end. Settings › Files & Folders › "Video preview when opening" offers One third in, Halfway and Two thirds in (recommended). The cached still comes from the same point. Rule: `docs/04_UI_UX_AVALONIA_SPEC.md` VIDEOPREVIEWSTART_01.
+- **The Cancel button is red (Danger) on purpose.** It is a clear, fast exit sign. Rule: `docs/04_UI_UX_AVALONIA_SPEC.md` VIDEOBROWSER_08.
+
 ## Verified implementation for main, 12 December 2026
 
 Items 1–23 are implemented in the shared browser. The newest change fixed the unmute race by sending mute independently of slider volume, corrected speaker and divider contrast and added checks for local dates and fading. All 137 targeted tests passed. The standalone GPU soak passed 72 opens and 7,200 selection changes with zero surviving picker windows, no growth in saved settings or cached pictures, 27 fewer handles and 60 MiB more private memory. Cached still observed by 34 ms on the 640×360 test clip. This is a fixture result. Real cold opens, remote storage, cloud hydration and different GPU drivers can vary. Three previously generated copies were successfully recycled. Tests checked player state rather than listening to speakers. No personal recordings were deleted. No new AV gate was run by this agent.
