@@ -2,7 +2,7 @@
 
 ## This project
 
-- **Read first:** `docs/SPEC_GOVERNANCE.md`, then `docs/README.md` §0, then only the spec your task touches. `docs/INDEX.md` is very long: search it.
+- **Read first:** `docs/README.md` §0, then only the spec your task touches. `docs/INDEX.md` is very long: search it.
 - **Changelog:** users: `docs/CHANGELOG.md`, `## Upcoming`. Developers: `docs/changes.md`, `## Unreleased`. Keep `docs/INDEX.md` and `docs/REPO_MAP.md` in step (CHANGELOG_01).
 - **Test:** `.\tests\run-av-tests.cmd` must print PASS. Wait for it and read only its short output.
 - **Private data:** `C:\Software_Development\Projects_Sensitive_Data\FreeVideoStudio\`
@@ -18,7 +18,7 @@
 4. **Docs.** Fix every doc your change made wrong. Add to the top of the changelog: one simple line for users (they see it as "what is new" in the release and the update window) and one technical line for developers.
 5. **Remove comments.** Run `.\developer_tools\Find_and_Remove_Comments.cmd` and read the list. Then run `"y" | .\developer_tools\Find_and_Remove_Comments.cmd`. Lines have moved: read a file again before you edit it again.
 6. **Test. Always, after every code change.** New feature or bug fix = add a test for it. A test fails? Fix the cause, then repeat steps 4 to 6. Never skip, delete or weaken a test.
-7. **Leak check.** Run `.\developer_tools\Sanitize_Check.cmd`. Real leak = remove it. False alarm = leave the code alone and add a line to `build/sanitize-allowlist.txt`. Already committed, or not sure = ask the user.
+7. **Leak check.** Run `.\developer_tools\Sanitize_Check.cmd`. Real leak = remove it. False alarm = leave the code alone and add a line to `developer_tools/Sanitize/allowlist.txt`. Already committed, or not sure = ask the user.
 8. **Commit and push to `main`.** No need to ask when steps 4 to 7 are clean. Only your own files. Pull request only if `main` is protected. GitHub has commits you do not have and they do not merge cleanly? Stop and tell the user.
 
 Only docs changed? Skip steps 5 and 6.
