@@ -1,6 +1,6 @@
 # SYMBOL & FILE INDEX (routing lookup)
 
-> 🛑 Rules (never `build.cmd`, Proof-of-Read, sentinels, change records, test output): [`README.md`](README.md) §0 — read it first.
+> 🛑 Rules (`build.cmd` only when the owner asks for a release, AGENTBUILD_01; Proof-of-Read, sentinels, change records, test output): [`README.md`](README.md) §0 — read it first.
 
 Flat lookup. Grep for a filename, symbol, constant or engineering tag; read ONLY the spec it names.
 Notation: `03 FFM-BINPATH` = `03_FFMPEG_EXPORT_PIPELINE.md`, section 9, stable anchor `FFM-BINPATH`.
