@@ -13,9 +13,9 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
 
 ## 1. Source File -> Spec
 
-`⚠` = CO-GOVERNED. Reading one listed spec is NOT compliance; read them all (`SPEC_GOVERNANCE.md` §2).
+`⚠` = CO-GOVERNED. Reading one listed spec is NOT compliance; read them all (`README.md` §0.1 Stop-and-Read).
 
-⚠️ **Canonical but may lag.** Source-file routing headers (`[SPEC CONTRACT]`) and their test were retired (SPECROUTING_02, `SPEC_GOVERNANCE.md` §4). An unlisted file is a routing gap, not permission: grep the spec Code Mini-Maps (`docs/0*_*.md`, `docs/10_*.md`) and add its row here in the same change (README §0.3 rule 3).
+⚠️ **Canonical but may lag.** Source-file routing headers (`[SPEC CONTRACT]`) and their test were retired (SPECROUTING_02, `README.md` §0.1). An unlisted file is a routing gap, not permission: grep the spec Code Mini-Maps (`docs/0*_*.md`, `docs/10_*.md`) and add its row here in the same change (README §0.3 rule 3).
 
 ```
   AVREG_01 · tests/run-av-tests.cmd · tests/FreeVideoStudio.AvRegression.Tests/ (PlayerRig, PlaybackProbe, ExportRig, Verify, MergerRig, MainEdit, TestMedia, Budget)  ->  README.md GOV-AVGATE (§0.3a)

@@ -581,7 +581,7 @@ AICAPTION_LANE_01=src/FreeVideoStudio.App/GranularSpeedEditorWindow.CaptionsLane
 AICAPTION_LANE_01=src/FreeVideoStudio.App/Controls/EditCaptionDialogWindow.axaml.cs#EditCaptionDialogWindow
 CAPTIONS_01=src/FreeVideoStudio.Core/Media/CaptionTrackJson.cs#CaptionTrackJson
 CAPTIONS_01=src/FreeVideoStudio.Core/Project/ProjectDocument.cs#SchemaVersion
-CHANGELOG_01=docs/SPEC_GOVERNANCE.md
+CHANGELOG_01=docs/README.md
 
 WIZ2STEP_01=src/FreeVideoStudio.App/MusicWizardWindow.axaml#WindowTitleBorder
 WIZ2STEP_01=src/FreeVideoStudio.App/MusicWizardWindow.axaml.cs#UpdateStepProgress

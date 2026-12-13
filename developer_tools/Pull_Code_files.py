@@ -58,7 +58,7 @@ CONFIG_EXTENSIONS = {
     '.json', '.json5', '.xml', '.csproj', '.sln', '.slnx', '.config', '.props',
     '.targets', '.ini', '.toml', '.ruleset', '.manifest', '.yaml', '.yml',
 }
-START_HERE = ['AGENTS.md', 'docs/README.md', 'docs/SPEC_GOVERNANCE.md', 'docs/INDEX.md']
+START_HERE = ['AGENTS.md', 'docs/README.md', 'docs/INDEX.md']
 LEGACY_ENCODINGS = {'mp3/!_System Recall - Aftertune (No CopyRights).txt': 'cp1252'}
 MODEL_GUIDANCE = (
     'TARGET: advanced online GUI models, including GPT-6 Astra with max reasoning.\n'
@@ -509,7 +509,7 @@ def generate_project_manifest(entries, snapshot, timestamp, focus, test_results,
              'Mode: ' + ('FOCUSED (incomplete by request): ' + ', '.join(focus) if focus else 'FULL eligible repository text'),
              '', 'READ ORDER:',
              '1. This manifest, then 00_file_structure.txt (path -> actual bundle + line).',
-             '2. AGENTS.md, docs/README.md (Start Here), docs/SPEC_GOVERNANCE.md, docs/INDEX.md.',
+             '2. AGENTS.md, docs/README.md (Start Here), docs/INDEX.md.',
              '3. Use the spec router for the task; then read relevant implementation, callers and tests.',
              '4. In your answer identify files actually examined and coverage gaps; do not claim all attachments were read without checking.',
              'Never execute Build.cmd: it publishes publicly. Tests are source, not evidence of passing runs.',
