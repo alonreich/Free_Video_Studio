@@ -251,4 +251,117 @@ public sealed class VideoBrowserTests
         Assert.DoesNotContain("BeginResizeDrag", all);
         Assert.DoesNotContain("ActionButton(\"Go\"", all);
     }
+    [Fact]
+    public void HiddenAndSystemItemsAreNotListed()
+    {
+        string folder = Directory.CreateDirectory(Path.Combine(TestArtifactDirectory.SuiteWork(TestOutputSuite.Name), "video-browser-hidden")).FullName;
+        var hiddenFolder = Directory.CreateDirectory(Path.Combine(folder, "secret"));
+        hiddenFolder.Attributes |= FileAttributes.Hidden;
+        string hiddenClip = Path.Combine(folder, "hidden.mp4");
+        File.WriteAllText(hiddenClip, "");
+        File.SetAttributes(hiddenClip, File.GetAttributes(hiddenClip) | FileAttributes.Hidden);
+        File.WriteAllText(Path.Combine(folder, "shown.mp4"), "");
+        Directory.CreateDirectory(Path.Combine(folder, "open"));
+        var files = VideoBrowser.Read(folder, VideoBrowserMode.Editor, CancellationToken.None);
+        Assert.Contains(files, item => item.Name == "shown.mp4");
+        Assert.Contains(files, item => item.Name == "open");
+        Assert.DoesNotContain(files, item => item.Name is "secret" or "hidden.mp4");
+    }
+    [Fact]
+    public void EveryAppStartsInItsOwnFolderThenTheLastFolderAnotherAppUsed()
+    {
+        var snapshot = new System.Text.Json.Nodes.JsonObject { ["UploadVideoDirectory"] = "C:\\clips", ["CropToolUploadDirectory"] = "C:\\crop" };
+        Assert.Equal(["C:\\clips", "C:\\crop"], VideoBrowser.StartCandidates(snapshot, "MergerUploadDirectory"));
+        Assert.Equal(["C:\\crop", "C:\\clips"], VideoBrowser.StartCandidates(snapshot, "CropToolUploadDirectory"));
+        Assert.False(string.IsNullOrEmpty(VideoBrowser.StartFolder()));
+        string app = Path.Combine(Root(), "src", "FreeVideoStudio.App");
+        foreach (string file in new[] { "MainWindow.axaml.cs", "VideoMergerWindow.axaml.cs", "CropToolWindow.axaml.cs" })
+        {
+            string source = File.ReadAllText(Path.Combine(app, file));
+            Assert.Contains("Controls.VideoBrowser.StartFolder,", source);
+            Assert.DoesNotContain("private static string VideoBrowserStartFolder()", source);
+        }
+    }
+    [Fact]
+    public void ClipsInUseAreMarkedAndCannotBeRenamedCutOrRecycled()
+    {
+        string[] inUse = ["C:\\v\\a.mp4", "C:\\v\\sub\\b.mp4"];
+        VideoBrowserEntry used = new("C:\\v\\A.MP4", false, DateTime.Today, 1);
+        VideoBrowserEntry free = new("C:\\v\\c.mp4", false, DateTime.Today, 1);
+        VideoBrowserEntry folder = new("C:\\v\\sub", true, DateTime.Today, 0);
+        foreach (var action in new[] { VideoBrowserWindow.FileAction.Rename, VideoBrowserWindow.FileAction.Cut, VideoBrowserWindow.FileAction.Delete })
+            Assert.Equal(VideoBrowserWindow.InUseText, VideoBrowserWindow.ActionBlock(action, [used], VideoBrowserMode.Merger, inUse));
+        Assert.Equal(VideoBrowserWindow.InUseText, VideoBrowserWindow.ActionBlock(VideoBrowserWindow.FileAction.Rename, [folder], VideoBrowserMode.Editor, inUse));
+        Assert.Null(VideoBrowserWindow.ActionBlock(VideoBrowserWindow.FileAction.Copy, [used], VideoBrowserMode.Merger, inUse));
+        Assert.Null(VideoBrowserWindow.ActionBlock(VideoBrowserWindow.FileAction.Delete, [free], VideoBrowserMode.Merger, inUse));
+        Assert.Equal("Added", VideoBrowser.InUseTag(VideoBrowserMode.Merger));
+        Assert.Equal("In use", VideoBrowser.InUseTag(VideoBrowserMode.Editor));
+        Assert.EndsWith(", added", VideoBrowserWindow.Describe(used, 0, "Added"));
+        string app = Path.Combine(Root(), "src", "FreeVideoStudio.App");
+        Assert.Contains("VideoQueue.ToArray());", File.ReadAllText(Path.Combine(app, "VideoMergerWindow.axaml.cs")));
+        Assert.Contains("[_loadedVideoPath]);", File.ReadAllText(Path.Combine(app, "MainWindow.axaml.cs")));
+        Assert.Contains("_videoPath is { } current ? [current] : []);", File.ReadAllText(Path.Combine(app, "CropToolWindow.axaml.cs")));
+    }
+    [Fact]
+    public void MenuGreysOutActionsThatCannotRunAndOffersTheMainAction()
+    {
+        VideoBrowserEntry clip = new("C:\\v\\a.mp4", false, DateTime.Today, 1);
+        VideoBrowserEntry other = new("C:\\v\\b.mp4", false, DateTime.Today, 1);
+        VideoBrowserEntry folder = new("C:\\v\\sub", true, DateTime.Today, 0);
+        Assert.Equal("Select video files for this action.", VideoBrowserWindow.ActionBlock(VideoBrowserWindow.FileAction.Delete, [], VideoBrowserMode.Editor, []));
+        Assert.Equal("Select video files for this action.", VideoBrowserWindow.ActionBlock(VideoBrowserWindow.FileAction.Copy, [clip, folder], VideoBrowserMode.Editor, []));
+        Assert.Equal("Select one video for this action.", VideoBrowserWindow.ActionBlock(VideoBrowserWindow.FileAction.Play, [clip, other], VideoBrowserMode.Editor, []));
+        Assert.Null(VideoBrowserWindow.ActionBlock(VideoBrowserWindow.FileAction.Rename, [folder], VideoBrowserMode.Editor, []));
+        Assert.Null(VideoBrowserWindow.ActionBlock(VideoBrowserWindow.FileAction.NewFolder, [], VideoBrowserMode.Editor, []));
+        Assert.Equal("Select a video.", VideoBrowserWindow.ActionBlock(VideoBrowserWindow.FileAction.Open, [folder], VideoBrowserMode.Merger, []));
+        Assert.Null(VideoBrowserWindow.ActionBlock(VideoBrowserWindow.FileAction.Open, [clip, other], VideoBrowserMode.Merger, []));
+        string actions = File.ReadAllText(Path.Combine(Root(), "src", "FreeVideoStudio.App", "Controls", "VideoBrowserWindow.Actions.cs"));
+        Assert.Contains("menu.Opening +=", actions);
+        Assert.Contains("Add(FileAction.Open, OpenLabel(_mode)", actions);
+    }
+    [Fact]
+    public void FileActionsKeepTheSearchScrollAndANearbySelection()
+    {
+        VideoBrowserEntry a = new("a.mp4", false, DateTime.Today, 1), b = new("b.mp4", false, DateTime.Today, 1), c = new("c.mp4", false, DateTime.Today, 1);
+        Assert.Equal("c.mp4", VideoBrowserWindow.NextAfterRemoval([a, b, c], [b]));
+        Assert.Equal("b.mp4", VideoBrowserWindow.NextAfterRemoval([a, b, c], [c]));
+        Assert.Null(VideoBrowserWindow.NextAfterRemoval([a], [a]));
+        string controls = Path.Combine(Root(), "src", "FreeVideoStudio.App", "Controls");
+        Assert.Contains("NavigateAsync(folder, keepView: true)", File.ReadAllText(Path.Combine(controls, "VideoBrowserWindow.Actions.cs")));
+        Assert.Contains("if (!same) _search.Text = \"\";", File.ReadAllText(Path.Combine(controls, "VideoBrowserWindow.cs")));
+    }
+    [Fact]
+    public void NameBoxExplainsEmptyAndWindowsReservedNames()
+    {
+        Assert.Equal("Type a name.", VideoBrowserWindow.NameProblem(VideoBrowserWindow.NamePrompt.Rename, "", "a.mp4"));
+        Assert.Equal("Windows does not allow this name. Pick another.", VideoBrowserWindow.NameProblem(VideoBrowserWindow.NamePrompt.Rename, "CON.mp4", "a.mp4"));
+        Assert.Equal("Windows does not allow this name. Pick another.", VideoBrowserWindow.NameProblem(VideoBrowserWindow.NamePrompt.NewFolder, "lpt3", null));
+        Assert.Equal("Windows does not allow this name. Pick another.", VideoBrowserWindow.NameProblem(VideoBrowserWindow.NamePrompt.NewFolder, "clips.", null));
+        Assert.Equal("Keep the .mp4 ending.", VideoBrowserWindow.NameProblem(VideoBrowserWindow.NamePrompt.Rename, "b.mkv", "a.mp4"));
+        Assert.StartsWith("Use a name without", VideoBrowserWindow.NameProblem(VideoBrowserWindow.NamePrompt.NewFolder, "a?b", null));
+        Assert.Null(VideoBrowserWindow.NameProblem(VideoBrowserWindow.NamePrompt.Rename, "console.mp4", "a.mp4"));
+    }
+    [Fact]
+    public void SidebarNamesDrivesFoldersAndUnpinClearly()
+    {
+        Assert.Equal("Games (D:)", VideoBrowserWindow.DriveLabel("D:\\", "Games", DriveType.Fixed));
+        Assert.Equal("Local Disk (C:)", VideoBrowserWindow.DriveLabel("C:\\", "", DriveType.Fixed));
+        Assert.Equal("USB Drive (E:)", VideoBrowserWindow.DriveLabel("E:\\", " ", DriveType.Removable));
+        Assert.Equal("Removed Clips from Quick access.", VideoBrowserWindow.UnpinnedText("Clips"));
+        string controls = Path.Combine(Root(), "src", "FreeVideoStudio.App", "Controls");
+        string places = File.ReadAllText(Path.Combine(controls, "VideoBrowserWindow.Places.cs"));
+        Assert.Contains("IconButton(unpin, \"Unpin \" + shown, UnpinGeometry);", places);
+        Assert.DoesNotContain("Directory.GetLogicalDrives()) places", places);
+        string table = File.ReadAllText(Path.Combine(controls, "VideoBrowserWindow.Table.cs"));
+        Assert.DoesNotContain("\"▸ \"", table);
+        Assert.Contains("Glyph(FolderGeometry)", table);
+    }
+    [Fact]
+    public void SortHeadersSayTheOrderInWords()
+    {
+        Assert.Equal("Name, sorted A to Z", VideoBrowserWindow.SortName(0, true, false));
+        Assert.Equal("Date modified, sorted newest first", VideoBrowserWindow.SortName(1, true, true));
+        Assert.Equal("Size, sorted smallest first", VideoBrowserWindow.SortName(2, true, false));
+        Assert.Equal("Date created", VideoBrowserWindow.SortName(3, false, false));
+    }
 }

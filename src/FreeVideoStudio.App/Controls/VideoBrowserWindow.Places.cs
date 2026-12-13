@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using FreeVideoStudio.Core.Abstractions;
 using FreeVideoStudio.Core.Infrastructure;
 namespace FreeVideoStudio.App.Controls;
 internal sealed partial class VideoBrowserWindow
@@ -13,6 +14,8 @@ internal sealed partial class VideoBrowserWindow
     private const string PinsFile = "video_browser_pins.txt";
     private readonly List<string> _pins = [];
     private readonly StackPanel _shortcuts = new() { Spacing = 1 };
+    private readonly StackPanel _drives = new() { Spacing = 1 };
+    private int _driveVersion;
     private bool _pinsChanged;
     private ScrollViewer BuildPlaces()
     {
@@ -24,8 +27,9 @@ internal sealed partial class VideoBrowserWindow
         places.Children.Add(line);
         places.Children.Add(new TextBlock { Text = "This PC", FontWeight = FontWeight.SemiBold });
         places.Children.Add(LocationLink("Home", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
-        foreach (string drive in Directory.GetLogicalDrives()) places.Children.Add(LocationLink(drive, drive, true));
+        places.Children.Add(_drives);
         Opened += async (_, _) => await LoadPinsAsync();
+        Opened += (_, _) => RefreshDrivesAsync().Forget("The drive list could not load.");
         return new ScrollViewer { Content = places };
     }
     private Button LocationLink(string name, string path, bool drive = false)
@@ -34,13 +38,50 @@ internal sealed partial class VideoBrowserWindow
         Compact(link);
         link.HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
         var content = new Grid { ColumnDefinitions = new("Auto,*"), ColumnSpacing = 8 };
-        var icon = Glyph(drive ? "M3 3H19L22 13V19H0V13Z M2 14V17H20V14Z M15 15H18V16H15Z" : "M1 4H9L11 7H23V20H1Z");
+        var icon = Glyph(drive ? "M3 3H19L22 13V19H0V13Z M2 14V17H20V14Z M15 15H18V16H15Z" : FolderGeometry);
         icon.Bind(ForegroundProperty, icon.GetResourceObservable("AppInfoBrush"));
         Place(content, icon, 0);
         Place(content, new TextBlock { Text = name, FontSize = 13, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }, 1);
         link.Content = content;
         ToolTip.SetTip(link, path);
         return link;
+    }
+    internal static string DriveLabel(string root, string volume, DriveType type)
+    {
+        string name = volume.Trim().Length > 0 ? volume.Trim() : type switch
+        {
+            DriveType.Removable => "USB Drive",
+            DriveType.Network => "Network Drive",
+            DriveType.CDRom => "DVD Drive",
+            _ => "Local Disk"
+        };
+        return $"{name} ({root.TrimEnd('\\', '/')})";
+    }
+    private static async Task<(string Root, string? Label)> ProbeDriveAsync(string root)
+    {
+        try
+        {
+            return await Task.Run(() =>
+            {
+                var info = new DriveInfo(root);
+                return (root, info.IsReady ? DriveLabel(root, info.VolumeLabel, info.DriveType) : null);
+            }).WaitAsync(TimeSpan.FromSeconds(3));
+        }
+        catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            RuntimeLog.SwallowedThrottled(ex);
+            return (root, DriveLabel(root, "", DriveType.Unknown));
+        }
+    }
+    private async Task RefreshDrivesAsync()
+    {
+        int version = ++_driveVersion;
+        string[] roots = await Task.Run(Directory.GetLogicalDrives);
+        var drives = await Task.WhenAll(roots.Select(ProbeDriveAsync));
+        if (version != _driveVersion || _closing || _closed) return;
+        _drives.Children.Clear();
+        foreach (var (root, label) in drives)
+            if (label != null) _drives.Children.Add(LocationLink(label, root, true));
     }
     private async Task LoadPinsAsync()
     {
@@ -68,6 +109,7 @@ internal sealed partial class VideoBrowserWindow
         RenderPins(imported || _pinsChanged);
     }
     private const string PinGeometry = "M3 0H17V2H15V9L19 13V15H11V22L9 24V15H1V13L5 9V2H3Z";
+    private const string UnpinGeometry = PinGeometry + " M0 2L2 0 22 22 20 24Z";
     private static PathIcon PinGlyph()
     {
         var icon = Glyph(PinGeometry);
@@ -103,6 +145,7 @@ internal sealed partial class VideoBrowserWindow
         }
         return Task.CompletedTask;
     }
+    internal static string UnpinnedText(string name) => $"Removed {name} from Quick access.";
     private void RenderPins(bool save)
     {
         if (save)
@@ -116,15 +159,25 @@ internal sealed partial class VideoBrowserWindow
             var row = new Grid { ColumnDefinitions = new("*,Auto") };
             string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
             var link = LocationLink(name.Length == 0 ? path : name, path);
+            string shown = name.Length == 0 ? path : name;
             var unpin = ActionButton("", () =>
             {
                 _pins.Remove(path);
                 RenderPins(true);
+                _notice = UnpinnedText(shown);
+                _status.Text = _notice;
                 return Task.CompletedTask;
             });
-            IconButton(unpin, "Unpin " + name, PinGeometry);
-            unpin.Content = PinGlyph();
+            IconButton(unpin, "Unpin " + shown, UnpinGeometry);
+            ((PathIcon)unpin.Content!).Width = 12;
+            ((PathIcon)unpin.Content!).Height = 13;
             unpin.Width = 24;
+            unpin.Opacity = 0;
+            void Show() => unpin.Opacity = row.IsPointerOver || row.IsKeyboardFocusWithin ? 1 : 0;
+            row.PointerEntered += (_, _) => Show();
+            row.PointerExited += (_, _) => Show();
+            row.GotFocus += (_, _) => Show();
+            row.LostFocus += (_, _) => Show();
             Place(row, link, 0);
             Place(row, unpin, 1);
             _shortcuts.Children.Add(row);

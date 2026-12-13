@@ -925,26 +925,8 @@ public partial class CropToolWindow : Window, System.ComponentModel.INotifyDataE
 
     private async Task OpenVideoAsync()
     {
-        var files = await Controls.VideoBrowserWindow.PickAsync(this, Controls.VideoBrowserMode.Crop, "CropToolUploadDirectory", VideoBrowserStartFolder, _videoHost?.IpcClient);
+        var files = await Controls.VideoBrowserWindow.PickAsync(this, Controls.VideoBrowserMode.Crop, "CropToolUploadDirectory", Controls.VideoBrowser.StartFolder, _videoHost?.IpcClient, _videoPath is { } current ? [current] : []);
         if (files.Length > 0) await LoadVideoAsync(files[0], startPaused: false);
-    }
-    private static string VideoBrowserStartFolder()
-    {
-        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        string myVideos = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
-        string myDocuments = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        string[] probes = new[]
-        {
-            System.IO.Path.Combine(localAppData, "Temp", "Highlights", "Fortnite"),
-            System.IO.Path.Combine(localAppData, "Temp", "Highlights"),
-            System.IO.Path.Combine(localAppData, "NVIDIA Corporation", "GeForce Experience", "Highlights"),
-            System.IO.Path.Combine(myVideos, "Highlights", "Fortnite"),
-            System.IO.Path.Combine(myVideos, "Fortnite"),
-            System.IO.Path.Combine(myVideos, "Highlights"),
-            System.IO.Path.Combine(myDocuments, "Highlights")
-        };
-
-        return probes.FirstOrDefault(Directory.Exists) ?? myVideos;
     }
     private async Task LoadVideoAsync(string path, bool startPaused)
     {

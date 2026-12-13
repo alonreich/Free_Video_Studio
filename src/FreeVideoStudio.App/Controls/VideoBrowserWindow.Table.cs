@@ -35,6 +35,8 @@ internal sealed partial class VideoBrowserWindow
         button.Bind(ForegroundProperty, button.GetResourceObservable("AppTextPrimaryBrush"));
     }
     private readonly TranslateTransform _scroll = new();
+    private ScrollViewer? _scroller;
+    private const string FolderGeometry = "M1 4H9L11 7H23V20H1Z";
     private static void IconButton(Button button, string name, string data, bool red = false)
     {
         ToolTip.SetTip(button, name);
@@ -67,6 +69,7 @@ internal sealed partial class VideoBrowserWindow
         _files.Loaded += (_, _) =>
         {
             var scroll = _files.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+            _scroller = scroll;
             if (scroll != null) scroll.ScrollChanged += (_, _) => _scroll.X = -scroll.Offset.X;
         };
         RebuildHeaders();
@@ -130,6 +133,8 @@ internal sealed partial class VideoBrowserWindow
             button.FontWeight = FontWeight.SemiBold;
             button.Height = 32;
             button.Padding = new Thickness(4);
+            Avalonia.Automation.AutomationProperties.SetName(button, SortName(id, _sort == id, _descending));
+            Avalonia.Automation.AutomationProperties.SetHelpText(button, "Click to sort");
             Place(_headers, button, index);
             var grip = new Thumb { Width = 10, HorizontalAlignment = HorizontalAlignment.Right, Cursor = new Cursor(StandardCursorType.SizeWestEast) };
             grip.Template = new Avalonia.Controls.Templates.FuncControlTemplate<Thumb>((_, _) =>
@@ -152,9 +157,16 @@ internal sealed partial class VideoBrowserWindow
         ? value.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)
         : value.ToLocalTime().ToString(format switch { 1 => "MM/dd/yyyy HH:mm", 2 => "dd MMMM yyyy HH:mm", _ => "dd/MM/yyyy HH:mm" }, CultureInfo.InvariantCulture);
     internal static string FormatSize(long bytes) => bytes >= 1073741824 ? $"{bytes / 1073741824d:N1} GB" : $"{bytes / 1048576d:N1} MB";
-    internal static string Describe(VideoBrowserEntry item, int format) => item.Folder
+    internal static string SortName(int id, bool sorted, bool descending) => !sorted ? Labels[id] : Labels[id] + ", sorted " + (id switch
+    {
+        0 => descending ? "Z to A" : "A to Z",
+        2 => descending ? "largest first" : "smallest first",
+        _ => descending ? "newest first" : "oldest first"
+    });
+    internal static string Describe(VideoBrowserEntry item, int format, string tag = "") => (item.Folder
         ? $"Folder, {item.Name}, modified {FormatDate(item.Modified, format)}"
-        : $"Video, {item.Name}, {FormatSize(item.Size)}, modified {FormatDate(item.Modified, format)}";
+        : $"Video, {item.Name}, {FormatSize(item.Size)}, modified {FormatDate(item.Modified, format)}") + (tag.Length == 0 ? "" : $", {tag.ToLowerInvariant()}");
+    private string TagFor(VideoBrowserEntry item) => !item.Folder && VideoBrowser.Uses(_inUse, item.Path, false) ? VideoBrowser.InUseTag(_mode) : "";
     internal static string EmptyText(VideoBrowserMode mode, string query, bool folders) =>
         query.Length > 0 ? $"No videos match “{query}”.\nClear the search to see everything here."
         : (folders ? "No videos in this folder.\nOpen a subfolder or choose another place." : "No videos in this folder.\nChoose another place on the left.") +
@@ -188,20 +200,40 @@ internal sealed partial class VideoBrowserWindow
             row.ColumnDefinitions.Add(column);
             string text = id switch
             {
-                0 => item.Folder ? "▸ " + item.Name : item.Name,
+                0 => item.Name,
                 2 => item.Folder ? "" : FormatSize(item.Size),
                 _ => FormatDate(id == 1 ? item.Modified : item.Created, _dateFormat)
             };
-            var cell = new Border
-            {
-                BorderThickness = new Thickness(0,0,1,1), Padding = new Thickness(7,7),
-                Child = new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }
-            };
+            var label = new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            var cell = new Border { BorderThickness = new Thickness(0,0,1,1), Padding = new Thickness(7,7), Child = id == 0 ? NameCell(item, label) : label };
             cell.Bind(Border.BorderBrushProperty, cell.GetResourceObservable("AppTableHairlineBrush"));
             Place(row, cell, index);
         }
         ToolTip.SetTip(row, item.Name);
         return row;
+    }
+    private Control NameCell(VideoBrowserEntry item, TextBlock label)
+    {
+        string tag = TagFor(item);
+        if (!item.Folder && tag.Length == 0) return label;
+        var cell = new DockPanel { HorizontalAlignment = HorizontalAlignment.Stretch };
+        if (item.Folder)
+        {
+            var icon = Glyph(FolderGeometry);
+            icon.Bind(ForegroundProperty, icon.GetResourceObservable("AppInfoBrush"));
+            icon.Margin = new Thickness(0,0,6,0);
+            DockPanel.SetDock(icon, Dock.Left);
+            cell.Children.Add(icon);
+        }
+        if (tag.Length > 0)
+        {
+            var badge = new TextBlock { Text = tag, FontSize = 12, Margin = new Thickness(6,0,0,0), VerticalAlignment = VerticalAlignment.Center };
+            badge.Bind(TextBlock.ForegroundProperty, badge.GetResourceObservable("AppTextMutedBrush"));
+            DockPanel.SetDock(badge, Dock.Right);
+            cell.Children.Add(badge);
+        }
+        cell.Children.Add(label);
+        return cell;
     }
     private void RestoreLayout()
     {

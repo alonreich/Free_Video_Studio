@@ -600,7 +600,7 @@ public partial class VideoMergerWindow : Window, Services.IToolNavigationResultS
         var topLevel = Avalonia.Controls.TopLevel.GetTopLevel(this);
         if (topLevel == null) return;
 
-        var files = await Controls.VideoBrowserWindow.PickAsync(this, Controls.VideoBrowserMode.Merger, "MergerUploadDirectory", GetDownloadsPath, _videoHost?.IpcClient);
+        var files = await Controls.VideoBrowserWindow.PickAsync(this, Controls.VideoBrowserMode.Merger, "MergerUploadDirectory", Controls.VideoBrowser.StartFolder, _videoHost?.IpcClient, VideoQueue.ToArray());
         if (files.Length == 0) return;
         var (added, skipped) = await AddToQueueAsync(files);
         SetQueueStatus(AddedText(added, skipped), false);

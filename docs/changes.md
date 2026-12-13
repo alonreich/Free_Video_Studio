@@ -11,6 +11,8 @@ What ENGINEERS and AI agents read: every change, in technical terms, as it happe
 
 ## Unreleased
 
+- 2026-12-13 · VIDEOBROWSER_09 · Browser audit 2: `PickAsync` takes the caller's in-use clips (Editor loaded path, Merger `VideoQueue`, Crop `_videoPath`), tags them and blocks Rename/Cut/Delete through one `ActionBlock` rule that also greys out context-menu items (with Open Video / Add Videos first); shared `VideoBrowser.StartFolder`/`StartCandidates` replace three probe lists (Merger no longer starts in Downloads); `Read` skips Hidden/System; same-folder refresh keeps search, scroll and selection (`NextAfterRemoval`); `NameProblem` rejects empty/reserved names; folder icon in rows; labelled async drive list; slashed unpin icon with status; sort header automation names. Tests: 8 new in `VideoBrowserTests`.
+
 - 2026-12-13 · SIGNPATHREJECTED_01 · SignPath Foundation rejected the application (too little public visibility): route closed for good. Removed the SignPath signing notice from README, release-notes code (`GitHubReleasePublisher.SigningNotice`/`WithSigningNotice`/`WithoutSigningNotice`, ReleaseGate back to `SameNotes(body, notes)`) and the live v2026.12.01.2207 page; CODE_SIGNING_POLICY.md, New-Release.md and `09` FREETRUST_01/SIGNPATH_01 (now dormant) say so; WDSI per release is the chosen route. Replaces SIGNPATHNOTICE_01.
 - 2026-12-13 · AIAUDIT_15 · Review-window tests find caption boxes by name ("Words of line N") now that each row also has start/end time boxes, check that typed times move the line, and find the voice button by AskVoiceLabel after its 🔊 became the AI icon. Tests only (AiCaptionReviewTests)
 

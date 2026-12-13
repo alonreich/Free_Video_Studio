@@ -14,6 +14,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using FreeVideoStudio.Core.Abstractions;
 using FreeVideoStudio.Core.Infrastructure;
 using FreeVideoStudio.Core.Ipc;
 using FreeVideoStudio.Core.Media;
@@ -54,7 +55,8 @@ internal sealed partial class VideoBrowserWindow : Window
     private bool _holdNotice;
     internal static bool TryBeginPick(Window owner) => Picking.Add(owner);
     internal static void EndPick(Window owner) => Picking.Remove(owner);
-    internal static async Task<string[]> PickAsync(Window owner, VideoBrowserMode mode, string key, Func<string> fallback, MpvIpcClient? editor)
+    private IReadOnlyCollection<string> _inUse = [];
+    internal static async Task<string[]> PickAsync(Window owner, VideoBrowserMode mode, string key, Func<string> fallback, MpvIpcClient? editor, IReadOnlyCollection<string>? inUse = null)
     {
         if (!TryBeginPick(owner)) return [];
         bool resume = editor is { IsPaused: false, Duration: > 0 };
@@ -65,13 +67,13 @@ internal sealed partial class VideoBrowserWindow : Window
             if (resume) await editor!.SetPropertyAsync("pause", "yes");
             var writer = SessionStateWriter.For();
             await writer.PrimeAsync();
-            string? saved = writer.ReadSnapshot()[key]?.ToString();
-            var dialog = new VideoBrowserWindow(mode, key, writer);
+            string[] saved = VideoBrowser.StartCandidates(writer.ReadSnapshot(), key).ToArray();
+            var dialog = new VideoBrowserWindow(mode, key, writer) { _inUse = inUse?.Where(path => path.Length > 0).ToArray() ?? [] };
             dialog.Opened += async (_, _) =>
             {
                 string first = await Task.Run(() =>
                 {
-                    if (Directory.Exists(saved)) return saved!;
+                    if (saved.FirstOrDefault(Directory.Exists) is { } last) return last;
                     string folder = fallback();
                     return Directory.Exists(folder) ? folder : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
                 });
@@ -184,7 +186,7 @@ internal sealed partial class VideoBrowserWindow : Window
         _files.ItemTemplate = new FuncDataTemplate<VideoBrowserEntry>((item, _) => item == null ? null : BuildRow(item));
         _files.ContainerPrepared += (_, e) =>
         {
-            if (e.Container is ContentControl { Content: VideoBrowserEntry entry }) AutomationProperties.SetName(e.Container, Describe(entry, _dateFormat));
+            if (e.Container is ContentControl { Content: VideoBrowserEntry entry }) AutomationProperties.SetName(e.Container, Describe(entry, _dateFormat, TagFor(entry)));
         };
         _files.SelectionMode = SelectionMode.Multiple;
         _files.SelectionChanged += (_, _) => UpdateSelection();
@@ -260,7 +262,7 @@ internal sealed partial class VideoBrowserWindow : Window
             (KeyModifiers.Alt, Key.Right) => () => GoHistoryAsync(1),
             (KeyModifiers.Alt, Key.Up) => GoUpAsync,
             (KeyModifiers.None, Key.Back) when !typing => GoUpAsync,
-            (KeyModifiers.None, Key.F5) => () => _folder.Length > 0 ? NavigateAsync(_folder) : Task.CompletedTask,
+            (KeyModifiers.None, Key.F5) => async () => { RefreshDrivesAsync().Forget("The drive list could not refresh."); if (_folder.Length > 0) await NavigateAsync(_folder, keepView: true); },
             (KeyModifiers.Control, Key.F) or (KeyModifiers.None, Key.F3) => () => { _search.Focus(); _search.SelectAll(); return Task.CompletedTask; },
             (KeyModifiers.Control, Key.L) or (KeyModifiers.Alt, Key.D) => () => { _location.Focus(); _location.SelectAll(); return Task.CompletedTask; },
             (KeyModifiers.None, Key.Escape) => () =>
@@ -322,7 +324,7 @@ internal sealed partial class VideoBrowserWindow : Window
         int next = _index + delta;
         return next >= 0 && next < _history.Count ? NavigateAsync(_history[next], next) : Task.CompletedTask;
     }
-    private async Task NavigateAsync(string path, int? historyIndex = null)
+    private async Task NavigateAsync(string path, int? historyIndex = null, bool keepView = false)
     {
         _navigation?.Cancel();
         QueuePreview(null);
@@ -341,9 +343,13 @@ internal sealed partial class VideoBrowserWindow : Window
                 _history.RemoveRange(_index + 1, _history.Count - _index - 1); _history.Add(path); _index++;
             }
             if (!string.Equals(path, _folder, StringComparison.OrdinalIgnoreCase)) _notice = "";
-            _folder = path; _location.Text = path; _entries = entries; _search.Text = "";
+            bool same = keepView && string.Equals(path, _folder, StringComparison.OrdinalIgnoreCase);
+            Vector offset = _scroller?.Offset ?? default;
+            _folder = path; _location.Text = path; _entries = entries;
+            if (!same) _search.Text = "";
             VideoBrowserPictures.Prepare(entries);
             Remember(path); UpdatePinButton(); await RefreshListAsync(); _back.IsEnabled = _index > 0; _forward.IsEnabled = _index + 1 < _history.Count;
+            if (same) RestoreView(offset);
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { return; }
         catch (Exception ex) { if (!request.IsCancellationRequested) { _location.Text = _folder; RuntimeLog.Swallowed(ex); _status.Text = "This folder could not be opened. Check the path or choose another folder."; } }
@@ -414,6 +420,19 @@ internal sealed partial class VideoBrowserWindow : Window
         ShowEmptyNotice(ordered, query);
         UpdateSelection();
         _holdNotice = false;
+    }
+    private void RestoreView(Vector offset) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+    {
+        if (_closing || _closed || _scroller == null) return;
+        _scroller.Offset = offset;
+        if (_files.SelectedItem is { } selected) _files.ScrollIntoView(selected);
+    }, Avalonia.Threading.DispatcherPriority.Loaded);
+    internal static string? NextAfterRemoval(VideoBrowserEntry[] shown, VideoBrowserEntry[] removed)
+    {
+        int last = Array.FindLastIndex(shown, item => removed.Contains(item));
+        if (last < 0) return null;
+        return shown.Skip(last + 1).FirstOrDefault(item => !removed.Contains(item))?.Path
+            ?? shown.Take(last).LastOrDefault(item => !removed.Contains(item))?.Path;
     }
     private VideoBrowserEntry[] Selected() => _files.SelectedItems?.OfType<VideoBrowserEntry>().ToArray() ?? [];
     internal static string Count(int count, string one) => count == 1 ? $"1 {one}" : $"{count} {one}s";
