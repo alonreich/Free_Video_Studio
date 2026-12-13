@@ -165,7 +165,7 @@ plumbing change does not happen. The vocabulary was right and the route was miss
 
 ## 3. Executable Rules — Tests Instead Of Paragraphs  {#COMP-ARCHTEST}
 
-* **`ARCHTEST_01` — why this exists.** `docs/` holds ~2,000 lines of specification, and most of it is a post-mortem diary: `DOUBLEFIRE_01` ("invisible to reading"), `SLIDER_09` ("invisible in code review"), `QUALITY_04` ("looked missing rather than broken"), `SEEKSTORM_01` (310 seeks in 1.74s). Each was found by a human running the app, sometimes over several diagnosis cycles, then fenced off with a paragraph.
+* **`ARCHTEST_01` — why this exists.** Rules a machine can check live here as tests; the specs explain why.
 
   **A paragraph only works if the next person reads it. A test works whether they do or not.**
 
