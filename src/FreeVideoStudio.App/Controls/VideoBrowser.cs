@@ -16,12 +16,40 @@ internal static class VideoBrowser
     internal static IReadOnlyList<string> Patterns(VideoBrowserMode mode) => mode == VideoBrowserMode.Crop ? CropPatterns : EditorPatterns;
     internal static bool Supports(string path, VideoBrowserMode mode) =>
         Patterns(mode).Any(pattern => path.AsSpan().EndsWith(pattern.AsSpan(1), StringComparison.OrdinalIgnoreCase));
+    private static readonly EnumerationOptions Listing = new() { AttributesToSkip = FileAttributes.Hidden | FileAttributes.System, IgnoreInaccessible = false, RecurseSubdirectories = false };
+    internal static readonly string[] FolderKeys = ["UploadVideoDirectory", "MergerUploadDirectory", "CropToolUploadDirectory"];
+    internal static IEnumerable<string> StartCandidates(System.Text.Json.Nodes.JsonObject snapshot, string key) =>
+        new[] { key }.Concat(FolderKeys.Where(other => other != key)).Select(name => snapshot[name]?.ToString()).OfType<string>().Where(path => path.Length > 0);
+    internal static string StartFolder()
+    {
+        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string myVideos = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
+        string myDocuments = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        string videos = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Videos");
+        string[] probes =
+        [
+            Path.Combine(myVideos, "Fortnite"),
+            Path.Combine(videos, "Fortnite"),
+            Path.Combine(myVideos, "Highlights", "Fortnite"),
+            Path.Combine(videos, "Highlights", "Fortnite"),
+            Path.Combine(localAppData, "Temp", "Highlights", "Fortnite"),
+            Path.Combine(localAppData, "Temp", "Highlights"),
+            Path.Combine(localAppData, "NVIDIA Corporation", "GeForce Experience", "Highlights"),
+            Path.Combine(myVideos, "Highlights"),
+            Path.Combine(myDocuments, "Highlights")
+        ];
+        return probes.FirstOrDefault(Directory.Exists) ?? myVideos;
+    }
+    internal static bool Uses(IReadOnlyCollection<string> inUse, string path, bool folder) =>
+        inUse.Any(used => string.Equals(used, path, StringComparison.OrdinalIgnoreCase) ||
+            folder && used.StartsWith(Path.TrimEndingDirectorySeparator(path) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+    internal static string InUseTag(VideoBrowserMode mode) => mode == VideoBrowserMode.Merger ? "Added" : "In use";
     internal static VideoBrowserEntry[] Read(string folder, VideoBrowserMode mode, CancellationToken token) => Read(folder, mode, token, out _);
     internal static VideoBrowserEntry[] Read(string folder, VideoBrowserMode mode, CancellationToken token, out int skipped)
     {
         List<VideoBrowserEntry> entries = [];
         skipped = 0;
-        foreach (var item in new DirectoryInfo(folder).EnumerateFileSystemInfos())
+        foreach (var item in new DirectoryInfo(folder).EnumerateFileSystemInfos("*", Listing))
         {
             token.ThrowIfCancellationRequested();
             try

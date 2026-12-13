@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -10,10 +11,12 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using FreeVideoStudio.Core.Abstractions;
+using FreeVideoStudio.Core.Infrastructure;
 namespace FreeVideoStudio.App.Controls;
 internal sealed partial class VideoBrowserWindow
 {
-    private enum FileAction { Play, Cut, Copy, Paste, Rename, NewFolder, Delete }
+    internal enum FileAction { Open, Play, Cut, Copy, Paste, Rename, NewFolder, Delete }
     internal enum NamePrompt { Rename, RenameFolder, NewFolder, Clash }
     private string[] _cut = [];
     private bool _busy;
@@ -30,17 +33,45 @@ internal sealed partial class VideoBrowserWindow
         _ when delete => "Could not move every video to the Recycle Bin. Close open videos and try again. Only videos on this PC's own drives can be recycled.",
         _ => "Could not finish. Check the file and the folder, then try again."
     };
+    internal const string InUseText = "This video is in use in the app. Close it there first.";
+    internal static string? ActionBlock(FileAction action, VideoBrowserEntry[] selection, VideoBrowserMode mode, IReadOnlyCollection<string> inUse)
+    {
+        if (action == FileAction.Open) return VideoBrowser.Choose(selection, mode).Length > 0 ? null : "Select a video.";
+        if (action is FileAction.NewFolder or FileAction.Paste) return null;
+        bool folderRename = action == FileAction.Rename && selection is [{ Folder: true }];
+        int videos = selection.Count(item => !item.Folder);
+        if (!folderRename && (videos == 0 || videos != selection.Length)) return "Select video files for this action.";
+        if (!folderRename && action is FileAction.Play or FileAction.Rename && videos != 1) return "Select one video for this action.";
+        if (action is FileAction.Rename or FileAction.Cut or FileAction.Delete && selection.Any(item => VideoBrowser.Uses(inUse, item.Path, item.Folder))) return InUseText;
+        return null;
+    }
     private void InstallFileActions()
     {
         var menu = new ContextMenu();
+        List<(FileAction Action, MenuItem Item)> items = [];
         void Add(FileAction action, string text, string geometry)
         {
             string[] parts = text.Split("    ");
             var item = new MenuItem { Header = parts[0], Icon = Glyph(geometry, action == FileAction.Delete) };
             if (parts.Length > 1) item.InputGesture = KeyGesture.Parse(parts[1]);
+            if (action == FileAction.Open) item.FontWeight = Avalonia.Media.FontWeight.SemiBold;
+            ToolTip.SetShowOnDisabled(item, true);
             item.Click += async (_, _) => await RunActionAsync(action);
             menu.Items.Add(item);
+            items.Add((action, item));
         }
+        Add(FileAction.Open, OpenLabel(_mode) + "    Enter", "M1 4H9L11 7H23V20H1Z M9 10L16 13.5 9 17Z");
+        menu.Opening += (_, _) =>
+        {
+            var selection = Selected();
+            foreach (var (action, item) in items)
+            {
+                string? reason = action == FileAction.Open && (_checking || _navigation != null) ? "Still loading…" : ActionBlock(action, selection, _mode, _inUse);
+                item.IsEnabled = reason == null;
+                ToolTip.SetTip(item, reason);
+                if (action == FileAction.Paste) UpdatePasteItemAsync(item).Forget("The paste menu item could not check the clipboard.");
+            }
+        };
         Add(FileAction.Play, "Play in default player", "M3 1L20 11 3 21Z");
         Add(FileAction.Cut, "Cut    Ctrl+X", "M1 1L21 20H17L1 5Z M21 1L1 20H5L21 5Z M5 14A4 4 0 1 0 5 22A4 4 0 1 0 5 14 M17 14A4 4 0 1 0 17 22A4 4 0 1 0 17 14");
         Add(FileAction.Copy, "Copy    Ctrl+C", "M0 0H15V4H3V17H0Z M6 6H21V22H6Z M8 8V20H19V8Z");
@@ -74,21 +105,24 @@ internal sealed partial class VideoBrowserWindow
             await RunActionAsync(action.Value);
         }, RoutingStrategies.Tunnel);
     }
+    private async Task UpdatePasteItemAsync(MenuItem item)
+    {
+        var files = Clipboard == null ? null : await Clipboard.TryGetFilesAsync();
+        bool any = files?.OfType<IStorageFile>().Select(file => file.TryGetLocalPath()).OfType<string>().Any(path => VideoBrowser.Supports(path, _mode)) == true;
+        item.IsEnabled = any;
+        ToolTip.SetTip(item, any ? null : "Nothing to paste. Copy or cut a video first.");
+    }
     private async Task RunActionAsync(FileAction action)
     {
+        if (action == FileAction.Open) { await ActivateAsync(); return; }
         if (_busy) { _status.Text = "Still working on the last file action…"; return; }
         if (_checking || _folder.Length == 0 || _navigation != null) return;
         var selection = Selected();
         string[] paths = selection.Where(item => !item.Folder).Select(item => item.Path).ToArray();
         bool folderRename = action == FileAction.Rename && selection is [{ Folder: true }];
-        if (!folderRename && action is not (FileAction.NewFolder or FileAction.Paste) && (paths.Length == 0 || paths.Length != selection.Length))
+        if (ActionBlock(action, selection, _mode, _inUse) is { } block)
         {
-            _status.Text = "Select video files for this action.";
-            return;
-        }
-        if (!folderRename && action is FileAction.Play or FileAction.Rename && paths.Length != 1)
-        {
-            _status.Text = "Select one video for this action.";
+            _status.Text = block;
             return;
         }
         _busy = true;
@@ -134,6 +168,7 @@ internal sealed partial class VideoBrowserWindow
             string done = "";
             if (action == FileAction.Delete)
             {
+                _selectAfter = NextAfterRemoval(_files.ItemsSource as VideoBrowserEntry[] ?? [], selection);
                 nint handle = this.TryGetPlatformHandle()!.Handle;
                 if (!await VideoBrowserShell.OnSta(() => VideoBrowserShell.Recycle(selection, handle)))
                     throw new ActionMessage("Recycling was stopped. Check the list for what is left.");
@@ -159,13 +194,14 @@ internal sealed partial class VideoBrowserWindow
                 finally { _paste.Dispose(); _paste = null; }
             }
             _notice = done;
-            if (!_closing && !_closed && folder == _folder) await NavigateAsync(folder);
+            if (!_closing && !_closed && folder == _folder) await NavigateAsync(folder, keepView: true);
         }
         catch (Exception ex)
         {
             if (ex is not (ActionMessage or OperationCanceledException)) RuntimeLog.Swallowed(ex);
             _notice = "";
-            if (!_closing && !_closed && folder == _folder) await NavigateAsync(folder);
+            _selectAfter = null;
+            if (!_closing && !_closed && folder == _folder) await NavigateAsync(folder, keepView: true);
             _status.Text = FailureText(ex, action == FileAction.Delete);
         }
         finally { _busy = false; }
@@ -245,6 +281,18 @@ internal sealed partial class VideoBrowserWindow
         }
         if (move) await Task.Run(() => File.Delete(source), CancellationToken.None);
     }
+    private static readonly string[] ReservedNames = ["CON", "PRN", "AUX", "NUL", .. Enumerable.Range(1, 9).SelectMany(i => new[] { $"COM{i}", $"LPT{i}" })];
+    internal static string? NameProblem(NamePrompt kind, string name, string? current)
+    {
+        if (name.Length == 0) return "Type a name.";
+        if (name is "." or ".." || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return "Use a name without \\ / : * ? \" < > |.";
+        string stem = name.Split('.')[0].TrimEnd();
+        if (name.EndsWith('.') || name.EndsWith(' ') || ReservedNames.Contains(stem, StringComparer.OrdinalIgnoreCase))
+            return "Windows does not allow this name. Pick another.";
+        if (kind is NamePrompt.Rename or NamePrompt.Clash && !string.Equals(Path.GetExtension(name), Path.GetExtension(current), StringComparison.OrdinalIgnoreCase))
+            return $"Keep the {Path.GetExtension(current)} ending.";
+        return null;
+    }
     internal static string PromptTitle(NamePrompt kind) => kind switch
     {
         NamePrompt.NewFolder => "New folder",
@@ -284,14 +332,9 @@ internal sealed partial class VideoBrowserWindow
         save.Click += async (_, _) =>
         {
             string name = input.Text?.Trim() ?? "";
-            if (name.Length == 0 || name is "." or ".." || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            if (NameProblem(kind, name, current) is { } problem)
             {
-                error.Text = "Use a name without \\ / : * ? \" < > |.";
-                return;
-            }
-            if (kind is NamePrompt.Rename or NamePrompt.Clash && !string.Equals(Path.GetExtension(name), Path.GetExtension(current), StringComparison.OrdinalIgnoreCase))
-            {
-                error.Text = $"Keep the {Path.GetExtension(current)} ending.";
+                error.Text = problem;
                 return;
             }
             string target = Path.Combine(folder, name);

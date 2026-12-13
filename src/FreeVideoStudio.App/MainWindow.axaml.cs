@@ -531,33 +531,10 @@ private readonly RecoveryManager _recovery = new RecoveryManager();
         SetTimelinePopupsVisible(false);
         try
         {
-            var files = await Controls.VideoBrowserWindow.PickAsync(this, Controls.VideoBrowserMode.Editor, "UploadVideoDirectory", VideoBrowserStartFolder, ActiveVideoHost?.IpcClient);
+            var files = await Controls.VideoBrowserWindow.PickAsync(this, Controls.VideoBrowserMode.Editor, "UploadVideoDirectory", Controls.VideoBrowser.StartFolder, ActiveVideoHost?.IpcClient, [_loadedVideoPath]);
             if (files.Length > 0) await LoadVideoIntoEditorAsync(files[0], "uploaded");
         }
         finally { SetTimelinePopupsVisible(true); }
-    }
-    private static string VideoBrowserStartFolder()
-    {
-        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        string myVideos = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
-        string myDocuments = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        string hardcodedVideos = System.IO.Path.Combine(userProfile, "Videos");
-        string[] probes = new[]
-        {
-            System.IO.Path.Combine(myVideos, "Fortnite"),
-            System.IO.Path.Combine(hardcodedVideos, "Fortnite"),
-            System.IO.Path.Combine(myVideos, "Highlights", "Fortnite"),
-            System.IO.Path.Combine(hardcodedVideos, "Highlights", "Fortnite"),
-            System.IO.Path.Combine(myVideos, "Highlights", "Fortnite"),
-            System.IO.Path.Combine(localAppData, "Temp", "Highlights", "Fortnite"),
-            System.IO.Path.Combine(localAppData, "Temp", "Highlights"),
-            System.IO.Path.Combine(localAppData, "NVIDIA Corporation", "GeForce Experience", "Highlights"),
-            System.IO.Path.Combine(myVideos, "Highlights"),
-            System.IO.Path.Combine(myDocuments, "Highlights")
-        };
-
-        return probes.FirstOrDefault(Directory.Exists) ?? myVideos;
     }
     private static bool IsSupportedVideoPath(string path) => Controls.VideoBrowser.Supports(path, Controls.VideoBrowserMode.Editor);
     private async Task LoadVideoIntoEditorAsync(string path, string source)
