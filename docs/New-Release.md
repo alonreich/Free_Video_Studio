@@ -54,7 +54,7 @@ For each name (for example Avast, Kaspersky, Bitdefender):
 ## Good habits (they make every next release safer)
 
 - **Release less often.** Every release starts from zero trust. Bundle fixes into fewer releases.
-- **Change the app's name, publisher or certificate only for the planned SignPath move (below, SIGNPATH_01).** Trust builds up on these.
+- **Never change the app's name, publisher or certificate.** Trust builds up on these.
 - **Never upload the same release twice.** One submission per new version is enough.
 - **Never tell users to turn off their antivirus.** Point them to the GitHub release page instead.
 
@@ -63,7 +63,11 @@ For each name (for example Avast, Kaspersky, Bitdefender):
 Windows 11's **Smart App Control** blocks any program that isn't signed by a company Windows trusts,
 and there is no "Run anyway" button. Your own certificate can't fix that. These routes cost nothing:
 
-1. **SignPath Foundation (free signing for open-source apps) — CHOSEN.** The repository is now GPL-3.0
+1. **SignPath Foundation — TRIED AND REJECTED (December 2026). Route closed, do not reapply.**
+   The application was submitted on 2026-12-12 and turned down: the project did not have enough public
+   visibility (stars, forks, outside mentions). They offered only a paid subscription, which this project
+   does not use. Nothing below in this item is to be done; it is kept only as the record of what was tried.
+   Old plan (not to be followed): The repository is now GPL-3.0
    and has the pages SignPath asks for (`CODE_SIGNING_POLICY.md`, `PRIVACY.md`, `THIRD_PARTY_NOTICES.md`).
    Do these in order:
    1. Push those files to GitHub and turn on two-factor sign-in for your GitHub account.
@@ -76,11 +80,11 @@ and there is no "Run anyway" button. Your own certificate can't fix that. These 
       as a GitHub Actions secret; then ask the assistant to add the GitHub Actions release build with the
       SignPath signing step (it needs those IDs).
    5. On the download page, publisher shows **"SignPath Foundation"** (that is how their free program works).
-2. **Microsoft Store (free for individual developers).**
+2. **Microsoft Store (free for individual developers) — the only free route left, not started.**
    - Register at **https://storedeveloper.microsoft.com** (individual accounts are free).
    - Store apps are signed by Microsoft, so Smart App Control trusts them. It needs an MSIX package
      of the app (a separate project); inside the Store, the Store does the updates.
-3. **Keep doing Steps 1–4 above every release.** It builds trust for each new file, for free.
+3. **Keep doing Steps 1–4 above every release — CHOSEN (December 2026).** It builds trust for each new file, for free.
 
 Honest limits: this improves your odds, it doesn't guarantee anything. Microsoft reviews by hand
 and gives no deadline. Only a paid, publicly trusted signing certificate removes the "unknown

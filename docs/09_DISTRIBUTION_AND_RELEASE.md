@@ -573,13 +573,14 @@ anywhere in CI. A number nobody prints is a number nobody defends; this one is o
 * **FREETRUST_01 — free routes to a trusted signature (no purchase).** Only a certificate from a public CA (or Microsoft's
   Store signing) clears Smart App Control and the "unknown publisher" screen. The no-cost options are listed in
   `docs/New-Release.md` › "Free ways to be trusted": (1) SignPath Foundation — free code signing for open-source
-  projects (requires an OSI-approved licence and signing from GitHub Actions — CHOSEN 2026-11-11: the repository is
-  now GPL-3.0, see SIGNPATH_01); (2) the Microsoft Store — individual developer registration is
+  projects: TRIED AND REJECTED (applied 2026-12-12, refused for too little public visibility; only a paid plan was
+  offered). Closed and exhausted — see SIGNPATHREJECTED_01; (2) the Microsoft Store — individual developer registration is
   free and Store-delivered MSIX packages are signed by Microsoft (requires an MSIX package; the elevated transactional
   installer and self-update do not apply inside MSIX); (3) WDSI submissions per release (NEWRELEASE_01), which build file
-  reputation but not publisher trust. A public certificate is accepted by every installed copy alongside the pinned
+  reputation but not publisher trust — the CHOSEN route since December 2026. A public certificate is accepted by every installed copy alongside the pinned
   root (UPDATEPIN_01); `update.json` stays signed by the repository leaf.
-* **SIGNPATH_01 — accepting SignPath Foundation's certificate without trusting its name (2026-11-11).** The free
+* **SIGNPATH_01 — accepting SignPath Foundation's certificate without trusting its name (2026-11-11). DORMANT since the
+  rejection (SIGNPATHREJECTED_01): no release is SignPath-signed, so this path never runs; it is kept harmless.** The free
   open-source certificate's publisher is "SignPath Foundation" — shared by every project they sign — so "same publisher
   as the running program" proves nothing, and copies signed with the repository certificate (no public chain) would
   return `NoAnchor` and REFUSE the first SignPath-signed release. `AuthenticodeVerifier.EvaluateUpdateCandidate` now
@@ -594,14 +595,14 @@ anywhere in CI. A number nobody prints is a number nobody defends; this one is o
   published (signed as today) BEFORE the first SignPath-signed release; copies older than that must reinstall by hand
   once. Other SignPath conditions met in the repository: `LICENSE` (GPL-3.0), `CODE_SIGNING_POLICY.md`, `PRIVACY.md`
   (linked from the first-start update question, `UpdateService.PrivacyPolicyUrl`), `THIRD_PARTY_NOTICES.md` (FFmpeg /
-  mpv source offer), Creative-Commons starter songs (OSSMEDIA_01, `03`). Still to do after acceptance: a GitHub Actions
-  release build with the SignPath signing step (verifiable builds, manual approval). Tests: `SignPathTrustTests`.
-* **SIGNPATHNOTICE_01 (2026-12-12) — the download pages name the signing service.** SignPath requires the download page
-  to say the project uses SignPath Foundation for code signing. `README.md` carries the sentence under the download
-  button and in "Code signing policy"; every release body ends with `GitHubReleasePublisher.SigningNotice` after a `---`
-  line (`WithSigningNotice`). It is not a bullet, so the in-app "What's new" ignores it, and the gate strips it
-  (`WithoutSigningNotice`) before comparing notes (RELRECORD_02). The live v2026.12.01.2207 page got it by hand.
-  Tests: `ReleaseChangelogTests.SignPathNotice01_…`.
+  mpv source offer), Creative-Commons starter songs (OSSMEDIA_01, `03`). The GitHub Actions SignPath
+  signing build was never made (application rejected). Tests: `SignPathTrustTests`.
+* **SIGNPATHREJECTED_01 (2026-12-13) — SignPath Foundation tried, rejected, exhausted.** The application (2026-12-12)
+  was refused for too little public visibility; only a paid subscription was offered, and paid signing is never used.
+  Do not reapply or plan around SignPath. The "signed by SignPath Foundation" notice (once on `README.md`, every release
+  body and the live v2026.12.01.2207 page) was removed everywhere, so no page claims a signer the project does not
+  have. Releases stay signed with the repository certificate; trust is built with per-release WDSI submissions
+  (NEWRELEASE_01). Tests: `ReleaseChangelogTests.SignPathRejected01_…`.
 * **ROOTKEY_01 — the root key has its OWN passphrase and may live offline (2026-10-18, free).** The root
   private key (`fvs-dev-root-ca.key.pem` in the secrets folder, SECRETSDIR_01) was encrypted with the SAME password that sits in
   plain text in `fvs-codesign.password.txt` beside it, so a copy of that folder was a copy of the key every

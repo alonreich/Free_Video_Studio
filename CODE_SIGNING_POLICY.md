@@ -1,15 +1,14 @@
 # Code signing policy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+Releases are signed with the project's own certificate. Windows may show "Unknown publisher" on a first download.
 
-> Status: the application to the SignPath Foundation open-source program was submitted on 2026-12-12 and is under review. Until it is
-> accepted, releases are signed with the project's own certificate, and Windows shows "Unknown publisher".
+> SignPath Foundation (free open-source signing): tried and REJECTED in December 2026 (not enough public
+> visibility yet). This route is closed: do not reapply and do not plan around it. Paid signing is not used.
 
 ## What is signed
 
 - `FreeVideoStudio.exe` — the program, and `FreeVideoStudio.exe` on the release page — the installer.
-- Once SignPath signing is active, both are built from this public repository by GitHub Actions, and every
-  signing request is approved by hand.
+- Both are built from this public repository; each release is reported to Microsoft's malware check (WDSI).
 - Bundled third-party programs (FFmpeg, ffprobe, mpv and their libraries) are upstream builds; see
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
@@ -20,7 +19,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 | Committers and reviewers | [alonreich](https://github.com/alonreich) |
 | Approvers (approve each signing request) | [alonreich](https://github.com/alonreich) |
 
-All members use multi-factor authentication on GitHub and SignPath.
+All members use multi-factor authentication on GitHub.
 
 ## Privacy
 
