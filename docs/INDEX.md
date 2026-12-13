@@ -775,6 +775,20 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   App/Infrastructure/LiveMaskCache.cs        05 SYS-EDITHOT
   App/ShellLinkWriter.cs                     05 SYS-AVCLEAN
   App/Infrastructure/ThemeManager.cs         04 UI-THEME
+  AiSubjectPickerWindow.Correction.cs        04 UI-AIEASE (AIZOOMWIZARD_01)
+  ErrorDialogWindow.axaml.cs                 04 UI-SAFEGUARDS (ESCDIALOG_01)
+  NativeDialog.cs                            04 UI-SAFEGUARDS (ERRPLAIN_01)
+  MemeManagementService.cs                   04 UI-MEMESELECT (MEMEGET_01)
+  VideoRenderMode.cs                         04 UI-PREVIEWFIDELITY (PREVIEWMIX_02)
+  TimelineFilmstrip.cs                       05 SYS-VERIFYTOOL (STRIPCOST_01)
+  MemePlacementStore.cs                      05 SYS-RECOVERY (MEMERECOVER_01)
+  PreviewShutdown.cs                         05 SYS-WINSTATE
+  KeyboardFocusPolicy.cs                     07 UNDO-MIGRATION
+  ExportEncoderStrategy.cs                   03 mini-map (ExportEncoderStrategy.Resolve)
+  MpvWrapper.cs                              03 FFM-CAPTIONS
+⚠ CropToolWindow.Volume.cs                   02 mini-map | 04 mini-map
+⚠ VideoMergerWindow.VolumeSync.cs            02 mini-map | 04 mini-map
+⚠ ShellFileAssociation.cs                    05 SYS-AVCLEAN (OPENWITHHOME_01) | 06 PROJ-TODO
 ```
 
 Full paths: see each spec's Code Mini-Map.

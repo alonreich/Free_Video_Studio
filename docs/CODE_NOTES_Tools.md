@@ -713,36 +713,6 @@ Generates a minimal valid 1x1 JPEG byte stream for network ping/schema testing.
 
 Added 2026-11-16 by `tools/FvsComments`.
 
-## .agignore
-
-### (file) (line 1)
-
-Build Outputs & Node
-
-### near idea (line 14)
-
-IDE & Editor Settings
-
-### near packages (line 20)
-
-Dependencies & Packages
-
-### near yarn (line 28)
-
-Binaries & Logs
-
-### near Migrations (line 38)
-
-Generated Code
-
-### near Development (line 43)
-
-Secrets & Local Configurations
-
-### near temp_staging (line 48)
-
-Custom Project Folders
-
 ## .gitattributes
 
 ### near csharp (line 1)
