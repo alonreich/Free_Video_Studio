@@ -318,6 +318,8 @@ installer, upgrade path, signing story.
 * **RETAIN_02 — retention removes FILES, never history (2026-10-18).** `PruneOldReleases` used to run `gh release delete`, which deletes the release PAGE and its NOTES with the files. It now removes only the downloadable files of a release beyond the window (`gh release delete-asset`, oldest first, only after the new release is verified and public); the release, its title, its notes and its tag stay forever, and a release that already has no files is skipped. The decision (`ReleasesToPrune`) is unchanged. The bullet below is the older rule it refines.
 * **RETAIN_01 — Official GitHub Release Retention (last 5 stable releases, tags kept forever):** after a successful publish `GitHubReleasePublisher.PruneOldReleases` keeps the newest **5 releases** (the new one included; `ReleasesToPrune`, ordered by VERSION; drafts, pre-releases such as the AI packs and non-version tags are never touched); every older release is pruned — files only since RETAIN_02 (`gh release delete-asset`), never the tag. The old `--cleanup-tag` deleted the git tag too, so any version a user still ran stopped being traceable to its source after the sixth release, contradicting the publisher's own promise. Tags are never deleted.
 * **Rolling Changelog Contract (`docs/CHANGELOG.md` + `docs/changes.md`):** see §3f DIST-RELEASENOTES. The user changelog keeps exactly the 5 latest releases plus `## Upcoming`; the technical log keeps 10 plus `## Unreleased`. Both are pruned by the release itself (`ReleaseChangelog.Promote`), not by memory. **RELRECORD_01: pruned sections move to `docs/CHANGELOG_ARCHIVE.md` / `docs/changes_ARCHIVE.md` (`ReleaseChangelog.Archive`, newest first, written before the main file, never duplicated); full history is kept.** Every `## v…` heading in `docs/CHANGELOG.md` must be a pushed tag (CI job `Release records`, and the gate). The four headings that named versions never published (v2026.10.04.1120 – v2026.10.13.2238) were moved to the archive on 2026-10-18.
+* **Untagged notes sections (RELRECORD_01):** a section in `CHANGELOG_ARCHIVE.md` whose version has no tag or release on
+  GitHub describes no download. It stays as written; never add a version heading by hand (the release build does).
 * **Smart Update Delta Continuity:** DELTABASE_01 (§3a): every release build makes sure the last 3 published programs are patch bases, verified against their signed update lists.
 * **Pre-Flight Disk Space & Connection Awareness:** UPDATESPACE_01 (09 SYS-AUTOUPDATE): free space is checked per drive for what an update really writes (smart: the changed files; full: the download plus what the installer unpacks). (The metered-connection preference was removed, SETNOMETERED_01.)
 
@@ -604,9 +606,9 @@ anywhere in CI. A number nobody prints is a number nobody defends; this one is o
   have. Releases stay signed with the repository certificate; trust is built with per-release WDSI submissions
   (NEWRELEASE_01). Tests: `ReleaseChangelogTests.SignPathRejected01_…`.
 * **ROOTKEY_01 — the root key has its OWN passphrase and may live offline (2026-10-18, free).** The root
-  private key (`fvs-dev-root-ca.key.pem` in the secrets folder, SECRETSDIR_01) was encrypted with the SAME password that sits in
-  plain text in `fvs-codesign.password.txt` beside it, so a copy of that folder was a copy of the key every
-  installed copy trusts until 2036. `dotnet run --project build\FvsBuild -- --protect-root-key` re-encrypts it
+  private key (`fvs-dev-root-ca.key.pem` in the secrets folder, SECRETSDIR_01) vouches for every leaf that installed
+  copies trust until 2036, so it must never open with the signing password stored in the same folder.
+  `dotnet run --project build\FvsBuild -- --protect-root-key` re-encrypts it
   (AES-256-CBC, PBKDF2-SHA256, 600 000 rounds) with a typed passphrase of ≥ 12 characters that is never stored,
   verifies the result and replaces the file; keep a copy offline (USB stick) and delete it from the PC. The
   key is needed only to issue a new leaf: `CodeSigning.OpenRootKey` takes it from `FVS_ROOT_KEY` (path) or the

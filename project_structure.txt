@@ -6,7 +6,7 @@ before touching this repository lives in ONE document:
 
     .\docs\README.md        (start with §0 "Start Here")
 
-It holds the non-negotiable rules (including the ban on running .\build.cmd),
+It holds the non-negotiable rules (including that .\build.cmd runs only when the owner asks for a release),
 the reading order, what to record before finishing a task (docs\changes.md and
 docs\CHANGELOG.md), the build/test commands, which document answers what, and
 the repository map (now .\docs\REPO_MAP.md) that used to live in this file.

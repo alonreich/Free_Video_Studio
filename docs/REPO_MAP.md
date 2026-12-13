@@ -84,7 +84,8 @@ Developer helpers:    .\developer_tools\ holds EVERY developer-only tool (DEVTOO
                       ui_sounds\make_ui_sounds.py (regenerates the UI cue WAVs in App/Assets/Sounds, soft\ and crisp\;
                       UISOUNDCUES_01 docs/02 mini-map; pure Python, no ffmpeg),
                       Sanitize.cmd -> Sanitize\ (Sanitize.ps1 + allowlist.txt around a git-ignored copy of
-                      ai-sanitize.exe; SANITIZE_01 docs/05 SYS-SETTINGSSCHEMA; also run by the release gate)
+                      ai-sanitize.exe; SANITIZE_01 docs/05 SYS-SETTINGSSCHEMA; also run by the release gate),
+                      Sanitize_Check.cmd (read-only leak check run before every commit; README §0.3 rule 6)
                       (developer-only; not shipped; no spec unless named)
 Verification tool:    .\build\FvsVerify\FvsVerify.csproj; dotnet run --project build\FvsVerify checks without launching (DEVVERIFY_01)
 Sentinel registry:     .\build\sentinels.txt
