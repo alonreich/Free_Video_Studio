@@ -606,7 +606,7 @@ public class MergerWorker : IDisposable
                     filters.AddRange(voiceFilters);
                     narrationLabel = voiceLabel;
                     aOutputLabel = dipped;
-                    CoreLogger.Info("Audio", $"{NarrationTag}: AI voice mixed in at {narration.StartSec + narration.OutputOffsetSec:F2}s; game dips {VoiceDuck.NarrationGameDip:P0} while it speaks ({VoiceDuck.Tag}).");
+                    CoreLogger.Info("Audio", $"{NarrationTag}: AI voice mixed in at {narration.StartSec + narration.OutputOffsetSec:F2}s; {VoiceDuck.Describe(narration)} ({VoiceDuck.ChoiceTag}).");
                 }
 
                 {
@@ -640,7 +640,10 @@ public class MergerWorker : IDisposable
                         mainAudioLabel: aOutputLabel,
                         voiceOverLabel: narrationLabel,
                         freezeMusicDipPulse: freezeDipPulse,
-                        memeStopMusicPulse: memeStopPulse
+                        memeStopMusicPulse: memeStopPulse,
+                        narrationMusicPulse: narration != null ? NarrationPulse(narration) : null,
+                        narrationMusicDip: narration is { Ducks: true } ? narration.GameDip!.Value : 0,
+                        narrationMusicCarve: narration?.Carve == true
                     );
 
                     filters.AddRange(duckChains);
@@ -1579,10 +1582,16 @@ public class MergerWorker : IDisposable
         string trim = start < 0 ? $"atrim=start={(-start).ToString("F3", ci)},asetpts=PTS-STARTPTS," : "";
         int delayMs = Math.Max(0, (int)Math.Round(start * 1000.0));
         filters.Add($"[{inputIndex}:a]{VoiceOverLevel.Filter(take.Gain)},aresample=48000:async=1,aformat=sample_fmts=fltp:channel_layouts=stereo:sample_rates=48000,{trim}adelay={delayMs}|{delayMs}[vo_narration]");
-        string? pulse = VoiceDuck.PulseExpr(VoiceDuck.GameWindows(take, Math.Max(0, start), take.DurationSec ?? 0, userDuckOn: false));
+        string? pulse = NarrationPulse(take);
         if (pulse == null) return (filters, "[vo_narration]", gameLabel);
-        filters.AddRange(AudioFilterChain.GatedVoiceProtection(gameLabel, pulse, "vpg", "[a_narration_dip]"));
+        filters.AddRange(AudioFilterChain.NarrationProtection(gameLabel, pulse, take.Ducks ? take.GameDip!.Value : 0, take.Carve, "vpg", "[a_narration_dip]"));
         return (filters, "[vo_narration]", "[a_narration_dip]");
+    }
+
+    internal static string? NarrationPulse(VoiceOverTake take)
+    {
+        double start = take.StartSec + take.OutputOffsetSec;
+        return VoiceDuck.PulseExpr(VoiceDuck.NarrationWindows(take, Math.Max(0, start), take.DurationSec ?? 0));
     }
 
     public static CaptionTrack MapCaptionTrackForExport(

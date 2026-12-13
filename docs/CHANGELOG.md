@@ -10,14 +10,14 @@ What people who use Free Video Studio read: plain-English notes about what chang
 
 ## Upcoming
 
-- **AI Captions Over Game Sounds:** If no quiet gap fits, you can review captions over game effects. Long lines can reach the voice shortener, and too-short sections are skipped. EDIT CAPTIONS opens your lines to change, without asking the AI again.
+- **AI Captions Talk You Through:** More captions that walk through the video. The check list opens straight away: type start and end times, set the AI voice volume, and choose to lower or EQ-carve game and music under the voice (off until you pick; remembered). EDIT CAPTIONS edits your lines.
 
 - **Preview Before Opening:** Pick videos in a new window with a preview player, a clear Select File button, dates with times, a note when a folder has no videos, and Explorer keys like Alt+Left and Backspace. Pin folders and drag to select clips. Delete moves one video to the Recycle Bin and asks first for several.
 
 - **Names With An Apostrophe:** If your Windows user name has an apostrophe, like O'Neil, videos with captions, merger text or freeze sounds now export instead of failing.
 
 
-- **See How Far The AI Has Got:** Every AI job shows a big progress bar with the current step and the time left. AI buttons carry a small computer icon. Pick the AI inside AI ZOOM and AI CAPTIONS. Plans show no extra charge. Magic Wand, music and post ideas reuse earlier answers and say what to do when they fail.
+- **See How Far The AI Has Got:** Every AI job shows a big progress bar with the current step and the time left. All AI buttons share one AI icon. Pick the AI inside AI ZOOM and AI CAPTIONS. Plans show no extra charge. Magic Wand, music and post ideas reuse earlier answers and say what to do when they fail.
 
 - **Use Your Own AI Plan:** Pick Claude, ChatGPT or Google for the app, or add another Claude account. When a limit is reached, see when it resets and continue with another AI from the last finished part. Retry a failed kill scan in one click; plans need no key in Settings. The development app opens again.
 

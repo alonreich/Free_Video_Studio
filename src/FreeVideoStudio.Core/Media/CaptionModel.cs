@@ -154,7 +154,9 @@ public sealed record CaptionTrack(
     [property: JsonPropertyName("size")] CaptionSize Size = CaptionSize.Medium,
     [property: JsonPropertyName("voice")] CaptionVoice Voice = CaptionVoice.Off,
     [property: JsonPropertyName("voiceVolume")] double VoiceVolume = 1.5,
-    [property: JsonPropertyName("profile")] CommentaryProfile? Profile = null)
+    [property: JsonPropertyName("profile")] CommentaryProfile? Profile = null,
+    [property: JsonPropertyName("duckUnderVoice")] bool DuckUnderVoice = false,
+    [property: JsonPropertyName("carveUnderVoice")] bool CarveUnderVoice = false)
 {
     public const double DefaultVoiceVolume = 1.5;
     public const string VoiceVolumeTag = "VOICEVOLUME_01";
@@ -174,6 +176,8 @@ public sealed record CaptionTrack(
                Voice == other.Voice &&
                VoiceVolume.Equals(other.VoiceVolume) &&
                Profile == other.Profile &&
+               DuckUnderVoice == other.DuckUnderVoice &&
+               CarveUnderVoice == other.CarveUnderVoice &&
                ListEquals(Lines, other.Lines);
     }
 
@@ -189,6 +193,8 @@ public sealed record CaptionTrack(
         h.Add(Voice);
         h.Add(VoiceVolume);
         h.Add(Profile);
+        h.Add(DuckUnderVoice);
+        h.Add(CarveUnderVoice);
         if (Lines != null)
         {
             h.Add(Lines.Count);

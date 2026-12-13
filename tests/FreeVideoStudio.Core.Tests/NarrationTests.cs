@@ -36,16 +36,50 @@ public sealed class NarrationTests
     }
 
     [Fact]
-    public void VoiceDuck_Narration_DipsTheGameLightlyPerLineAndLeavesMusicToTheSidechain()
+    public void VoiceDuck_Narration_UsesOnlyTheUsersChoicesPerLine()
     {
         var take = new VoiceOverTake("bed.wav", 0, GameDip: VoiceDuck.NarrationGameDip, Spans: [new(0, 1), new(3, 4)]);
-        var windows = VoiceDuck.GameWindows(take, 10, 4, userDuckOn: false).ToList();
-        Assert.Equal(2, windows.Count);
-        Assert.Equal(VoiceDuck.NarrationGameDip, AudioFilterChain.VoiceDuckDepth * VoiceDuck.PulseAt(10.5, windows), 6);
-        Assert.Equal(0, VoiceDuck.PulseAt(12, windows));
+        Assert.Empty(VoiceDuck.GameWindows(take, 10, 4, userDuckOn: true));
         Assert.Empty(VoiceDuck.MusicWindows(take, 10, 4, protectOn: true));
-        Assert.StartsWith("clip(0.4118*clip(", VoiceDuck.PulseExpr(windows));
+        var windows = VoiceDuck.NarrationWindows(take, 10, 4).ToList();
+        Assert.Equal(2, windows.Count);
+        Assert.Equal(1, VoiceDuck.PulseAt(10.5, windows), 6);
+        Assert.Equal(0, VoiceDuck.PulseAt(12, windows));
         Assert.True(VoiceDuck.NarrationGameDip < AudioFilterChain.VoiceDuckDepth / 2);
+
+        var off = take with { GameDip = 0 };
+        Assert.True(off.IsNarration);
+        Assert.False(off.Protects);
+        Assert.Empty(VoiceDuck.NarrationWindows(off, 10, 4));
+        Assert.Single(VoiceDuck.NarrationWindows(off with { Carve = true, Spans = null }, 10, 4));
+    }
+
+    [Fact]
+    public void NarrationProtection_DuckOnly_CarveOnly_AndBoth()
+    {
+        string duck = string.Join(";", AudioFilterChain.NarrationProtection("[g]", "P", 0.35, false, "n", "[o]"));
+        Assert.Equal("[g]volume='1.0-0.35*(P)':eval=frame[o]", duck);
+        string carve = string.Join(";", AudioFilterChain.NarrationProtection("[g]", "P", 0, true, "n", "[o]"));
+        Assert.Contains(AudioFilterChain.VoiceCarveEq, carve);
+        Assert.EndsWith("[n_carved]anull[o]", carve);
+        Assert.DoesNotContain("1.0-", carve);
+        string both = string.Join(";", AudioFilterChain.NarrationProtection("[g]", "P", 0.35, true, "n", "[o]"));
+        Assert.Contains(AudioFilterChain.VoiceCarveEq, both);
+        Assert.EndsWith("[n_carved]volume='1.0-0.35*(P)':eval=frame[o]", both);
+    }
+
+    [Fact]
+    public void CaptionTrack_RemembersDuckAndCarve_InJson_AndDefaultsOff()
+    {
+        var plain = new CaptionTrack(Voice: CaptionVoice.Female, Lines: [new CaptionLine(1, 1, 2, "Go.")]);
+        Assert.False(plain.DuckUnderVoice);
+        Assert.False(plain.CarveUnderVoice);
+        Assert.DoesNotContain("duckUnderVoice", CaptionTrackJson.Write(plain)!.ToJsonString());
+        var on = plain with { DuckUnderVoice = true, CarveUnderVoice = true };
+        var back = CaptionTrackJson.Read(CaptionTrackJson.Write(on));
+        Assert.True(back!.DuckUnderVoice);
+        Assert.True(back.CarveUnderVoice);
+        Assert.NotEqual(plain, on);
     }
 
     [Fact]

@@ -577,6 +577,12 @@ public class AppSettings : FreezableSettings
 
     public bool VoiceProtectMusicLast { get => _voiceProtectMusicLastField; set => Set(ref _voiceProtectMusicLastField, value); }
     private bool _voiceProtectMusicLastField = true;
+
+    public bool AiVoiceDuckLast { get => _aiVoiceDuckLastField; set => Set(ref _aiVoiceDuckLastField, value); }
+    private bool _aiVoiceDuckLastField = false;
+
+    public bool AiVoiceCarveLast { get => _aiVoiceCarveLastField; set => Set(ref _aiVoiceCarveLastField, value); }
+    private bool _aiVoiceCarveLastField = false;
 }
 
 public enum AudioFixPrompt

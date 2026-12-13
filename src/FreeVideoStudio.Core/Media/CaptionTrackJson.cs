@@ -23,6 +23,8 @@ public static class CaptionTrackJson
         if (track.Voice != CaptionVoice.Off) root["voice"] = track.Voice.ToString();
         if (track.Profile is { } profile) root["profile"] = profile.ToString();
         if (Math.Abs(track.VoiceVolume - CaptionTrack.DefaultVoiceVolume) > 0.0001) root["voiceVolume"] = VoiceOverLevel.Clamp(track.VoiceVolume);
+        if (track.DuckUnderVoice) root["duckUnderVoice"] = true;
+        if (track.CarveUnderVoice) root["carveUnderVoice"] = true;
 
         if (track.Lines != null)
         {
@@ -141,8 +143,12 @@ public static class CaptionTrackJson
         }
 
         double voiceVolume = VoiceOverLevel.Clamp(ReadDouble(obj, "voiceVolume", CaptionTrack.DefaultVoiceVolume));
-        return new CaptionTrack(style, pos, tone, lang, lines, look, size, voice, voiceVolume, CommentaryProfiles.Parse(ReadString(obj, "profile")));
+        return new CaptionTrack(style, pos, tone, lang, lines, look, size, voice, voiceVolume, CommentaryProfiles.Parse(ReadString(obj, "profile")),
+            ReadFlag(obj, "duckUnderVoice"), ReadFlag(obj, "carveUnderVoice"));
     }
+
+    private static bool ReadFlag(JsonObject obj, string key)
+        => obj[key] is JsonValue v && v.TryGetValue<bool>(out bool on) && on;
 
     public static IReadOnlyList<CaptionPronunciation>? ReadPronunciations(JsonNode? node)
     {

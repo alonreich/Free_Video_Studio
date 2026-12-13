@@ -136,7 +136,7 @@ public static class NarrationBuilder
             KokoroSynthesizer.WriteWav(bedPath, bed.Samples, rate);
         }
         var firstSlot = slots.First(s => results.Any(r => r.LineId == s.LineId && r.Problem == null));
-        return new NarrationBuild(bed.ToTake(bedPath, firstSlot.SourceStartSec, timeline) with { Gain = VoiceOverLevel.Clamp(track.VoiceVolume) }, results, synthesized);
+        return new NarrationBuild(bed.ToTake(bedPath, firstSlot.SourceStartSec, timeline) with { Gain = VoiceOverLevel.Clamp(track.VoiceVolume), GameDip = track.DuckUnderVoice ? VoiceDuck.NarrationGameDip : 0, Carve = track.CarveUnderVoice }, results, synthesized);
     }
 
     public static bool TryReadWav(string path, out float[] samples)

@@ -74,7 +74,7 @@
                     </StackPanel>
                     <Button Name="UseResultBtn" Grid.Column="5" Classes="Secondary" Content="Check result" MinHeight="42" Cursor="Hand" Margin="0,0,8,0" IsVisible="False"
                             ToolTip.Tip="Skip these pictures and check the AI's best guess. Keep and Discard are there."/>
-                    <Button Name="ConfirmPickerBtn" Grid.Column="6" Classes="Success" Content="PROCEED" MinWidth="200" MinHeight="42" Cursor="Hand" IsEnabled="False"
+                    <Button Name="ConfirmPickerBtn" Grid.Column="6" Classes="Success AiFeature" Content="PROCEED" MinWidth="200" MinHeight="42" Cursor="Hand" IsEnabled="False"
                             ToolTip.Tip="Start following what you marked. You check the result in this window."/>
                 </Grid>
             </Grid>

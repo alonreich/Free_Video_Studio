@@ -106,7 +106,7 @@
                                              Foreground="{DynamicResource AppTextPrimaryBrush}" Margin="0,0,6,0"/>
                                     <ToggleButton Name="WizardRevealKeyBtn" Grid.Column="1" Classes="Secondary" Content="Show" Cursor="Hand" Margin="0,0,8,0" AutomationProperties.Name="Show the key"
                                                   ToolTip.Tip="Shows the key as letters so you can check it."/>
-                                    <Button Name="TestAndSaveBtn" Grid.Column="2" Classes="Success" Content="Connect" Cursor="Hand" MinWidth="90"
+                                    <Button Name="TestAndSaveBtn" Grid.Column="2" Classes="Success AiFeature" Content="Connect" Cursor="Hand" MinWidth="90"
                                             ToolTip.Tip="Checks the key with the AI company and saves it. This window closes by itself when it works."/>
                                 </Grid>
 

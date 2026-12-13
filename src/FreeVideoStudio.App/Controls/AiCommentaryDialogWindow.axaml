@@ -234,7 +234,7 @@
                 <Grid Grid.Row="3" ColumnDefinitions="Auto, *, Auto" Margin="24,10,24,18">
                     <Button Grid.Column="0" Classes="Secondary" Content="CANCEL" MinWidth="110" MinHeight="42" Cursor="Hand" IsCancel="True"
                             Command="{Binding CancelCommand}" ToolTip.Tip="Close without generating commentary"/>
-                    <Button Grid.Column="2" Classes="Success" Content="GENERATE CAPTIONS" MinWidth="220" MinHeight="42" Cursor="Hand" IsDefault="True"
+                    <Button Grid.Column="2" Classes="Success AiFeature" Content="GENERATE CAPTIONS" MinWidth="220" MinHeight="42" Cursor="Hand" IsDefault="True"
                             Command="{Binding GenerateCommand}" ToolTip.Tip="{Binding GenerateTip}"/>
                 </Grid>
             </Grid>

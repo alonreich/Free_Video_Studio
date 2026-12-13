@@ -104,7 +104,7 @@ NEVER invent thoughts, hopes, plans or feelings you cannot see evidence for, and
         {
             CommentaryChattiness.Quiet => "Write FEW lines: only the 1 or 2 biggest moments of this clip. Long silences are good.",
             CommentaryChattiness.Busy => "Talk often: a line for most actions, with only short gaps (lines never overlap).",
-            _ => "Leave silence/gaps when nothing notable happens; do not chatter non-stop.",
+            _ => "Talk the viewer through the video like a friend watching along: a short line at each notable moment (what you are doing, what you see, what you plan next), with natural pauses between lines. Do not chatter non-stop and never repeat yourself.",
         };
 
         string language2 = mix.AllowSwearing

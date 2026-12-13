@@ -30,7 +30,10 @@ public class AudioFilterChain
         string? voiceOverLabel = null,
         string? voiceProtectMusicPulse = null,
         string? freezeMusicDipPulse = null,
-        string? memeStopMusicPulse = null)
+        string? memeStopMusicPulse = null,
+        string? narrationMusicPulse = null,
+        double narrationMusicDip = 0,
+        bool narrationMusicCarve = false)
     {
         var chain = new List<string>();
 
@@ -246,6 +249,13 @@ public class AudioFilterChain
             CoreLogger.Info("Audio", "Voice protection: music bed ducked 85% and carved at 2.5 kHz during the voice-over takes only.");
         }
 
+        if (!string.IsNullOrEmpty(narrationMusicPulse) && (narrationMusicDip > 0 || narrationMusicCarve))
+        {
+            chain.AddRange(NarrationProtection(bgMusicLabel, narrationMusicPulse, narrationMusicDip, narrationMusicCarve, "npm", "[a_bg_narration_protected]"));
+            bgMusicLabel = "[a_bg_narration_protected]";
+            CoreLogger.Info("Audio", $"{VoiceDuck.ChoiceTag}: music under the AI voice: {(narrationMusicDip > 0 ? "lowered" : "not lowered")}, {(narrationMusicCarve ? "EQ-carved" : "not carved")}.");
+        }
+
         double vVolGame = GetDouble(musicConfig, "main_vol", GetDouble(musicConfig, "video_volume", 1.0));
 
         chain.Add($"[a_main_raw]volume={vVolGame.ToString("F4", System.Globalization.CultureInfo.InvariantCulture)},aresample={targetSampleRate}:async=1[game_leveled_base]");
@@ -339,6 +349,23 @@ public class AudioFilterChain
         return Math.Clamp(sum, 0, 1);
     }
     public const string VoiceCarveEq = "equalizer=f=2500:width_type=h:width=2200:g=-3";
+
+    public static IEnumerable<string> NarrationProtection(string inLabel, string pulseExpr, double dip, bool carve, string prefix, string outLabel)
+    {
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        string current = inLabel;
+        if (carve)
+        {
+            yield return $"{current}asplit=2[{prefix}_dry][{prefix}_wet]";
+            yield return $"[{prefix}_wet]{VoiceCarveEq},volume='{pulseExpr}':eval=frame[{prefix}_wet_g]";
+            yield return $"[{prefix}_dry]volume='1-({pulseExpr})':eval=frame[{prefix}_dry_g]";
+            yield return $"[{prefix}_dry_g][{prefix}_wet_g]amix=inputs=2:weights='1 1':normalize=0[{prefix}_carved]";
+            current = $"[{prefix}_carved]";
+        }
+        yield return dip > 0
+            ? $"{current}volume='1.0-{dip.ToString("0.####", ci)}*({pulseExpr})':eval=frame{outLabel}"
+            : $"{current}anull{outLabel}";
+    }
 
     public static IEnumerable<string> GatedVoiceProtection(string inLabel, string pulseExpr, string prefix, string outLabel)
     {

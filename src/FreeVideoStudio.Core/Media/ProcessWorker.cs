@@ -795,6 +795,9 @@ public class ProcessWorker : IDisposable
 
                 string? voicePulseExpr = null;
                 string? voiceMusicPulseExpr = null;
+                string? narrationPulseExpr = null;
+                string? narrationMusicPulseExpr = null;
+                var narrationTake = GetEffectiveVoiceOverTakes().FirstOrDefault(t => t.Protects);
                 var voiceDurations = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
                 foreach (var take in effectiveTakes)
                     voiceDurations[take.Path] = await new MediaProber(_ffprobePath, take.Path).GetDurationAsync();
@@ -803,6 +806,7 @@ public class ProcessWorker : IDisposable
                 {
                     var gameWindows = new List<DuckWindow>();
                     var musicWindows = new List<DuckWindow>();
+                    var narrationWindows = new List<DuckWindow>();
                     foreach (var take in effectiveTakes)
                     {
                         double dur = voiceDurations[take.Path];
@@ -812,22 +816,33 @@ public class ProcessWorker : IDisposable
                         voStartOutSec += take.OutputOffsetSec;
                         gameWindows.AddRange(VoiceDuck.GameWindows(take, voStartOutSec, dur, VoiceOverDuckAudio));
                         musicWindows.AddRange(VoiceDuck.MusicWindows(take, voStartOutSec, dur, VoiceOverProtectFromMusic));
+                        narrationWindows.AddRange(VoiceDuck.NarrationWindows(take, voStartOutSec, dur));
                     }
                     voicePulseExpr = VoiceDuck.PulseExpr(musicWindows);
                     string? gamePulseExpr = VoiceDuck.PulseExpr(gameWindows);
+                    narrationPulseExpr = VoiceDuck.PulseExpr(narrationWindows);
+                    narrationMusicPulseExpr = narrationPulseExpr;
+
+                    if (sourceHasAudio && narrationPulseExpr != null && narrationTake != null)
+                    {
+                        coreFilters.AddRange(AudioFilterChain.NarrationProtection(aPreparedPad, narrationPulseExpr, narrationTake.Ducks ? narrationTake.GameDip!.Value : 0, narrationTake.Carve, "npg", "[a_narr_protected]"));
+                        aPreparedPad = "[a_narr_protected]";
+                        CoreLogger.Info("Audio", $"{VoiceDuck.ChoiceTag}: {VoiceDuck.Describe(narrationTake)}.");
+                    }
+                    else if (VoiceDuck.CountNarration(effectiveTakes) > 0)
+                        CoreLogger.Info("Audio", $"{VoiceDuck.ChoiceTag}: game and music stay at full volume while the AI voice speaks (both boxes off).");
 
                     if (sourceHasAudio && gamePulseExpr != null)
                     {
                         coreFilters.AddRange(AudioFilterChain.GatedVoiceProtection(aPreparedPad, gamePulseExpr, "vpg", "[a_ducked]"));
                         aPreparedPad = "[a_ducked]";
                         int narration = VoiceDuck.CountNarration(effectiveTakes);
-                        CoreLogger.Info("Audio", narration == 0
-                            ? $"Voice protection: game bus ducked 85% and carved at 2.5 kHz during {effectiveTakes.Count} take(s) only."
-                            : $"Voice protection ({VoiceDuck.Tag}): game bus ducked during {effectiveTakes.Count - narration} voice-over take(s) (85%, only if switched on) and lightly ({VoiceDuck.NarrationGameDip:P0}) while the AI voice speaks.");
+                        CoreLogger.Info("Audio", $"Voice protection: game bus ducked 85% and carved at 2.5 kHz during {effectiveTakes.Count - narration} voice-over take(s) only.");
                     }
 
                     int voBaseIndex = 1 + musicTracks.Count + (introDurationSec > 0.001 ? 1 : 0) + (textPngPath != null ? 1 : 0) + memes.Count + cornerMemes.Count;
                     var musicProtectionWindows = new List<(double Start, double End)>();
+                    var narrationSplicedWindows = new List<DuckWindow>();
 
                     string? finalVoLabel = null;
                     if (effectiveTakes.Count > 0)
@@ -850,6 +865,11 @@ public class ProcessWorker : IDisposable
                                 voMixedLabels.Add(postMemeLabel);
                                 if (!take.IsNarration)
                                     musicProtectionWindows.AddRange(pieces.Select(p => (p.OutputStartSec, p.OutputStartSec + p.DurationSec)));
+                                else if (take.Protects)
+                                    narrationSplicedWindows.AddRange(VoiceDuck.NarrationWindows(take, voStartOutSec, voiceDurations[take.Path])
+                                        .SelectMany(w => VoiceOverSplice.Place(w.StartSec, w.EndSec - w.StartSec, gDur, introDurationSec,
+                                            memes.Select(m => (m.CutOutputSec - introDurationSec, m.DurationSec))))
+                                        .Select(p => new DuckWindow(p.OutputStartSec, p.OutputStartSec + p.DurationSec, 1)));
                                 continue;
                             }
                             string trimFilter = "";
@@ -867,6 +887,8 @@ public class ProcessWorker : IDisposable
                             coreFilters.Add($"[{inputIdx}:a]{VoiceOverLevel.Filter(take.Gain)},aresample=48000:async=1,{trimFilter}adelay={delayMs}|{delayMs}{delayLabel}");
                             voMixedLabels.Add(delayLabel);
                         }
+                        if (mixMusicAfterMeme)
+                            narrationMusicPulseExpr = VoiceDuck.PulseExpr(narrationSplicedWindows);
                         if (mixMusicAfterMeme && musicProtectionWindows.Count > 0)
                         {
                             string F(double n) => n.ToString("0.#########", System.Globalization.CultureInfo.InvariantCulture);
@@ -945,7 +967,10 @@ public class ProcessWorker : IDisposable
                         musicTailFadeOut: MusicTailFadeOut,
                         voiceOverLabel: effectiveTakes.Count > 0 ? (effectiveTakes.Count > 1 ? "[vo_mixed_all]" : "[vo_delayed_0]") : null,
                         voiceProtectMusicPulse: VoiceOverProtectFromMusic ? voicePulseExpr : null,
-                        freezeMusicDipPulse: freezeDipBody);
+                        freezeMusicDipPulse: freezeDipBody,
+                        narrationMusicPulse: narrationMusicPulseExpr,
+                        narrationMusicDip: narrationTake is { Ducks: true } ? narrationTake.GameDip!.Value : 0,
+                        narrationMusicCarve: narrationTake?.Carve == true);
 
                     foreach (var part in built.chains)
                     {
@@ -1260,7 +1285,10 @@ public class ProcessWorker : IDisposable
                         voiceOverLabel: effectiveTakes.Count > 0 ? (effectiveTakes.Count > 1 ? "[vo_mixed_all]" : "[vo_delayed_0]") : null,
                         voiceProtectMusicPulse: VoiceOverProtectFromMusic ? voiceMusicPulseExpr : null,
                         freezeMusicDipPulse: freezeDipFinal,
-                        memeStopMusicPulse: memeStopMusicPulse);
+                        memeStopMusicPulse: memeStopMusicPulse,
+                        narrationMusicPulse: narrationMusicPulseExpr,
+                        narrationMusicDip: narrationTake is { Ducks: true } ? narrationTake.GameDip!.Value : 0,
+                        narrationMusicCarve: narrationTake?.Carve == true);
 
                     foreach (var part in built.chains)
                     {
@@ -2571,7 +2599,10 @@ public readonly record struct SpeechSpan(double StartSec, double EndSec);
 
 public record VoiceOverTake(string Path, double StartSec, double OutputOffsetSec = 0,
     double? DurationSec = null, double? RecordedEndSec = null, string? TimingSignature = null,
-    bool NeedsTimingReview = false, double Gain = 1.0, double? GameDip = null, IReadOnlyList<SpeechSpan>? Spans = null)
+    bool NeedsTimingReview = false, double Gain = 1.0, double? GameDip = null, IReadOnlyList<SpeechSpan>? Spans = null,
+    bool Carve = false)
 {
     public bool IsNarration => GameDip.HasValue;
+    public bool Ducks => GameDip is > 0;
+    public bool Protects => IsNarration && (Ducks || Carve);
 }

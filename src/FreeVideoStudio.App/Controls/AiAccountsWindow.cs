@@ -73,7 +73,7 @@ public sealed class AiAccountsWindow : Window
         _note = AiDialogParts.Text(this, string.Empty, brush: "AppTextSecondaryBrush");
         root.Children.Add(AiDialogParts.Text(this, "Add another Claude account", true));
         root.Children.Add(AiDialogParts.Text(this, "Each account signs in once in its own Claude Code window with a different email. The app keeps only the folder Claude Code writes its sign-in to; it never sees your password.", brush: "AppTextSecondaryBrush", size: "AppFontSize11"));
-        var add = AiDialogParts.Button("Add and sign in", "Primary");
+        var add = AiDialogParts.Button("Add and sign in", "Primary", ai: true);
         add.Click += (_, _) => AddAsync().Forget("The Claude account could not be added.");
         var addRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         addRow.Children.Add(_name);
@@ -82,7 +82,7 @@ public sealed class AiAccountsWindow : Window
         root.Children.Add(_note);
         var reset = AiDialogParts.Button("Reset order", "Secondary");
         reset.Click += (_, _) => SaveAsync(s => s.AiBackupOrder = null).Forget("The order could not be saved.");
-        var check = AiDialogParts.Button("Check all now", "Secondary");
+        var check = AiDialogParts.Button("Check all now", "Secondary", ai: true);
         check.Click += (_, _) => CheckAllAsync().Forget("The check could not run.");
         var close = AiDialogParts.Button("Close", "Primary", true);
         close.Click += (_, _) => Close();
@@ -136,7 +136,7 @@ public sealed class AiAccountsWindow : Window
             Grid.SetColumn(moves, 2);
             row.Children.Add(moves);
             var acts = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            var test = AiDialogParts.Button("Check", "Secondary");
+            var test = AiDialogParts.Button("Check", "Secondary", ai: true);
             test.Click += (_, _) => CheckOneAsync(c).Forget("The check could not run.");
             acts.Children.Add(test);
             if (c.IsExtraAccount)

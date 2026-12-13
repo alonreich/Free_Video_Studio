@@ -9,12 +9,13 @@ public static class CommentaryPacing
 {
     public const string Tag = "AIPACING_01";
     public const double SimilarWords = 0.5;
+    public const string WalkThroughTag = "AIWALKTHROUGH_01";
 
     public static double MinGapSec(CommentaryChattiness chattiness) => chattiness switch
     {
         CommentaryChattiness.Quiet => 9.0,
-        CommentaryChattiness.Busy => 3.5,
-        _ => 6.0,
+        CommentaryChattiness.Busy => 2.5,
+        _ => 4.0,
     };
 
     internal static HashSet<string> Words(string? text)
