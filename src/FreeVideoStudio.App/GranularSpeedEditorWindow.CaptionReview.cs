@@ -39,6 +39,26 @@ public partial class GranularSpeedEditorWindow : ICaptionReviewHost
 
     double ICaptionReviewHost.ReviewPlayheadSec => (_edit.TrimStartMs + _playheadMs) / 1000.0;
 
+    bool ICaptionReviewHost.ReviewVoiceReady => _granularRecoveryPaths != null && NarrationService.Ready(_granularRecoveryPaths);
+
+    void ICaptionReviewHost.ReviewTogglePlay() => TogglePlayPause();
+
+    Task<bool> ICaptionReviewHost.ReviewConfirmThrowAwayAsync(Avalonia.Controls.Window owner, string message)
+        => ConfirmDialogWindow.AskAsync(owner, message, AiCaptionReviewWindow.ThrowAwayTitle, "Throw away", "Keep editing", destructive: true);
+
+    private async Task ThrowAwayPreviewAsync()
+    {
+        if (!_isAiCommentaryPreviewing) return;
+        bool changed = !Equals(_aiCommentaryCandidateTrack, _aiCommentaryOriginalTrack);
+        string? ask = AiCaptionReviewWindow.ThrowAwayQuestion(_editingKeptCaptions, changed);
+        if (ask != null && !await ConfirmDialogWindow.AskAsync(this, ask, AiCaptionReviewWindow.ThrowAwayTitle, "Throw away", "Keep editing", destructive: true))
+        {
+            RuntimeLog.Info("AiCommentary", $"{AiCaptionReviewWindow.EaseTag}: throw away cancelled from the editor bar.");
+            return;
+        }
+        EndAiCommentaryPreview(accept: false);
+    }
+
     void ICaptionReviewHost.ReviewPlayFrom(double sec)
     {
         SetPlayheadFromScrub(Math.Max(0, sec * 1000.0 - _edit.TrimStartMs));
@@ -53,6 +73,7 @@ public partial class GranularSpeedEditorWindow : ICaptionReviewHost
         _aiCommentaryCandidateTrack = track;
         MountPreviewCaptions(track);
         WantNarrationPreview();
+        RedrawCaptionsLane();
     }
 
     async Task<(CaptionTrack Track, string Message)> ICaptionReviewHost.ReviewAskHowToSayAsync(CaptionTrack track, IReadOnlyList<int> lineIds, CancellationToken ct)

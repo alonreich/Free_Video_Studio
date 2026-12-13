@@ -205,7 +205,10 @@ types by reflection as well.
   **Check & edit lines (`AICAPTIONREVIEW_01`, 2026-12-08):** edits in the review list change only the
   candidate (`ReviewPreview`) and keep their own list-only undo (`AiCaptionReviewWindow` stack); nothing
   reaches the editor's stack until KEEP, which goes through the same ACCEPT path, so ONE Ctrl+Z removes the
-  AI captions together with every review edit. Throw away = DISCARD (no checkpoint).
+  AI captions together with every review edit. Throw away = DISCARD (no checkpoint; it asks first, 10 SYS-AIAUDIT16).
+  While the list is open, timeline-lane edits change the candidate too (no editor checkpoint) and arrive in the
+  list as one list undo step each. The AI voice volume slider on kept captions is one coalesced checkpoint per drag
+  (`VoiceVolumeUndoKey`).
   Direct cue manipulation (move, resize, edit, delete, single-line regenerate) pushes undo checkpoints
   with distinct labels ("move caption", "edit caption", "delete caption", "regenerate caption line").
 ## 8. EDITSTATE_01 — Who Owns The State The History Snapshots  {#UNDO-EDITSTATE}

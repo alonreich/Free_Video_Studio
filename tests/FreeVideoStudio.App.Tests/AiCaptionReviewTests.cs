@@ -114,7 +114,7 @@ public sealed class AiCaptionReviewTests
         Assert.Equal("3 caption lines · 1 changed by you", AiCaptionReviewWindow.CountText(3, 1));
     }
 
-    private sealed class FakeHost : ICaptionReviewHost
+    internal sealed class FakeHost : ICaptionReviewHost
     {
         public double Playhead = 9;
         public readonly List<CaptionTrack> Previews = new();
@@ -123,8 +123,16 @@ public sealed class AiCaptionReviewTests
         public (bool Accept, CaptionTrack Track)? Finished;
         public (double Min, double Max) ReviewBounds => (0, 15);
         public double ReviewPlayheadSec => Playhead;
+        public bool VoiceReady = true;
+        public bool ConfirmAnswer = true;
+        public int Confirms;
+        public int Pauses;
+        public int Toggles;
+        public bool ReviewVoiceReady => VoiceReady;
         public void ReviewPlayFrom(double sec) => PlayedFrom = sec;
-        public void ReviewPause() { }
+        public void ReviewPause() => Pauses++;
+        public void ReviewTogglePlay() => Toggles++;
+        public Task<bool> ReviewConfirmThrowAwayAsync(Window owner, string message) { Confirms++; return Task.FromResult(ConfirmAnswer); }
         public void ReviewPreview(CaptionTrack track) => Previews.Add(track);
         public Task<(CaptionTrack Track, string Message)> ReviewAskHowToSayAsync(CaptionTrack track, IReadOnlyList<int> lineIds, CancellationToken ct)
         {
@@ -162,7 +170,7 @@ public sealed class AiCaptionReviewTests
         Assert.Contains(host.Previews[^1].Lines!, l => l.Id == 1);
         Click(Btn(w, AiCaptionReviewWindow.AddLabel));
         Assert.Contains(host.Previews[^1].Lines!, l => l.SourceStartSec == 9 && l.Text == "New line");
-        Click(w.GetLogicalDescendants().OfType<Button>().First(b => (b.Content as string) == "Later ▶"));
+        Click(w.GetLogicalDescendants().OfType<Button>().First(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Move line 1 later"));
         Assert.Equal(2.5, host.Previews[^1].Lines!.Single(l => l.Id == 1).SourceStartSec, 3);
         var start = Boxes(w, "Start time of line").Last();
         start.Text = "0:10.0";

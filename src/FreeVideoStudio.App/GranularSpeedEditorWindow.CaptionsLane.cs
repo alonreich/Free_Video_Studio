@@ -10,6 +10,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using FreeVideoStudio.App.Controls;
 using FreeVideoStudio.App.Infrastructure;
 using FreeVideoStudio.App.Services;
@@ -75,7 +76,8 @@ public partial class GranularSpeedEditorWindow
         var canvas = _captionsCanvas;
         if (lanes == null || canvas == null) return;
 
-        bool hasCaptions = _edit.CaptionTrack?.Lines is { Count: > 0 };
+        var laneTrack = SpeakingTrack;
+        bool hasCaptions = laneTrack?.Lines is { Count: > 0 };
         lanes.LaneCVisible = hasCaptions;
 
         if (!hasCaptions)
@@ -90,13 +92,10 @@ public partial class GranularSpeedEditorWindow
         if (w <= 0) return;
 
         canvas.Children.Clear();
-        var lines = _edit.CaptionTrack!.Lines!;
+        var lines = CaptionReviewEdits.Lines(laneTrack);
 
-        var selectedBg = new SolidColorBrush(Color.FromArgb(120, 245, 158, 11));
-        var normalBg = new SolidColorBrush(Color.FromArgb(65, 217, 119, 6));
-        var selectedBorder = new SolidColorBrush(Color.Parse("#fef08a"));
-        var normalBorder = new SolidColorBrush(Color.Parse("#f59e0b"));
-        var textColor = new SolidColorBrush(Color.Parse("#fef3c7"));
+        var (normalBorder, selectedBorder, normalBg, selectedBg, textColor) = CaptionLaneBrushes();
+        int number = 0;
 
         foreach (var line in lines)
         {
@@ -109,6 +108,7 @@ public partial class GranularSpeedEditorWindow
 
             bool isSelected = _selectedCaptionLineId == line.Id;
             int lineId = line.Id;
+            int lineNumber = ++number;
             var currentLine = line;
 
             var border = new Border
@@ -121,19 +121,21 @@ public partial class GranularSpeedEditorWindow
                 BorderThickness = new Thickness(isSelected ? 2 : 1),
                 ClipToBounds = true,
                 Tag = line.Id,
+                Focusable = true,
                 [Canvas.LeftProperty] = x1,
                 [Canvas.TopProperty] = 3.0
             };
 
+            Avalonia.Automation.AutomationProperties.SetName(border, $"Caption line {lineNumber}, {TimelineLanesControl.FormatClock(line.SourceStartSec)} to {TimelineLanesControl.FormatClock(line.SourceEndSec)}: {line.Text}");
             ToolTip.SetTip(border,
-                $"Caption #{line.Id}: [{TimelineLanesControl.FormatClock(line.SourceStartSec)} - {TimelineLanesControl.FormatClock(line.SourceEndSec)}] \"{line.Text}\"\n" +
-                "• Drag left/right edges to adjust timing\n" +
-                "• Drag center to move in time\n" +
-                "• Double-click to edit text, regenerate with AI, or delete");
+                $"Line {lineNumber}: {TimelineLanesControl.FormatClock(line.SourceStartSec)} – {TimelineLanesControl.FormatClock(line.SourceEndSec)} \"{line.Text}\"\n" +
+                "• Drag an edge to change its length, drag the middle to move it\n" +
+                "• Double-click or Enter to edit; ← → move it 0.1 s (Shift: 0.5 s)\n" +
+                "• Right-click to rewrite it with AI or delete it");
 
             var grid = new Grid
             {
-                ColumnDefinitions = new ColumnDefinitions("6,*,6"),
+                ColumnDefinitions = new ColumnDefinitions(blockW >= 60 ? "12,*,12" : "10,*,10"),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 VerticalAlignment = VerticalAlignment.Stretch
             };
@@ -180,6 +182,7 @@ public partial class GranularSpeedEditorWindow
                 if (!e.GetCurrentPoint(canvas).Properties.IsLeftButtonPressed) return;
                 _selectedCaptionLineId = lineId;
                 RedrawCaptionsLane();
+                Focus();
                 var fresh = canvas.Children.OfType<Border>().FirstOrDefault(b => b.Tag is int id && id == lineId) ?? border;
                 BeginCaptionDrag(CaptionDragTarget.Move, lineId, currentLine, e.GetPosition(canvas), fresh, e.Pointer);
                 e.Handled = true;
@@ -250,6 +253,19 @@ public partial class GranularSpeedEditorWindow
 
         var (minStart, maxEnd) = CaptionTimeBounds();
 
+        try { UpdateCaptionDrag(dx, deltaSec, minStart, maxEnd, w); }
+        finally { ShowCaptionDragTime(); }
+    }
+
+    private void ShowCaptionDragTime()
+    {
+        if (_captionDragElement is not { } element) return;
+        var label = element.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault();
+        if (label != null) label.Text = $"{AiCaptionReviewWindow.ClockText(_captionDragCurrentStartSec)} – {AiCaptionReviewWindow.ClockText(_captionDragCurrentEndSec)}";
+    }
+
+    private void UpdateCaptionDrag(double dx, double deltaSec, double minStart, double maxEnd, double w)
+    {
         switch (_captionDragTarget)
         {
             case CaptionDragTarget.LeftEdge:
@@ -310,61 +326,102 @@ public partial class GranularSpeedEditorWindow
         _captionDragElement = null;
         pointer?.Capture(null);
 
-        if (_edit.CaptionTrack?.Lines == null) return;
-
-        var track = _edit.CaptionTrack;
+        if (SpeakingTrack is not { Lines: not null } track) return;
         var existingLine = track.Lines.FirstOrDefault(l => l.Id == lineId);
         if (existingLine == null) return;
 
         if (Math.Abs(existingLine.SourceStartSec - newStart) < 0.01 &&
             Math.Abs(existingLine.SourceEndSec - newEnd) < 0.01)
         {
+            RedrawCaptionsLane();
             return;
         }
 
         string actionDesc = target == CaptionDragTarget.Move ? "move caption line" : "adjust caption timing";
-        PushUndo(actionDesc);
-
-        var updatedLines = track.Lines.Select(l =>
+        var updatedLines = track.Lines.Select(l => l.Id != lineId ? l : l with
         {
-            if (l.Id != lineId) return l;
-            var distributedWords = CaptionTimeline.DistributeWords(l.Text, newStart, newEnd);
-            return l with
-            {
-                SourceStartSec = newStart,
-                SourceEndSec = newEnd,
-                Words = distributedWords
-            };
+            SourceStartSec = newStart,
+            SourceEndSec = newEnd,
+            Words = CaptionTimeline.DistributeWords(l.Text, newStart, newEnd)
         }).ToList();
+        ApplyCaptionEdit(track with { Lines = updatedLines }, lineId, actionDesc,
+            $"Caption timing updated: {TimelineLanesControl.FormatClock(newStart)} – {TimelineLanesControl.FormatClock(newEnd)}.");
+    }
 
-        _edit.CaptionTrack = track with { Lines = updatedLines };
-        SyncCaptionsPreviewSubtitles();
+    internal const string OverlapNotice = "This line overlaps another one. Move one of them so both can be read.";
+    internal const string FinishListFirstNotice = "Finish checking the captions first: KEEP or throw them away.";
+    internal const string WaitForAiNotice = "Wait until AI Captions has finished writing.";
+
+    internal static int CaptionNumber(CaptionTrack? track, int lineId)
+    {
+        var lines = CaptionReviewEdits.Lines(track);
+        for (int i = 0; i < lines.Count; i++)
+            if (lines[i].Id == lineId) return i + 1;
+        return 0;
+    }
+
+    private (IBrush Border, IBrush SelectedBorder, IBrush Background, IBrush SelectedBackground, IBrush Text) CaptionLaneBrushes()
+    {
+        var warning = ThemeResources.Brush(this, "AppWarningBrush", Brushes.Orange);
+        var accent = ThemeResources.Brush(this, "AppAccentBrush", Brushes.Gold);
+        var text = ThemeResources.Brush(this, "AppTextPrimaryBrush", Brushes.White);
+        Color c = warning is ISolidColorBrush solid ? solid.Color : Colors.Orange;
+        return (warning, accent, new SolidColorBrush(c, 0.28), new SolidColorBrush(c, 0.5), text);
+    }
+
+    private void ApplyCaptionEdit(CaptionTrack next, int lineId, string undoLabel, string message)
+    {
+        if (_isAiCommentaryPreviewing)
+        {
+            _aiCommentaryCandidateTrack = next;
+            MountPreviewCaptions(next);
+            WantNarrationPreview();
+            _captionReview?.ApplyFromHost(next, message);
+            RuntimeLog.Info("AiCommentary", $"{AiCaptionReviewWindow.EaseTag}: timeline edit '{undoLabel}' went into the captions being checked.");
+        }
+        else
+        {
+            PushUndo(undoLabel);
+            _edit.CaptionTrack = next.Lines is { Count: > 0 } ? next : null;
+            SyncCaptionsPreviewSubtitles();
+            UpdateAiCommentaryBtnVisualState();
+            ScheduleGranularRecoverySave();
+            WantNarrationPreview();
+        }
         RedrawCaptionsLane();
-        ScheduleGranularRecoverySave();
-        Notify($"Caption timing updated: {TimelineLanesControl.FormatClock(newStart)} - {TimelineLanesControl.FormatClock(newEnd)}.");
+        if (CaptionReviewEdits.Overlapping(next).Contains(lineId)) NotifyError(OverlapNotice);
+        else Notify(message);
+    }
+
+    private void MoveSelectedCaption(double deltaSec)
+    {
+        if (_selectedCaptionLineId is not { } id || SpeakingTrack is not { } track) return;
+        var (min, max) = CaptionTimeBounds();
+        var next = CaptionReviewEdits.Move(track, id, deltaSec, min, max);
+        if (next.Equals(track)) { Notify("That line cannot move any further."); return; }
+        var moved = CaptionReviewEdits.Lines(next).First(l => l.Id == id);
+        ApplyCaptionEdit(next, id, "move caption line",
+            $"Line {CaptionNumber(next, id)} moved to {TimelineLanesControl.FormatClock(moved.SourceStartSec)}.");
+    }
+
+    private bool HandleCaptionKey(int lineId, Key key, KeyModifiers mods)
+    {
+        if (mods is not (KeyModifiers.None or KeyModifiers.Shift)) return false;
+        if (key == Key.Enter && mods == KeyModifiers.None) { ShowEditCaptionDialogAsync(lineId).Forget(); return true; }
+        if (key is not (Key.Left or Key.Right)) return false;
+        double step = mods == KeyModifiers.Shift ? AiCaptionReviewWindow.NudgeSec : AiCaptionReviewWindow.FineStepSec;
+        MoveSelectedCaption(key == Key.Left ? -step : step);
+        return true;
     }
 
     public void DeleteCaptionLine(int lineId)
     {
-        if (_edit.CaptionTrack?.Lines == null) return;
-
-        var track = _edit.CaptionTrack;
-        var lineToDelete = track.Lines.FirstOrDefault(l => l.Id == lineId);
-        if (lineToDelete == null) return;
-
-        PushUndo("delete caption line");
-
-        var remainingLines = track.Lines.Where(l => l.Id != lineId).ToList();
-        _edit.CaptionTrack = remainingLines.Count > 0
-            ? track with { Lines = remainingLines }
-            : null;
-
+        if (SpeakingTrack is not { Lines: not null } track) return;
+        if (track.Lines.All(l => l.Id != lineId)) return;
+        int number = CaptionNumber(track, lineId);
         _selectedCaptionLineId = null;
-        SyncCaptionsPreviewSubtitles();
-        RedrawCaptionsLane();
-        UpdateAiCommentaryBtnVisualState();
-        ScheduleGranularRecoverySave();
-        Notify($"Caption line #{lineId} deleted. Ctrl+Z to undo.");
+        ApplyCaptionEdit(track with { Lines = track.Lines.Where(l => l.Id != lineId).ToList() }, lineId, "delete caption line",
+            $"Caption line {number} deleted. Ctrl+Z to undo.");
     }
 
     private (double MinSec, double MaxSec) CaptionTimeBounds()
@@ -378,12 +435,12 @@ public partial class GranularSpeedEditorWindow
 
     private async Task ShowEditCaptionDialogAsync(int lineId)
     {
-        if (_edit.CaptionTrack?.Lines == null) return;
-        var line = _edit.CaptionTrack.Lines.FirstOrDefault(l => l.Id == lineId);
+        if (SpeakingTrack is not { Lines: not null } track) return;
+        var line = track.Lines.FirstOrDefault(l => l.Id == lineId);
         if (line == null) return;
 
         var (minSec, maxSec) = CaptionTimeBounds();
-        var dialog = new EditCaptionDialogWindow(line, minSec, maxSec > minSec ? maxSec : null);
+        var dialog = new EditCaptionDialogWindow(line, minSec, maxSec > minSec ? maxSec : null, CaptionNumber(track, lineId), track.Speaks);
         await dialog.ShowDialog(this);
 
         if (dialog.Result == null) return;
@@ -407,35 +464,22 @@ public partial class GranularSpeedEditorWindow
 
     private void UpdateCaptionLine(int lineId, string newText, double newStart, double newEnd)
     {
-        if (_edit.CaptionTrack?.Lines == null) return;
-        var track = _edit.CaptionTrack;
-
-        PushUndo("edit caption line");
-
-        var updatedLines = track.Lines.Select(l =>
+        if (SpeakingTrack is not { Lines: not null } track) return;
+        var updatedLines = track.Lines.Select(l => l.Id != lineId ? l : l with
         {
-            if (l.Id != lineId) return l;
-            var distributedWords = CaptionTimeline.DistributeWords(newText, newStart, newEnd);
-            return l with
-            {
-                Text = newText,
-                SourceStartSec = newStart,
-                SourceEndSec = newEnd,
-                Words = distributedWords
-            };
+            Text = newText,
+            SourceStartSec = newStart,
+            SourceEndSec = newEnd,
+            Words = CaptionTimeline.DistributeWords(newText, newStart, newEnd)
         }).ToList();
-
-        _edit.CaptionTrack = track with { Lines = updatedLines };
-        SyncCaptionsPreviewSubtitles();
-        RedrawCaptionsLane();
-        ScheduleGranularRecoverySave();
-        Notify($"Caption #{lineId} saved. Ctrl+Z to undo.");
+        var next = track with { Lines = updatedLines };
+        ApplyCaptionEdit(next, lineId, "edit caption line", $"Caption line {CaptionNumber(next, lineId)} saved. Ctrl+Z to undo.");
     }
 
     private ContextMenu BuildCaptionContextMenu(int lineId, CaptionLine line)
     {
         var rewrite = new MenuItem { Header = "✨ Rewrite this line" };
-        ToolTip.SetTip(rewrite, "The AI writes a new line for this moment, in your last commentary style.");
+        ToolTip.SetTip(rewrite, "The AI writes a new line for this moment, in your last caption style.");
         rewrite.Click += async (_, _) => await RegenerateCaptionLineAsync(lineId, line.SourceStartSec, line.SourceEndSec);
         var edit = new MenuItem { Header = "✏ Edit…" };
         edit.Click += async (_, _) => await ShowEditCaptionDialogAsync(lineId);
@@ -456,13 +500,15 @@ public partial class GranularSpeedEditorWindow
     internal const string RewriteNoticeTag = "AIREWRITENOTICE_01";
 
     internal static string RewriteNotice(int lineId, AiVendor vendor)
-        => $"Rewriting line #{lineId} with {AiConnectWindowName(vendor)}…";
+        => $"Rewriting line {lineId} with {AiConnectWindowName(vendor)}…";
 
     private static string AiConnectWindowName(AiVendor vendor) => Controls.AiConnectWindow.CompanyName(vendor);
 
     private async Task RegenerateCaptionLineAsync(int lineId, double startSec, double endSec)
     {
-        if (_edit.CaptionTrack == null || _aiCommentaryRunning || _isAiCommentaryPreviewing) return;
+        if (_aiCommentaryRunning) { Notify(WaitForAiNotice); return; }
+        if (_isAiCommentaryPreviewing) { Notify(FinishListFirstNotice); return; }
+        if (_edit.CaptionTrack == null) return;
         var track = _edit.CaptionTrack;
         var settings = SettingsManager.Instance;
         var config = settings.GetUsageConfig(AiUsage.Commentary);
@@ -497,8 +543,8 @@ public partial class GranularSpeedEditorWindow
             }
             else
             {
-                await ErrorReporter.ShowAsync(this, "Cross-Clip Caption",
-                    "This caption spans across two merged clips. Shorten or adjust the caption timing so it lies within one clip to rewrite it.");
+                await ErrorReporter.ShowAsync(this, "Caption Crosses Two Clips",
+                    "This caption runs across two merged clips. Move or shorten it so it sits inside one clip, then rewrite it.");
                 return;
             }
         }
@@ -541,7 +587,7 @@ public partial class GranularSpeedEditorWindow
         _closeDuringCommentaryConfirmed = false;
         if (AiCommentaryBtnCtl is { } rewriteButton) rewriteButton.IsEnabled = false;
         if (AiCommentaryProgressOverlayCtl is { } rewriteOverlay) rewriteOverlay.IsVisible = true;
-        var rewriteProgress = new AiProgressTracker($"Rewriting line #{lineId}");
+        var rewriteProgress = new AiProgressTracker($"Rewriting line {CaptionNumber(track, lineId)}");
         var rewritePanel = this.FindNameScope()?.Find("AiCommentaryProgressPanel") as Controls.AiProgressPanel;
         rewritePanel?.Track(rewriteProgress);
         var statusProgress = new Progress<string>(msg =>
@@ -553,7 +599,7 @@ public partial class GranularSpeedEditorWindow
             RuntimeLog.Info("AiCommentary", msg);
         };
         RuntimeLog.Info("AiCommentary", $"Rewriting line #{lineId} via {AiVisionProviders.DisplayName(config.Vendor)} ({effectiveModel}) · {AiCostEstimator.FormatPreRunBanner(est, config.Vendor, effectiveModel)}");
-        Notify(RewriteNotice(lineId, config.Vendor));
+        Notify(RewriteNotice(CaptionNumber(track, lineId), config.Vendor));
 
         bool retryAfterFix = false;
         try
@@ -594,7 +640,7 @@ public partial class GranularSpeedEditorWindow
             }
             else
             {
-                Notify($"AI did not generate replacement text for this block. {summary}");
+                Notify($"The AI wrote no new words for this line. {summary}");
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -607,7 +653,7 @@ public partial class GranularSpeedEditorWindow
             if (AiAccountFix.Find(ex) is { } account)
                 retryAfterFix = await AiAccountFix.OfferAsync(this, account, AiUsage.Commentary);
             else
-                await ErrorReporter.ShowAsync(this, "Regeneration Failed", $"The caption line could not be rewritten. {FreeVideoStudio.App.Infrastructure.UserFacingError.Describe(ex)}\n\n{usage.SummaryWithEstimate(est)}", ex.ToString());
+                await ErrorReporter.ShowAsync(this, "Rewrite Failed", $"The caption line could not be rewritten. {FreeVideoStudio.App.Infrastructure.UserFacingError.Describe(ex)}\n\n{usage.SummaryWithEstimate(est)}", ex.ToString());
         }
         finally
         {

@@ -1003,6 +1003,12 @@ public partial class GranularSpeedEditorWindow : Window
             }
         }
 
+        if (_selectedCaptionLineId is { } captionId && HandleCaptionKey(captionId, e.Key, e.KeyModifiers))
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Avalonia.Input.Key.Delete || e.Key == Avalonia.Input.Key.Back)
         {
             if (_selectedCaptionLineId.HasValue)

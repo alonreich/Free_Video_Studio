@@ -53,7 +53,9 @@ public sealed class PreviewMixSignatureMemoTests
     public void CaptionEdits_ReplaceTheTrack_SoAReferenceMemoCanNeverGoStale()
     {
         string lane = Read("FreeVideoStudio.App", "GranularSpeedEditorWindow.CaptionsLane.cs");
-        Assert.Contains("_edit.CaptionTrack = track with { Lines = updatedLines };", lane);
+        Assert.Contains("ApplyCaptionEdit(track with { Lines = updatedLines }", lane);
+        Assert.Contains("_edit.CaptionTrack = next.Lines is { Count: > 0 } ? next : null;", lane);
+        Assert.DoesNotContain("_edit.CaptionTrack.Lines.Add", lane);
         Assert.True(typeof(CaptionTrack).GetProperty(nameof(CaptionTrack.Lines))!.PropertyType == typeof(System.Collections.Generic.IReadOnlyList<CaptionLine>));
     }
 

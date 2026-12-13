@@ -34,7 +34,7 @@ public sealed class AiCommentaryCloseTests
     public void TheApplyButtonSaysItKeepsThePreviewedCommentary()
     {
         string ai = Src("GranularSpeedEditorWindow.AiCommentary.cs");
-        Assert.Contains("\"APPLY (incl. commentary)\"", ai);
+        Assert.Contains("\"APPLY (with captions)\"", ai);
     }
 
     [Fact]

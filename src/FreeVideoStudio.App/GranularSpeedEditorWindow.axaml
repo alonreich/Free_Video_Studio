@@ -86,15 +86,15 @@
                                         <Border Width="8" Height="8" CornerRadius="4" Background="{DynamicResource AppSuccessBrush}" VerticalAlignment="Center"/>
                                         <TextBlock Text="AI CAPTIONS PREVIEW" Foreground="{DynamicResource AppAccentBrush}" FontWeight="Bold" FontSize="{DynamicResource AppFontSize12}"/>
                                     </StackPanel>
-                                    <TextBlock Text="Check each line first: press CHECK &amp; EDIT LINES to change, move, add or delete lines." Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize11}"/>
+                                    <TextBlock Text="Check each line first: press Check captions to change, move, add or delete lines." Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize11}"/>
                                     <TextBlock Name="AiCommentaryUsageText" IsVisible="False" Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="{DynamicResource AppFontSize11}" TextWrapping="Wrap" MaxWidth="560" Margin="0,4,0,0"/>
                                     <TextBlock Name="AiCommentaryAllowanceText" IsVisible="False" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize10}" TextWrapping="Wrap" MaxWidth="560"/>
                                 </StackPanel>
 
                                 <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                    <Button Name="AiCommentaryEditLinesBtn" Classes="Primary" Content="✏ CHECK &amp; EDIT LINES" MinWidth="150" MinHeight="36" Cursor="Hand" AutomationProperties.Name="Check and edit the caption lines" ToolTip.Tip="Opens a simple list of every caption line. Play, change the words, move, add or delete lines before you keep them."/>
-                                    <Button Name="AiCommentaryDiscardBtn" Classes="Danger" Content="DISCARD" MinWidth="90" MinHeight="36" Cursor="Hand" ToolTip.Tip="Throws these AI captions away. Your video stays as it was."/>
-                                    <Button Name="AiCommentaryAcceptBtn" Classes="Success" Content="APPLY CAPTIONS" MinWidth="130" MinHeight="36" Cursor="Hand" ToolTip.Tip="Keep these captions on the video."/>
+                                    <Button Name="AiCommentaryEditLinesBtn" Classes="Primary" Content="✏ Check captions" MinWidth="150" MinHeight="36" Cursor="Hand" AutomationProperties.Name="Check captions" ToolTip.Tip="Opens a simple list of every caption line. Play, change the words, move, add or delete lines before you keep them."/>
+                                    <Button Name="AiCommentaryDiscardBtn" Classes="Danger" Content="✖ Throw away" MinWidth="90" MinHeight="36" Cursor="Hand" ToolTip.Tip="Throws these AI captions away. Your video stays as it was."/>
+                                    <Button Name="AiCommentaryAcceptBtn" Classes="Success" Content="✔ KEEP" MinWidth="130" MinHeight="36" Cursor="Hand" ToolTip.Tip="Keep these captions on the video."/>
                                 </StackPanel>
                             </StackPanel>
                         </Border>
@@ -255,7 +255,7 @@
                                 HorizontalAlignment="Right" VerticalAlignment="Center">
                         <StackPanel Name="AiVoiceVolumePanel" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsVisible="False" Margin="0,0,8,0"
                                     Loaded="OnAiVoiceVolumeLoaded"
-                                    ToolTip.Tip="AI Voice volume against the game sound. What you hear here is exactly what the exported video gets. 100% is the voice as made, up to 300%.">
+                                    ToolTip.Tip="How loud the AI voice is in the preview and in the finished video. Default is 150%.">
                             <TextBlock Text="AI VOICE" VerticalAlignment="Center" FontWeight="Bold" FontSize="{DynamicResource AppFontSize11}" Foreground="{DynamicResource AppTextSecondaryBrush}"/>
                             <Slider Name="AiVoiceVolumeSlider" Minimum="0" Maximum="300" Width="120" VerticalAlignment="Center" SmallChange="5" LargeChange="25"
                                     AutomationProperties.Name="AI Voice volume, 0 to 300 percent"/>
