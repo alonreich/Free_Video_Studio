@@ -3185,7 +3185,7 @@ public partial class CropToolWindow : Window, System.ComponentModel.INotifyDataE
 
     private async Task<bool> SaveConfigAsync()
     {
-        if (_isSaving || _changingProfile) return false;
+        if (_isSaving || (_changingProfile && !_unsavedPromptOpen)) return false;
 
         string? targetProfile = _verifiedEditingProfile ?? _edit.ActiveProfile;
         if (string.IsNullOrWhiteSpace(targetProfile))

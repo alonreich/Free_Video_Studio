@@ -66,7 +66,7 @@ public partial class MainWindow
     }
 
     internal const string VoiceTimingNoticeTag = "VOTIMING_02";
-    internal const string VoiceTimingNotice = "Voice-over timing changed. The moved takes are marked for review. Ctrl+Z to undo.";
+    internal const string VoiceTimingNotice = "Voice over timing changed. The moved takes are marked for review. Ctrl+Z to undo.";
 
     private bool _voiceTimingPromptOpen;
     private async Task ResolveVoiceTimingChangeAsync()
@@ -154,7 +154,7 @@ public partial class MainWindow
     {
         await SettleVoiceTimingAsync();
         if (!VoiceNeedsTimingReview()) return true;
-        Controls.FloatingNotice.Warn(this, "Review voiceover timing before exporting. Open VOICE OVER · REVIEW and check the marked takes.");
+        Controls.FloatingNotice.Warn(this, "Review voice over timing before exporting. Open VOICE OVER · REVIEW and check the marked takes.");
         return false;
     }
 

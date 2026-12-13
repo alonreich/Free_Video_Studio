@@ -63,6 +63,11 @@ public partial class VideoMergerWindow
     {
         if (_clipIds.Apply(e, VideoQueue.Count))
             RuntimeLog.WarnThrottled("MERGER", "Clip id list re-synchronised with the queue.");
+        if (!_restoringSession && _thumbClipId != null && !HasCustomThumbnail)
+        {
+            _thumbClipId = null;
+            RuntimeLog.Info("MERGER", "The custom thumbnail's clip left the queue.");
+        }
         if (e.Action == NotifyCollectionChangedAction.Remove && !_restoringSession && !_applyingHistory)
             NoteClipsRemoved(e.OldItems?.Count ?? 1);
         if (VideoQueue.Count == 0) ClearPreviewSurface();
@@ -113,6 +118,11 @@ public partial class VideoMergerWindow
     private void CaptureEdlNow(bool flush)
     {
         if (_restoringSession) return;
+        if (_restoreDeferred)
+        {
+            if (VideoQueue.Count == 0) return;
+            _restoreDeferred = false;
+        }
         try
         {
             _clipIds.EnsureCount(VideoQueue.Count);
@@ -122,7 +132,7 @@ public partial class VideoMergerWindow
                 Ids = _clipIds.Ids.ToList(),
                 ScraperEnabled = _scraperEnabled,
                 BaseSpeed = _baseSpeed,
-                ThumbPath = _thumbPath,
+                ThumbClipId = _thumbClipId,
                 ThumbSourceSec = _thumbSourceSec,
                 Music = _musicIsStale ? null : MusicStateFromResult(_musicResult),
                 Captions = _captionTrack,
@@ -211,6 +221,24 @@ public partial class VideoMergerWindow
         }
     }
 
+    internal const string RestoreEscTag = "MERGERESTOREESC_01";
+
+    internal enum RestoreDecision { Continue, StartFresh, Later }
+
+    private bool _restoreDeferred;
+
+    internal static RestoreDecision RestoreDecisionFor(Controls.ConfirmDialogWindow.ConfirmDialogResult answer, int keptCount)
+    {
+        if (keptCount == 0)
+            return answer == Controls.ConfirmDialogWindow.ConfirmDialogResult.Yes ? RestoreDecision.StartFresh : RestoreDecision.Later;
+        return answer switch
+        {
+            Controls.ConfirmDialogWindow.ConfirmDialogResult.Yes => RestoreDecision.Continue,
+            Controls.ConfirmDialogWindow.ConfirmDialogResult.Alt => RestoreDecision.StartFresh,
+            _ => RestoreDecision.Later
+        };
+    }
+
     private async Task ApplyRestorePlanAsync(MergerRestorePlan plan, string origin)
     {
         var edl = plan.Edl;
@@ -222,10 +250,21 @@ public partial class VideoMergerWindow
             var dlg = new Controls.ConfirmDialogWindow();
             dlg.SetTitle(plan.Missing.Count > 0 ? "Some clips are missing" : "Some clips changed");
             dlg.SetMessage(MergerSession.DescribeRestoreProblems(plan.Missing, plan.Changed, edl.Clips.Count));
-            if (edl.Clips.Count > 0) dlg.SetButtonText("CONTINUE WITHOUT THEM", "START FRESH");
-            else dlg.SetButtonText("OK", "CLOSE");
+            if (edl.Clips.Count > 0)
+            {
+                dlg.SetButtonText("CONTINUE WITHOUT THEM", "DECIDE LATER", "START FRESH");
+                dlg.SetButtonClasses("Success", "Secondary", "Danger");
+            }
+            else dlg.ShowSingleButton("OK");
             await dlg.ShowDialog(this);
-            if (edl.Clips.Count == 0 || !dlg.Result)
+            var decision = RestoreDecisionFor(dlg.DialogResult, edl.Clips.Count);
+            if (decision == RestoreDecision.Later)
+            {
+                _restoreDeferred = true;
+                RuntimeLog.Info("MERGER", $"{RestoreEscTag}: the restore question was closed; the saved session is kept and asked again next time.");
+                return;
+            }
+            if (decision == RestoreDecision.StartFresh)
             {
                 MergerAutosave.Value.Clear();
                 Services.ToolNavigator.PublishMergeEdl(MergeEdl.Empty);
@@ -250,7 +289,7 @@ public partial class VideoMergerWindow
 
         string msg = $"Restored the {origin} merge: {edl.Clips.Count} clip(s)"
             + (edl.Music != null && _musicResult != null ? ", music" : "")
-            + (_thumbPath != null ? ", custom thumbnail" : "") + ".";
+            + (HasCustomThumbnail ? ", custom thumbnail" : "") + ".";
         RuntimeLog.Info("MERGER", msg + $" Missing: {plan.Missing.Count}, changed: {plan.Changed.Count}.");
         if (plan.Missing.Count > 0 || plan.Changed.Count > 0)
         {

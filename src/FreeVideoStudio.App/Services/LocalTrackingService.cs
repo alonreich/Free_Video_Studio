@@ -13,7 +13,7 @@ namespace FreeVideoStudio.App.Services;
 
 internal static class LocalTrackingService
 {
-    public const string NeedsPcAiMessage = "Following a target on this PC needs the free PC AI and a dedicated graphics card. Download the PC AI in Settings › AI, or pick Cloud AI Model.";
+    public const string NeedsPcAiMessage = "Following a target on this PC needs the free PC AI and a dedicated graphics card. Download the PC AI in Settings › AI, or pick Online AI.";
 
     public const string QuickPicturesTag = "AILOCALQUICK_01";
 

@@ -124,6 +124,7 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
   UxAudit5Tests.cs                           04 UI-SAFEGUARDS | 04 UI-GRANULAR (NOTICESOLID_01, NOTICEKINDS_01, ZOOMSTYLEPREVIEW_01, ZOOMGLIDEWARN_01)
   UnneededPromptTests.cs                     04 UI-SAFEGUARDS | 06 PROJ-CLOSEGUARD (EDITDIRECT_01, EXPORTMATCH_01, VOTIMING_02, MUSICOPENSTATE_01, CROPFINISH_01, SETCANCEL_01, FINISHNOASK_01)
   UxAudit6Tests.cs                           04 UI-SAFEGUARDS (SPEEDCLOSEASK_01, FINISHWORDS_01, FINISHWARN_01, ERRNEXT_01, EXPORTMENU_01, SETCOPY_03, HUDHINTWRAP_01, CROPZOOMNAMES_01, GRAPHTOKENS_01)
+  UxAudit7Tests.cs                           04 UI-SAFEGUARDS (UXAUDIT_07, MERGERESTOREESC_01, AIUNREACHONE_01, SHORTCUTTIP_01)
   SettingsAudit7Tests.cs                     04 UI-SETTINGS-ABOUT (SETCOPY_04)
   AiFrameSequenceExtractor.cs                10 SYS-AISETTINGS
   CommentaryService.cs                       10 SYS-AISETTINGS | 10 SYS-AIEDITORIAL (Finish, EditorialContextFor, TryParseCandidates) | 10 SYS-AICOMMREUSE (StoryFactKey, StoryStillAsync, PartMediaAsync, PrefetchPartAsync)
@@ -2115,6 +2116,9 @@ UNSAVEDPROJ_01                               06 PROJ-CLOSEGUARD | 04 UI-SAFEGUAR
 PROJECTLABEL_01                              06 PROJ-CLOSEGUARD
 EXPORTCLOSE_01                               04 UI-SAFEGUARDS   [StopExportDecisionSeam]
 SPEEDCLOSEASK_01                             04 UI-SAFEGUARDS   [DiscardOnCloseDecisionSeam]
+MERGERESTOREESC_01                           04 UI-SAFEGUARDS   [VideoMergerWindow.RestoreDecisionFor]
+AIUNREACHONE_01                              04 UI-SAFEGUARDS   [GranularSpeedEditorWindow.OnlineAiUnreachableMessage]
+SHORTCUTTIP_01                               04 UI-SAFEGUARDS   [MainWindow.WithShortcut]
 DIALOGTIP_01                                 04 UI-SAFEGUARDS   [ConfirmDialogWindow.SetButtonText]
 CROPSAVEERR_01                               04 UI-SAFEGUARDS   [CropToolWindow.DescribeSaveFailure]
 SEGROWTHEME_01                               04 UI-THEME        [GranularSpeedEditorWindow.PaintToken]

@@ -225,11 +225,9 @@ public partial class VideoMergerWindow
                 else return;
             }
         }
-        if (_thumbPath != null && !queue.Any(p => SameVideoPath(p, _thumbPath))) _thumbPath = null;
-
         _timelineVersion++;
 
-        ApplyTimeline(MergedTimeline.Build(sources, _scraperEnabled, _thumbPath != null), introTags);
+        ApplyTimeline(MergedTimeline.Build(sources, _scraperEnabled, HasCustomThumbnail), introTags);
         RefreshLanes();
         RedrawTimelineSelection();
     }

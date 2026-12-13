@@ -46,6 +46,7 @@ QA audit runner:      .\tests\run-qa-tests.cmd (+ run-qa-tests.ps1, QAAUDIT_04) 
                       .\logs\<TestFile>.log; its TRX and scratch in .\logs\<TestFile>\ (replaced each run).
                       Files: Core QaPersistenceChaosTests.cs, App QaEditorStateTests.cs, QaKnownDefect* attributes.
                       -NoRestore uses existing packages. -EditingWorkflows adds editor, settings, AI and A/V scenario files.
+                      -Resilience adds project, recovery, import, export, device, shutdown and accessibility tests. See tests/QA.md.
 Desktop preview:      .\tests\DesktopPreviewSmoke (real WGL/D3D pixels, seek/resize/detach/shutdown;
                       --speed-editor verifies paused and playing pixels with the main preview open, then verifies return to main playback;
                       --merger runs the actual VideoMergerWindow across three clips added during playback;
@@ -172,6 +173,7 @@ UI/UX audit tests:    tests\FreeVideoStudio.App.Tests\UxAuditTests.cs (04 EXPORT
                       UxAudit4Tests.cs (04 UI audit 4: UIWORDS_03, ERRDETAILS_01, MERGERCLEARUNDO_01, TOOLSWITCHNOASK_01, OPENKEYS_01, SETAITOP_01),
                       UxAudit5Tests.cs (04 NOTICESOLID_01, NOTICEKINDS_01, ZOOMSTYLEPREVIEW_01, ZOOMGLIDEWARN_01),
                       UxAudit6Tests.cs (04 UI audit 6: SPEEDCLOSEASK_01, FINISHWORDS_01, FINISHWARN_01, ERRNEXT_01, EXPORTMENU_01, GRAPHTOKENS_01),
+                      UxAudit7Tests.cs (04 UI audit 7: MERGERESTOREESC_01, AIUNREACHONE_01, SHORTCUTTIP_01),
                       SettingsAudit7Tests.cs (04 Settings audit 7: SETCOPY_04).
                       tests\FreeVideoStudio.App.Tests\UiAuditFixTests.cs (04 THEMETOKENS_01, FONTTOKENS_01, CAPTIONEDIT_01, ERRPLAIN_01; 02 VOFAST_01).
                       Plain-English errors: src\FreeVideoStudio.App\Infrastructure\UserFacingError.cs (04 UI-SAFEGUARDS).

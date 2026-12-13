@@ -226,7 +226,7 @@ public static class ProjectSerializer
             return null;
         }
 
-        int schema = ReadInt(root, KeySchema, 1);
+        long schema = ReadLong(root, KeySchema, 1);
         if (schema > ProjectDocument.SchemaVersion)
         {
             error =

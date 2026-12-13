@@ -125,7 +125,7 @@ public partial class MainWindow
                     return;
                 }
             }
-            await SettingsManager.UpdateOrReportAsync(s => s.AiEliminationTrackerEnabled = turnOn, "The Kill Tracker switch");
+            await SettingsManager.UpdateOrReportAsync(s => s.AiEliminationTrackerEnabled = turnOn, "The AI Kill Tracker switch");
             RuntimeLog.Info("AIElimination", $"{KillQuickToggleTag}: quick switch set Mark my kills to {(turnOn ? "on" : "off")}.");
             if (turnOn)
                 Controls.FloatingNotice.Success(this, "AI Kill Tracker is on. Open a video and your kills get a red ✕ on the timeline.");

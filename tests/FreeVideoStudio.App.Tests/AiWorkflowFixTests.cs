@@ -138,8 +138,8 @@ public sealed class AiWorkflowFixTests
         Assert.Equal(5, hybridRadios.Count);
         Assert.Empty(hybrid.GetLogicalDescendants().OfType<TextBox>());
         Assert.DoesNotContain(hybridRadios, r => (r.GetValue(Avalonia.Automation.AutomationProperties.NameProperty) ?? "").Contains("Draw a box"));
-        Assert.Contains(hybridRadios, r => (r.GetValue(Avalonia.Automation.AutomationProperties.NameProperty) ?? "").Contains("Cloud AI Model"));
-        Assert.Contains(hybridRadios, r => (r.GetValue(Avalonia.Automation.AutomationProperties.NameProperty) ?? "").Contains("Local AI Model (100% Free)"));
+        Assert.Contains(hybridRadios, r => (r.GetValue(Avalonia.Automation.AutomationProperties.NameProperty) ?? "").Contains(AiZoomStartWindow.CloudTrackerHeading));
+        Assert.Contains(hybridRadios, r => (r.GetValue(Avalonia.Automation.AutomationProperties.NameProperty) ?? "").Contains(AiZoomStartWindow.LocalSelectHeading));
         Assert.Contains(hybridRadios, r => (r.GetValue(Avalonia.Automation.AutomationProperties.NameProperty) ?? "").Contains("Re-aim"));
         Assert.Contains(hybridRadios, r => (r.GetValue(Avalonia.Automation.AutomationProperties.NameProperty) ?? "").Contains("Follow my zoom box"));
         Assert.Contains(hybridRadios, r => (r.GetValue(Avalonia.Automation.AutomationProperties.NameProperty) ?? "").Contains("Zoom all 3 blocks"));
@@ -152,7 +152,7 @@ public sealed class AiWorkflowFixTests
         Assert.Empty(local.GetLogicalDescendants().OfType<TextBox>());
         var localRadios = local.GetLogicalDescendants().OfType<RadioButton>().ToList();
         Assert.Single(localRadios);
-        Assert.DoesNotContain(localRadios, r => (r.GetValue(Avalonia.Automation.AutomationProperties.NameProperty) ?? "").Contains("Cloud AI Model"));
+        Assert.DoesNotContain(localRadios, r => (r.GetValue(Avalonia.Automation.AutomationProperties.NameProperty) ?? "").Contains(AiZoomStartWindow.CloudTrackerHeading));
     }
 
     [AvaloniaFact]

@@ -20,11 +20,20 @@ public partial class VideoMergerWindow
     private bool _scraperEnabled = Infrastructure.SettingsManager.Instance.MergerThumbnailScraper;
     private bool _suppressScraperToggle;
 
-    private string? _thumbPath;
+    private Guid? _thumbClipId;
     private double _thumbSourceSec;
 
     private MergedTimeline? _musicTimeline;
 
+    private int ThumbnailClipIndex => _thumbClipId is Guid id ? _clipIds.IndexOf(id) : -1;
+    private string? _thumbPath
+    {
+        get
+        {
+            int index = ThumbnailClipIndex;
+            return index >= 0 && index < VideoQueue.Count ? VideoQueue[index] : null;
+        }
+    }
     private bool HasCustomThumbnail => _thumbPath != null;
 
     private void InitializeScraper()
@@ -117,15 +126,8 @@ public partial class VideoMergerWindow
 
         if (version != _timelineVersion) return;
 
-        int thumbIndex = _thumbPath == null ? -1 : queue.FindIndex(p => SameVideoPath(p, _thumbPath));
-        if (_thumbPath != null && thumbIndex < 0)
-        {
-            RuntimeLog.Info("MERGER", "The custom thumbnail's clip left the queue; clip 1's own intro is used again.");
-            _thumbPath = null;
-        }
-
         var sources = infos.Select(i => new MergeClipSource(i.Path, i.DurationSec, i.IntroSec)).ToList();
-        var built = MergedTimeline.Build(sources, _scraperEnabled, _thumbPath != null);
+        var built = MergedTimeline.Build(sources, _scraperEnabled, HasCustomThumbnail);
         ApplyTimeline(built, infos.Select(i => i.IntroSec).ToList());
 
         if (infos.Any(i => !i.Ok))
@@ -148,10 +150,11 @@ public partial class VideoMergerWindow
         _playClip = _playPath == null ? -1 : built.Clips.ToList().FindIndex(c => SameVideoPath(c.Path, _playPath));
         if (_playClip < 0) _playPath = null;
 
-        if (_thumbPath != null)
+        int thumbIndex = ThumbnailClipIndex;
+        if (thumbIndex >= 0 && thumbIndex < built.Clips.Count)
         {
-            var c = built.Clips.FirstOrDefault(x => SameVideoPath(x.Path, _thumbPath));
-            if (c.Path != null) _thumbSourceSec = Math.Clamp(_thumbSourceSec, c.ContentStartSec, c.ContentEndSec);
+            var c = built.Clips[thumbIndex];
+            _thumbSourceSec = Math.Clamp(_thumbSourceSec, c.ContentStartSec, c.ContentEndSec);
         }
 
         if (_musicResult != null && _musicTimeline != null && !_musicIsStale && built.SameQueue(_musicTimeline)
@@ -244,24 +247,19 @@ public partial class VideoMergerWindow
 
         worker.ClipIntroSkipSec = _timeline.Clips.Select(c => c.RemovedIntroSec > 0 ? c.ContentStartSec : 0).ToList();
         worker.ClipIntroTagSec = new List<double>(_timelineIntroTags);
-        if (_thumbPath != null)
+        int idx = ThumbnailClipIndex;
+        if (idx >= 0)
         {
-            int idx = _timeline.Clips.ToList().FindIndex(c => SameVideoPath(c.Path, _thumbPath));
-            if (idx >= 0)
-            {
-                worker.ThumbnailClipIndex = idx;
-                worker.ThumbnailSourceSec = _thumbSourceSec;
-            }
+            worker.ThumbnailClipIndex = idx;
+            worker.ThumbnailSourceSec = _thumbSourceSec;
         }
         RuntimeLog.Info("MERGER", $"Export uses the merged timeline: {worker.ClipIntroSkipSec.Count(x => x > 0)} intro(s) cut, custom thumbnail clip {worker.ThumbnailClipIndex + 1}.");
     }
 
     private double? ThumbnailMergedSec()
     {
-        if (_thumbPath == null || !TimelineMatchesQueue()) return null;
-        for (int i = 0; i < _timeline.Clips.Count; i++)
-            if (SameVideoPath(_timeline.Clips[i].Path, _thumbPath)) return _timeline.ToMerged(i, _thumbSourceSec);
-        return null;
+        int index = ThumbnailClipIndex;
+        return index >= 0 && TimelineMatchesQueue() ? _timeline.ToMerged(index, _thumbSourceSec) : null;
     }
 
     private bool IsPlayheadOnThumbnail()
@@ -273,7 +271,7 @@ public partial class VideoMergerWindow
         TakeManualControl();
         if (IsPlayheadOnThumbnail())
         {
-            _thumbPath = null;
+            _thumbClipId = null;
             RuntimeLog.Info("MERGER", "Custom thumbnail removed; clip 1 keeps its own intro.");
             Controls.FloatingNotice.Show(this, "Thumbnail removed. Clip 1's own cover picture is used.", Controls.NoticeKind.Info);
             ScheduleTimelineRebuild();
@@ -285,9 +283,9 @@ public partial class VideoMergerWindow
     private void SetThumbnailAtMerged(double mergedSec, bool announce)
     {
         var (idx, src) = _timeline.Locate(mergedSec);
-        if (idx < 0) return;
-        bool wasSet = _thumbPath != null;
-        _thumbPath = _timeline.Clips[idx].Path;
+        if (idx < 0 || !TimelineMatchesQueue()) return;
+        bool wasSet = HasCustomThumbnail;
+        _thumbClipId = CurrentClipIds()[idx];
         _thumbSourceSec = src;
         if (announce)
         {

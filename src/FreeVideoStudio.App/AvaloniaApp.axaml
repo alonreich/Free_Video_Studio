@@ -193,8 +193,8 @@
                 </LinearGradientBrush>
                 <LinearGradientBrush x:Key="AppVoiceOverButtonHoverGradient" StartPoint="0%,0%" EndPoint="0%,100%">
                     <GradientStop Offset="0.0" Color="#67e8f9"/>
-                    <GradientStop Offset="0.18" Color="#06b6d4"/>
-                    <GradientStop Offset="1.0" Color="#0e7490"/>
+                    <GradientStop Offset="0.18" Color="#0a7288"/>
+                    <GradientStop Offset="1.0" Color="#0b6a80"/>
                 </LinearGradientBrush>
                 <SolidColorBrush x:Key="AppHelpBorderBrush" Color="#075985" />
                 <LinearGradientBrush x:Key="AppHelpButtonGradient" StartPoint="0%,0%" EndPoint="0%,100%">

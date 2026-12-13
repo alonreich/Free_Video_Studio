@@ -417,7 +417,7 @@ public static class MemeCatalog
         catch (Exception ex)
         {
             RuntimeLog.Fail(logTag, $"Cloud sync failed: {ex.Message}");
-            return (downloaded, $"The download could not be completed: {ex.Message}");
+            return (downloaded, $"The download could not be completed. {Infrastructure.UserFacingError.Describe(ex)}");
         }
     }
 

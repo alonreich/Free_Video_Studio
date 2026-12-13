@@ -295,9 +295,9 @@ public partial class VoiceOverWindow
         {
             SetClass(_micRecordButton, "recording", ind.IsLive);
             SetClass(_micRecordButton, "pulse", pulse);
-            string tip = ind.MicShowsStop ? "Stop recording and save the take (V)" : "Start recording a voiceover take (V)";
+            string tip = ind.MicShowsStop ? "Stop recording and save the take (V)" : "Start recording a voice over take (V)";
             ToolTip.SetTip(_micRecordButton, _capture.HasInputDevice || ind.MicShowsStop ? tip : "No microphone input device detected");
-            Avalonia.Automation.AutomationProperties.SetName(_micRecordButton, ind.MicShowsStop ? "Stop voiceover recording" : "Start voiceover recording");
+            Avalonia.Automation.AutomationProperties.SetName(_micRecordButton, ind.MicShowsStop ? "Stop voice over recording" : "Start voice over recording");
         }
         if (_micIcon != null) _micIcon.IsVisible = !ind.MicShowsStop;
         if (_micStopIcon != null) _micStopIcon.IsVisible = ind.MicShowsStop;

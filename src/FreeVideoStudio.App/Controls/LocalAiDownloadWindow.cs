@@ -145,12 +145,12 @@ public sealed class LocalAiDownloadWindow : Window
         if (AiSetup.PcTrackingReady) return true;
         if (!AiSetup.HasSuitableGpu)
         {
-            await ErrorReporter.ShowAsync(owner, "Free PC AI", LocalAiGpu.NoGpuReason + " Pick Cloud AI Model instead.");
+            await ErrorReporter.ShowAsync(owner, "Free PC AI", LocalAiGpu.NoGpuReason + " Pick Online AI instead.");
             return false;
         }
         if (!LocalAiPackManifest.IsPublished)
         {
-            await ErrorReporter.ShowAsync(owner, "Free PC AI", "The free PC AI is not available for download yet. Pick Cloud AI Model instead.");
+            await ErrorReporter.ShowAsync(owner, "Free PC AI", "The free PC AI is not available for download yet. Pick Online AI instead.");
             return false;
         }
         var dlg = new LocalAiDownloadWindow();

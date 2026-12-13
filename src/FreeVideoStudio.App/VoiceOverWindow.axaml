@@ -4,7 +4,7 @@
         xmlns:controls="clr-namespace:FreeVideoStudio.App.Controls"
         xmlns:vm="clr-namespace:FreeVideoStudio.App.ViewModels"
         x:Class="FreeVideoStudio.App.VoiceOverWindow"
-        Title="Microphone Voice-Over Studio"
+        Title="Voice Over Studio"
 
         Background="{DynamicResource AppSurfaceBrush}"
         MinWidth="980" MinHeight="640"
@@ -73,7 +73,7 @@
                                                        AutomationProperties.Name="Recording state and captured audio time"/>
                                         </StackPanel>
 
-                                        <Button Grid.Column="1" Name="MicRecordButton" Classes="Danger" MinWidth="70" MinHeight="50" Margin="0,0,10,0" ToolTip.Tip="Start or stop voiceover recording (V)" AutomationProperties.Name="Start or stop voiceover recording" IsEnabled="False">
+                                        <Button Grid.Column="1" Name="MicRecordButton" Classes="Danger" MinWidth="70" MinHeight="50" Margin="0,0,10,0" ToolTip.Tip="Start or stop voice over recording (V)" AutomationProperties.Name="Start or stop voice over recording" IsEnabled="False">
                                             <Panel Width="{DynamicResource AppFontSize16}" Height="{DynamicResource AppFontSize16}">
                                                 <Path Name="MicIcon" Fill="{DynamicResource AppOnAccentTextBrush}" Stretch="Uniform" Data="M12,14c1.66,0,3-1.34,3-3V5c0-1.66-1.34-3-3-3S9,3.34,9,5v6C9,12.66,10.34,14,12,14z M17,11c0,2.76-2.24,5-5,5s-5-2.24-5-5H5c0,3.53,2.61,6.43,6,6.92V21h2v-3.08c3.39-0.49,6-3.39,6-6.92H17z" />
                                                 <Path Name="MicStopIcon" Fill="{DynamicResource AppOnAccentTextBrush}" Stretch="Uniform" IsVisible="False" Data="M6,6 H18 V18 H6 Z" />
@@ -83,7 +83,7 @@
                                         <Button Grid.Column="2" Name="RecordPauseButton" Classes="Secondary"
                                                 MinWidth="70" MinHeight="50" Margin="0,0,10,0"
                                                 IsVisible="False"
-                                                AutomationProperties.Name="Pause or resume the voiceover recording"
+                                                AutomationProperties.Name="Pause or resume the voice over recording"
                                                 ToolTip.Tip="Stop recording and pause the video. You can resume and keep going. (Spacebar)">
                                             <Panel Width="{DynamicResource AppFontSize16}" Height="{DynamicResource AppFontSize16}">
                                                 <Path Name="RecordPauseIcon" Data="{DynamicResource AppPauseIconGeometry}" Fill="{DynamicResource AppOnAccentTextBrush}" Stretch="Uniform" IsVisible="True" />
@@ -121,9 +121,9 @@
                                                 <TextBlock Name="VoTimeRemaining" Grid.Column="2" Text="-00:00:00" Margin="0,0,8,0" VerticalAlignment="Center" MinWidth="64" TextAlignment="Right" FontSize="{DynamicResource AppFontSize10}" Foreground="{DynamicResource AppOnOverlayTextBrush}" ToolTip.Tip="Time left until the end of the trimmed clip"/>
                                             </Grid>
 
-                                            <Canvas Name="TimelineRulerCanvas" Classes="TimelineSeekSurfacePanel" Grid.Row="1" Height="34" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ClipToBounds="False" Cursor="Hand" Focusable="True" KeyboardNavigation.IsTabStop="True" ToolTip.Tip="Click or drag to seek inside the trimmed voiceover range" AutomationProperties.Name="Voiceover timeline ruler" />
+                                            <Canvas Name="TimelineRulerCanvas" Classes="TimelineSeekSurfacePanel" Grid.Row="1" Height="34" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ClipToBounds="False" Cursor="Hand" Focusable="True" KeyboardNavigation.IsTabStop="True" ToolTip.Tip="Click or drag to seek inside the trimmed voice over range" AutomationProperties.Name="Voice over timeline ruler" />
 
-                                            <Grid Name="ThumbnailLaneGrid" Classes="TimelineSeekSurfaceSurface" Grid.Row="2" Height="60" Cursor="Hand" Focusable="True" KeyboardNavigation.IsTabStop="True" ToolTip.Tip="Click or drag to seek by frame preview. Recorded takes appear here in red — click one to select it." AutomationProperties.Name="Voiceover thumbnail seek lane">
+                                            <Grid Name="ThumbnailLaneGrid" Classes="TimelineSeekSurfaceSurface" Grid.Row="2" Height="60" Cursor="Hand" Focusable="True" KeyboardNavigation.IsTabStop="True" ToolTip.Tip="Click or drag to seek by frame preview. Recorded takes appear here in red — click one to select it." AutomationProperties.Name="Voice over thumbnail seek lane">
                                                 <Image Name="ThumbnailLaneImage" Stretch="Fill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                                                 <Border Name="ThumbLoadingOverlay" Background="{DynamicResource AppOverlayBrush}" IsHitTestVisible="False" IsVisible="False">
                                                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="5">
@@ -137,7 +137,7 @@
                                                 <Border Name="ThumbPlayheadLine" Width="2" Background="{DynamicResource AppDangerBrush}" HorizontalAlignment="Left" VerticalAlignment="Stretch" IsHitTestVisible="False"/>
                                             </Grid>
 
-                                            <Grid Name="WaveformLaneGrid" Classes="TimelineSeekSurfaceSurface" Grid.Row="3" Height="60" Cursor="Hand" Focusable="True" KeyboardNavigation.IsTabStop="True" ToolTip.Tip="Click or drag to seek by the game's audio waveform" AutomationProperties.Name="Voiceover waveform seek lane">
+                                            <Grid Name="WaveformLaneGrid" Classes="TimelineSeekSurfaceSurface" Grid.Row="3" Height="60" Cursor="Hand" Focusable="True" KeyboardNavigation.IsTabStop="True" ToolTip.Tip="Click or drag to seek by the game's audio waveform" AutomationProperties.Name="Voice over waveform seek lane">
                                                 <Image Name="WaveformLaneImage" Stretch="Fill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                                                 <Border Name="WaveformLoadingOverlay" Background="{DynamicResource AppOverlayBrush}" IsHitTestVisible="False" IsVisible="False">
                                                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="5">
@@ -159,7 +159,7 @@
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel Orientation="Vertical" Spacing="15">
                                 <TextBlock Text="MICROPHONE" FontSize="{DynamicResource AppFontSize11}" FontWeight="Bold" Foreground="{DynamicResource AppTextMutedBrush}" />
-                                <ComboBox Name="MicDeviceComboBox" MinWidth="220" HorizontalAlignment="Stretch" PlaceholderText="No microphone found" ToolTip.Tip="Choose which microphone records the voiceover" />
+                                <ComboBox Name="MicDeviceComboBox" MinWidth="220" HorizontalAlignment="Stretch" PlaceholderText="No microphone found" ToolTip.Tip="Choose which microphone records the voice over" />
                                 <Border DataContext="{Binding $parent[local:VoiceOverWindow].VoiceVolume}" x:DataType="vm:VoiceOverGainViewModel" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10">
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                                         <StackPanel Spacing="6" VerticalAlignment="Center">
@@ -220,7 +220,7 @@
                                 <Button Name="RecoverFailedTakesButton" Classes="Secondary" Content="RESTORE" MinWidth="110" IsVisible="False" ToolTip.Tip="Restore unsaved voice recording into session" />
                                 <Button Name="DiscardFailedTakesButton" Classes="Danger" Content="DELETE" MinWidth="110" IsVisible="False" ToolTip.Tip="Delete unsaved voice recording" />
                                 <Button Name="VoiceOverHelpButton" Classes="Secondary" Content="?" MinWidth="{DynamicResource AppSpeedPresetMinWidth}" MinHeight="{DynamicResource AppButtonMinHeight}" Padding="0" FontWeight="Bold" AutomationProperties.Name="Show me around the voice over recorder" ToolTip.Tip="New here? Play the short walkthrough that points out what everything on this screen does."/>
-                                <Button Name="CancelButton" Classes="Secondary" Content="CANCEL" MinWidth="100" IsCancel="True" ToolTip.Tip="Close without applying this voiceover session"/>
+                                <Button Name="CancelButton" Classes="Secondary" Content="CANCEL" MinWidth="100" IsCancel="True" ToolTip.Tip="Close without applying this voice over session"/>
                                 <Button Name="ApplyButton" Classes="Success" Content="APPLY" MinWidth="140" IsEnabled="False" ToolTip.Tip="Record a take before applying"/>
                             </StackPanel>
                         </Grid>

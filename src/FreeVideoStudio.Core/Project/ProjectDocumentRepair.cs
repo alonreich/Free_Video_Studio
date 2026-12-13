@@ -11,6 +11,12 @@ public static class ProjectDocumentRepair
     {
         ArgumentNullException.ThrowIfNull(document);
         var repairs = new List<string>();
+        var source = document.Source;
+        if (!double.IsFinite(source.Fps))
+        {
+            source = source with { Fps = 0 };
+            repairs.Add("The saved video frame rate was invalid and has been reset.");
+        }
 
         double baseSpeed = PlaybackSpeed.Clamp(document.BaseSpeed);
         if (!SameValue(baseSpeed, document.BaseSpeed))
@@ -60,6 +66,7 @@ public static class ProjectDocumentRepair
         if (repairs.Count == 0) return document;
         return document with
         {
+            Source = source,
             BaseSpeed = baseSpeed,
             Segments = segments,
             Cuts = cuts,

@@ -138,7 +138,7 @@ public partial class SettingsWindow : Window
                 var dlg = new ConfirmDialogWindow();
                 dlg.SetTitle("Save your changes?");
                 dlg.SetMessage("You changed some settings.\n\nSave them, keep editing, or throw the changes away?");
-                dlg.SetButtonText("Save", "Keep editing", "Discard");
+                dlg.SetButtonText("Save changes", "Back to editing", "Discard changes");
                 dlg.SetButtonClasses("Success", "Secondary", "Danger");
                 await dlg.ShowDialog(this);
                 answer = dlg.DialogResult;

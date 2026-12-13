@@ -351,7 +351,7 @@ public partial class VideoMergerWindow
         EndHistoryGesture();
         MainWindow.SetTimelineCameraHover(marker, false);
         InvalidateMergedTimelineDrawing();
-        RuntimeLog.Info("MERGER", $"Custom thumbnail moved to {_thumbSourceSec:F3}s of {System.IO.Path.GetFileName(_thumbPath ?? "")}.");
+        RuntimeLog.Info("MERGER", $"Custom thumbnail moved to {_thumbSourceSec:F3}s of clip {ThumbnailClipIndex + 1} ({System.IO.Path.GetFileName(_thumbPath)}).");
     }
 
     private void UpdateMergerThumbnailButton()

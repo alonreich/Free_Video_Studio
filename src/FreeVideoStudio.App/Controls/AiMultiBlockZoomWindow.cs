@@ -144,8 +144,8 @@ public sealed class AiMultiBlockZoomWindow : Window
             _localFreeCheck = new CheckBox
             {
                 Content = neuralPackReady
-                    ? "Use the Local AI Model (100% Free, nothing is sent online)"
-                    : $"Use the Local AI Model (100% Free, one-time download{(AiSetup.PackSizeText().Length > 0 ? ", " + AiSetup.PackSizeText() : string.Empty)})",
+                    ? "Use the PC AI (free, nothing is sent online)"
+                    : $"Use the PC AI (free, one-time download{(AiSetup.PackSizeText().Length > 0 ? ", " + AiSetup.PackSizeText() : string.Empty)})",
                 IsChecked = false,
             };
             _localFreeCheck.IsCheckedChanged += (_, _) => UpdateSummary();

@@ -289,13 +289,8 @@ public partial class MainWindow
             $"High segment count before export: {segmentCount} segment(s) -> ~{estimatedChunks} chunks. Asking the user to confirm.");
 
         var dlg = new FreeVideoStudio.App.Controls.ConfirmDialogWindow();
-        dlg.SetTitle("A lot of speed segments");
-        dlg.SetMessage(
-            $"This edit has {segmentCount} speed/freeze segments." + Environment.NewLine + Environment.NewLine +
-            "Each one becomes its own parallel stream inside the encoder, and the encoder holds " +
-            "frames in memory for every stream it has not reached yet. With this many segments the " +
-            "export can use a large amount of RAM and may be slow." + Environment.NewLine + Environment.NewLine +
-            "Export anyway?");
+        dlg.SetTitle("Many speed changes");
+        dlg.SetMessage(HighSegmentExportMessage(segmentCount));
         dlg.SetButtonText("EXPORT ANYWAY", "GO BACK");
         await dlg.ShowDialog(this);
 
@@ -308,6 +303,9 @@ public partial class MainWindow
         return dlg.Result;
     }
 
+    internal static string HighSegmentExportMessage(int segmentCount)
+        => $"{segmentCount} speed changes. Export may be slow and use a lot of memory. Export anyway?";
+
     private async Task<FreeVideoStudio.App.Models.ExportPayload> ComposeExportPayloadAsync(
         string outputDirectory, string? memeFile, int resolvedQuality, double? resolvedTargetMb, MusicWizardResult? musicOverride = null)
     {
@@ -319,7 +317,7 @@ public partial class MainWindow
 
         var allSegments = BuildExportSpeedSegments();
 
-        if (musicResult != null && !string.IsNullOrEmpty(musicResult.MusicFilePath) && System.IO.File.Exists(musicResult.MusicFilePath))
+        if (musicResult != null && musicResult.ToBedTracks() is { Count: > 0 } bedTracks)
         {
             double musicStartMs = Math.Max(_trimStartMs, musicResult.TimelineStartSeconds * 1000.0);
             double musicEndMs = Math.Min(_trimEndMs > 0 ? _trimEndMs : _loadedVideoDurationMs, musicResult.TimelineEndSeconds * 1000.0);
@@ -337,7 +335,6 @@ public partial class MainWindow
 
             musicTracks = new System.Collections.Generic.List<FreeVideoStudio.Core.Media.MusicTrack>();
 
-            var bedTracks = musicResult.ToBedTracks();
             for (int i = 0; i < bedTracks.Count; i++)
             {
                 if (bedTracks[i].KnownSec > 0) continue;

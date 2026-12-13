@@ -54,16 +54,16 @@
             </StackPanel>
 
             <Grid Grid.Row="3" ColumnDefinitions="Auto,Auto,*,Auto,Auto" Margin="20,16,20,20">
-                <Button Grid.Column="0" Name="DeleteBtn" Content="🗑️ Delete line"
+                <Button Grid.Column="0" Name="DeleteBtn" Content="🗑️ DELETE LINE"
                         Classes="Danger" Margin="0,0,8,0"
                         ToolTip.Tip="Remove this caption line. Ctrl+Z brings it back."/>
-                <Button Grid.Column="1" Name="RegenerateBtn" Content="Rewrite with AI"
+                <Button Grid.Column="1" Name="RegenerateBtn" Content="REWRITE WITH AI"
                         Classes="Secondary AiFeature"
-                        ToolTip.Tip="Ask AI to write new commentary for this line's time span"/>
+                        ToolTip.Tip="Ask AI to write a new caption for this line's time."/>
 
-                <Button Grid.Column="3" Name="CancelBtn" Content="Cancel"
+                <Button Grid.Column="3" Name="CancelBtn" Content="CANCEL"
                         Classes="Secondary" Margin="0,0,8,0" IsCancel="True"/>
-                <Button Grid.Column="4" Name="SaveBtn" Content="✓ Save"
+                <Button Grid.Column="4" Name="SaveBtn" Content="✓ SAVE"
                         Classes="Primary" IsDefault="True"/>
             </Grid>
         </Grid>

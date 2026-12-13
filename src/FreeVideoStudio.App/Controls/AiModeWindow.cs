@@ -43,14 +43,14 @@ public sealed class AiModeWindow : Window
             ? " The free PC AI is installed."
             : $" The free PC AI{(size.Length > 0 ? $" ({size})" : string.Empty)} downloads only when AI Zoom first needs it.";
 
-        _local = Option("On this PC only", "Nothing leaves your PC. Your graphics card follows the target.",
-            "100% free." + pcNote + " Online features like AI Captions and Kill Tracker stay off.", string.Empty, _pcAvailable);
-        _online = Option("Online only", _pcAvailable
-                ? "Cloud AI finds targets and writes captions. If the free PC AI is installed, your graphics card follows the target."
-                : "Cloud AI finds and follows targets and writes captions.",
+        _local = Option(AiSetup.DisplayName(AiMode.LocalOnly), "Nothing leaves your PC. Your graphics card follows the target.",
+            "100% free." + pcNote + " Online features like AI Captions and AI Kill Tracker stay off.", string.Empty, _pcAvailable);
+        _online = Option(AiSetup.DisplayName(AiMode.OnlineOnly), _pcAvailable
+                ? "Online AI finds targets and writes captions. If the free PC AI is installed, your graphics card follows the target."
+                : "Online AI finds and follows targets and writes captions.",
             "Free with Google's free plan or a Claude or ChatGPT plan you already pay for. Other keys cost a few cents per use. On Google's free plan, Google may use what you send to improve its products.", string.Empty, true);
-        _both = Option("Recommended: Both", "Cloud AI finds who to follow and writes captions; your graphics card follows the target.",
-            "Cheap: cloud AI sees 3 stills to pick targets." + pcNote, string.Empty, _pcAvailable);
+        _both = Option("Recommended: " + AiSetup.DisplayName(AiMode.Hybrid), "Online AI finds who to follow and writes captions; your graphics card follows the target.",
+            "Cheap: online AI sees 3 stills to pick targets." + pcNote, string.Empty, _pcAvailable);
         _local.IsVisible = _pcAvailable;
         _both.IsVisible = _pcAvailable;
 

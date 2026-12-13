@@ -229,6 +229,9 @@ The model and its persistence exist and are unit-tested
 
 ## 9. The Close-Path Save Guard  {#PROJ-CLOSEGUARD}
 
+* Undo and redo queue a recovery snapshot of the resulting edit without adding a history entry. Restoring overlay text does not count as typing a new edit.
+* **Editor transitions (2026-12-13).** Verify the replacement player's load and duration before resetting the editor. Clear the previous save path and history before any reset can queue an autosave. Save requires a loaded source. Typing overlay text records the edit immediately and groups keystrokes for undo. Replacing a video checks the same saved differences as closing. Crash recovery binds the documented source path and duration before applying cuts, even if the video is offline. Normalization uses the available span without creating trim marks. Rebuilding source metadata for a save or a relink preserves the chosen audio track.
+
 * **`PROJSESSION_08` — "dirty" is a CONJUNCTION, and the second half belongs to the application.**
   A session-local dirty bit says *"an edit happened since the last save"*. Nothing about exporting
   writes a `.fvsproj`, so that bit stays true forever after a render and the user was asked to save

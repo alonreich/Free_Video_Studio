@@ -221,8 +221,8 @@ public sealed class AiZoomOneScreenTests
         Assert.Contains("box cost", texts);
         Assert.Contains("find cost", texts);
         Assert.Contains(AiZoomStartWindow.LocalSelectHeading, texts);
-        Assert.Equal("Local AI Model (100% Free)", AiZoomStartWindow.LocalSelectHeading);
-        Assert.Equal("Cloud AI Model", AiZoomStartWindow.CloudTrackerHeading);
+        Assert.Equal("PC AI (free)", AiZoomStartWindow.LocalSelectHeading);
+        Assert.Equal("Online AI", AiZoomStartWindow.CloudTrackerHeading);
         owner.Close();
     }
 

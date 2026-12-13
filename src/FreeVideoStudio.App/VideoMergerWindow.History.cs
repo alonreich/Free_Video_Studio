@@ -102,11 +102,11 @@ public partial class VideoMergerWindow
                     _suppressScraperToggle = false;
                 }
             }
-            double targetSpeed = (_restoringSession && target.BaseSpeed <= 0.1001) ? 1.0 : target.BaseSpeed;
+            double targetSpeed = target.BaseSpeed;
             if (Math.Abs(_baseSpeed - targetSpeed) > 0.001) ApplySpeedPreset(targetSpeed);
 
             var thumbClip = target.Thumbnail is EdlThumbnail t ? target.Clips.FirstOrDefault(c => c.ClipId == t.At.ClipId) : null;
-            _thumbPath = thumbClip?.Path;
+            _thumbClipId = thumbClip?.ClipId;
             _thumbSourceSec = thumbClip != null && target.Thumbnail is EdlThumbnail t2 ? t2.At.SourceUs / 1_000_000.0 : 0;
 
             _musicResult = null;

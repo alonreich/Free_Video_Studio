@@ -351,16 +351,16 @@ public sealed class TimelineViewModel : ViewModelBase
 
     public void NormalizeCutsInPlace()
     {
-        EnsureTrimPointsSet();
-        double spanMs = Math.Max(0, TrimEndMs - TrimStartMs);
-
-        var relative = CutRange.ToClipRelative(Cuts, TrimStartMs);
+        double startMs = EffectiveTrimStartMs;
+        double spanMs = EffectiveTrimEndMs - startMs;
+        if (spanMs <= 0 || Cuts.Count == 0) return;
+        var relative = CutRange.ToClipRelative(Cuts, startMs);
         var normalized = OutputTimeline.NormalizeCuts(relative, spanMs / 1000.0);
 
         Cuts.Clear();
         foreach (var c in normalized)
         {
-            Cuts.Add(new CutRange(TrimStartMs + c.StartSec * 1000.0, TrimStartMs + c.EndSec * 1000.0));
+            Cuts.Add(new CutRange(startMs + c.StartSec * 1000.0, startMs + c.EndSec * 1000.0));
         }
     }
 

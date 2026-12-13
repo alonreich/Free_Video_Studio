@@ -205,6 +205,17 @@ public partial class ConfirmDialogWindow : Window
         }
     }
 
+    public void ShowSingleButton(string text)
+    {
+        SetButtonText(text, text);
+        if (NoBtnCtl is { } noBtn)
+        {
+            noBtn.IsCancel = false;
+            noBtn.IsVisible = false;
+        }
+        if (YesBtnCtl is { } yesBtn) yesBtn.IsCancel = true;
+    }
+
     public static async System.Threading.Tasks.Task<bool> AskAsync(
         Window owner, string message, string title, string yesText = "Yes", string noText = "No",
         bool destructive = false)

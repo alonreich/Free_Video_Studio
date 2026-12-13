@@ -70,8 +70,8 @@
 
                                 <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                                     <Button Name="AiTrackingReplayBtn" Classes="Secondary" Content="▶ Replay" MinWidth="100" MinHeight="36" Cursor="Hand" ToolTip.Tip="Replays the tracked block from the beginning."/>
-                                    <Button Name="AiTrackingDiscardBtn" Classes="Danger" Content="Discard" MinWidth="90" MinHeight="36" Cursor="Hand" ToolTip.Tip="Throws this AI zoom away. Your block stays as it was."/>
-                                    <Button Name="AiTrackingAcceptBtn" Classes="Success" Content="Keep" MinWidth="130" MinHeight="36" Cursor="Hand" ToolTip.Tip="Keeps this AI zoom on the block. Ctrl+Z takes it off again."/>
+                                    <Button Name="AiTrackingDiscardBtn" Classes="Danger" Content="DISCARD" MinWidth="90" MinHeight="36" Cursor="Hand" ToolTip.Tip="Throws this AI zoom away. Your block stays as it was."/>
+                                    <Button Name="AiTrackingAcceptBtn" Classes="Success" Content="KEEP" MinWidth="130" MinHeight="36" Cursor="Hand" ToolTip.Tip="Keeps this AI zoom on the block. Ctrl+Z takes it off again."/>
                                 </StackPanel>
                             </StackPanel>
                         </Border>
@@ -93,7 +93,7 @@
 
                                 <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                                     <Button Name="AiCommentaryEditLinesBtn" Classes="Primary" Content="✏ CHECK &amp; EDIT LINES" MinWidth="150" MinHeight="36" Cursor="Hand" AutomationProperties.Name="Check and edit the caption lines" ToolTip.Tip="Opens a simple list of every caption line. Play, change the words, move, add or delete lines before you keep them."/>
-                                    <Button Name="AiCommentaryDiscardBtn" Classes="Danger" Content="DISCARD" MinWidth="90" MinHeight="36" Cursor="Hand" ToolTip.Tip="Discard generated commentary captions and revert"/>
+                                    <Button Name="AiCommentaryDiscardBtn" Classes="Danger" Content="DISCARD" MinWidth="90" MinHeight="36" Cursor="Hand" ToolTip.Tip="Throws these AI captions away. Your video stays as it was."/>
                                     <Button Name="AiCommentaryAcceptBtn" Classes="Success" Content="APPLY CAPTIONS" MinWidth="130" MinHeight="36" Cursor="Hand" ToolTip.Tip="Keep these captions on the video."/>
                                 </StackPanel>
                             </StackPanel>
