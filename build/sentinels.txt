@@ -1537,3 +1537,7 @@ MERGERESTOREESC_01=src/FreeVideoStudio.App/VideoMergerWindow.Session.cs#RestoreD
 AIUNREACHONE_01=src/FreeVideoStudio.App/GranularSpeedEditorWindow.AiZoom.cs#OnlineAiUnreachableMessage
 SHORTCUTTIP_01=src/FreeVideoStudio.App/MainWindow.Shortcuts.cs#WithShortcut
 AIAUDIT16_01=src/FreeVideoStudio.App/Controls/AiCaptionReviewWindow.cs#EaseTag
+AIAUDIT17_01=src/FreeVideoStudio.App/Controls/AiCaptionReviewWindow.cs#FixTag
+CAPTIONCLOSE_01=src/FreeVideoStudio.App/GranularSpeedEditorWindow.axaml.cs#CloseGuardTag
+CAPTIONUNDO_01=src/FreeVideoStudio.App/GranularSpeedEditorWindow.History.cs#CaptionUndoTag
+AIREWRITELIST_01=src/FreeVideoStudio.App/GranularSpeedEditorWindow.CaptionsLane.cs#RewriteInListTag

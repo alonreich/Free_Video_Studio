@@ -27,8 +27,21 @@ public partial class GranularSpeedEditorWindow
         ScheduleGranularRecoverySave();
     }
 
+    internal const string CaptionUndoTag = "CAPTIONUNDO_01";
+
+    private bool RouteUndoToCaptionCheck(bool redo)
+    {
+        if (!_isAiCommentaryPreviewing) return false;
+        if (redo) { Notify(FinishListFirstNotice); return true; }
+        if (_captionReview == null) OpenCaptionReview();
+        _captionReview?.UndoFromHost();
+        RuntimeLog.Info("UNDO", $"{CaptionUndoTag}: Ctrl+Z went to the caption list while captions are being checked.");
+        return true;
+    }
+
     private void PerformUndo()
     {
+        if (RouteUndoToCaptionCheck(redo: false)) return;
         FlushZoomKeyCommit();
         if (_edit.Undo() is not { } step)
         {
@@ -49,6 +62,7 @@ public partial class GranularSpeedEditorWindow
 
     private void PerformRedo()
     {
+        if (RouteUndoToCaptionCheck(redo: true)) return;
         FlushZoomKeyCommit();
         if (_edit.Redo() is not { } step)
         {

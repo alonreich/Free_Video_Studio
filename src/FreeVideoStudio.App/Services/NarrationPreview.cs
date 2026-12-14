@@ -25,9 +25,18 @@ internal sealed class NarrationPreview : IDisposable
 
     public bool HasVoice => _player.Result != null;
 
+    public event Action<bool>? Built;
+
+    internal static bool SpeechChanged(CaptionTrack? before, CaptionTrack? after)
+    {
+        if (before == null || after == null) return !ReferenceEquals(before, after);
+        return !before.Equals(after with { VoiceVolume = before.VoiceVolume, DuckUnderVoice = before.DuckUnderVoice, CarveUnderVoice = before.CarveUnderVoice });
+    }
+
     public void Want(CaptionTrack? track, object? timelineKey, Func<(CaptionTrack Track, OutputTimeline Timeline, double StartShiftSec)?> prepare)
     {
         if (_disposed || (ReferenceEquals(track, _track) && Equals(timelineKey, _timeline))) return;
+        bool stale = SpeechChanged(_track as CaptionTrack, track) || !Equals(timelineKey, _timeline);
         _track = track;
         _timeline = timelineKey;
         _cts?.Cancel();
@@ -37,6 +46,11 @@ internal sealed class NarrationPreview : IDisposable
         {
             _player.Result = null;
             return;
+        }
+        if (stale && _player.Result != null)
+        {
+            _player.Result = null;
+            RuntimeLog.Info("LocalVoice", $"{Tag}: old voice muted until the new one is ready.");
         }
         var cts = _cts = new CancellationTokenSource();
         BuildAsync(job.Track, job.Timeline, job.StartShiftSec, cts.Token).Forget();
@@ -64,11 +78,20 @@ internal sealed class NarrationPreview : IDisposable
                 RuntimeLog.Info("LocalVoice", take == null
                     ? $"{Tag}: no AI voice for this preview."
                     : $"{Tag}: AI voice ready for the preview ({take.Spans?.Count ?? 0} line(s)).");
+                if (take != null) Built?.Invoke(true);
             });
         }
         catch (OperationCanceledException ex)
         {
             RuntimeLog.Swallowed(ex);
+        }
+        catch (Exception ex)
+        {
+            RuntimeLog.Warn("LocalVoice", $"{Tag}: the preview voice could not be made: {ex.Message}");
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (!_disposed && !ct.IsCancellationRequested) Built?.Invoke(false);
+            });
         }
     }
 

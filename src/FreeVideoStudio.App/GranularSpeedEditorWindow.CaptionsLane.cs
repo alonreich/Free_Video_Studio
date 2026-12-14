@@ -183,6 +183,7 @@ public partial class GranularSpeedEditorWindow
                 _selectedCaptionLineId = lineId;
                 RedrawCaptionsLane();
                 Focus();
+                _captionReview?.ShowLine(lineId, focusWords: false);
                 var fresh = canvas.Children.OfType<Border>().FirstOrDefault(b => b.Tag is int id && id == lineId) ?? border;
                 BeginCaptionDrag(CaptionDragTarget.Move, lineId, currentLine, e.GetPosition(canvas), fresh, e.Pointer);
                 e.Handled = true;
@@ -191,7 +192,7 @@ public partial class GranularSpeedEditorWindow
             centerBody.DoubleTapped += async (_, e) =>
             {
                 e.Handled = true;
-                await ShowEditCaptionDialogAsync(lineId);
+                await OpenCaptionLineAsync(lineId);
             };
 
             centerBody.ContextMenu = BuildCaptionContextMenu(lineId, currentLine);
@@ -270,7 +271,7 @@ public partial class GranularSpeedEditorWindow
         {
             case CaptionDragTarget.LeftEdge:
             {
-                double candidateStart = Math.Clamp(_captionDragOriginalStartSec + deltaSec, minStart, _captionDragOriginalEndSec - 0.2);
+                double candidateStart = Math.Clamp(_captionDragOriginalStartSec + deltaSec, minStart, _captionDragOriginalEndSec - CaptionReviewEdits.MinLineSec);
                 _captionDragCurrentStartSec = candidateStart;
                 double sRelMs = Math.Max(0, (candidateStart * 1000.0) - _edit.TrimStartMs);
                 double eRelMs = Math.Max(0, (_captionDragOriginalEndSec * 1000.0) - _edit.TrimStartMs);
@@ -282,7 +283,7 @@ public partial class GranularSpeedEditorWindow
             }
             case CaptionDragTarget.RightEdge:
             {
-                double candidateEnd = Math.Clamp(_captionDragOriginalEndSec + deltaSec, _captionDragOriginalStartSec + 0.2, maxEnd);
+                double candidateEnd = Math.Clamp(_captionDragOriginalEndSec + deltaSec, _captionDragOriginalStartSec + CaptionReviewEdits.MinLineSec, maxEnd);
                 _captionDragCurrentEndSec = candidateEnd;
                 double sRelMs = Math.Max(0, (_captionDragOriginalStartSec * 1000.0) - _edit.TrimStartMs);
                 double eRelMs = Math.Max(0, (candidateEnd * 1000.0) - _edit.TrimStartMs);
@@ -407,7 +408,7 @@ public partial class GranularSpeedEditorWindow
     private bool HandleCaptionKey(int lineId, Key key, KeyModifiers mods)
     {
         if (mods is not (KeyModifiers.None or KeyModifiers.Shift)) return false;
-        if (key == Key.Enter && mods == KeyModifiers.None) { ShowEditCaptionDialogAsync(lineId).Forget(); return true; }
+        if (key == Key.Enter && mods == KeyModifiers.None) { OpenCaptionLineAsync(lineId).Forget(); return true; }
         if (key is not (Key.Left or Key.Right)) return false;
         double step = mods == KeyModifiers.Shift ? AiCaptionReviewWindow.NudgeSec : AiCaptionReviewWindow.FineStepSec;
         MoveSelectedCaption(key == Key.Left ? -step : step);
@@ -431,6 +432,16 @@ public partial class GranularSpeedEditorWindow
             ? _edit.TrimEndMs / 1000.0
             : (minStart + GetDuration());
         return (minStart, maxEnd);
+    }
+
+    private Task OpenCaptionLineAsync(int lineId)
+    {
+        if (_captionReview is { } review)
+        {
+            review.ShowLine(lineId, focusWords: true);
+            return Task.CompletedTask;
+        }
+        return ShowEditCaptionDialogAsync(lineId);
     }
 
     private async Task ShowEditCaptionDialogAsync(int lineId)
@@ -498,6 +509,7 @@ public partial class GranularSpeedEditorWindow
         => ShiftKillTimes(_aiEliminationTimestamps, _edit.IsMergeMode ? shiftSec : 0);
 
     internal const string RewriteNoticeTag = "AIREWRITENOTICE_01";
+    internal const string RewriteInListTag = "AIREWRITELIST_01";
 
     internal static string RewriteNotice(int lineId, AiVendor vendor)
         => $"Rewriting line {lineId} with {AiConnectWindowName(vendor)}…";
@@ -507,9 +519,8 @@ public partial class GranularSpeedEditorWindow
     private async Task RegenerateCaptionLineAsync(int lineId, double startSec, double endSec)
     {
         if (_aiCommentaryRunning) { Notify(WaitForAiNotice); return; }
-        if (_isAiCommentaryPreviewing) { Notify(FinishListFirstNotice); return; }
-        if (_edit.CaptionTrack == null) return;
-        var track = _edit.CaptionTrack;
+        bool checking = _isAiCommentaryPreviewing;
+        if (SpeakingTrack is not { } track) return;
         var settings = SettingsManager.Instance;
         var config = settings.GetUsageConfig(AiUsage.Commentary);
         string? oldText = track.Lines?.FirstOrDefault(l => l.Id == lineId)?.Text;
@@ -610,12 +621,38 @@ public partial class GranularSpeedEditorWindow
             var genTrack = genResult.Track;
             rewriteProgress.Finish();
             ct.ThrowIfCancellationRequested();
+            string summary = usage.SummaryWithEstimate(est);
+            if (checking)
+            {
+                RuntimeLog.Info("AiUsage", $"AI Commentary Rewrite: {summary}");
+                if (!_isAiCommentaryPreviewing || SpeakingTrack is not { Lines: not null } current || current.Lines.All(l => l.Id != lineId))
+                {
+                    Notify("The captions were kept or thrown away while writing, so the new line was not used.");
+                    return;
+                }
+                if (genTrack.Lines is not { Count: > 0 } || genTrack.Lines[0] is not { } fresh)
+                {
+                    Notify($"The AI wrote no new words for this line. {summary}");
+                    return;
+                }
+                RuntimeLog.Info("AiCommentary", $"{RewriteInListTag}: line #{lineId} rewritten while the captions are being checked.");
+                var rewritten = current.Lines.Select(l => l.Id != lineId ? l : l with
+                {
+                    Text = fresh.Text,
+                    Confidence = fresh.Confidence,
+                    Emphasis = fresh.Emphasis,
+                    Pronunciations = null,
+                    Words = CaptionTimeline.DistributeWords(fresh.Text, l.SourceStartSec, l.SourceEndSec)
+                }).ToList();
+                ApplyCaptionEdit(current with { Lines = rewritten }, lineId, "rewrite caption line",
+                    $"Line {CaptionNumber(current, lineId)} rewritten. Undo brings the old words back.");
+                return;
+            }
             if (!ReferenceEquals(track, _edit.CaptionTrack))
             {
                 Notify("Captions changed while writing. Your edits were kept; try again.");
                 return;
             }
-            string summary = usage.SummaryWithEstimate(est);
             RuntimeLog.Info("AiUsage", $"AI Commentary Rewrite: {summary}");
             if (genTrack.Lines is { Count: > 0 } && genTrack.Lines[0] is { } newLine)
             {

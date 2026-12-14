@@ -137,8 +137,15 @@ public sealed partial class GranularEditSession
         .AsReadOnly();
 
     private string _openingSignature = "";
+    private CaptionTrack? _openingCaptions;
 
-    public void MarkOpened() => _openingSignature = BuildStateSignature();
+    public void MarkOpened()
+    {
+        _openingSignature = BuildStateSignature();
+        _openingCaptions = CaptionTrack;
+    }
+
+    public bool CaptionsChanged => !Equals(CaptionTrack, _openingCaptions);
 
     public string BuildStateSignature()
     {
@@ -166,7 +173,7 @@ public sealed partial class GranularEditSession
 
     public const string LoneMarkTag = "LONEMARK_01";
 
-    public bool IsDirty => BuildStateSignature() != _openingSignature;
+    public bool IsDirty => BuildStateSignature() != _openingSignature || CaptionsChanged;
 
     public double SpeedAt(double relPosMs)
     {

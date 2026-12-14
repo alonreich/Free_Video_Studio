@@ -28,7 +28,11 @@ public partial class GranularSpeedEditorWindow
         var track = SpeakingTrack;
         RefreshVoiceVolumeControl();
         if (_narrationPreview == null && !Core.LocalAi.Voice.NarrationBuilder.WantsVoice(track)) return;
-        _narrationPreview ??= new Services.NarrationPreview(_granularRecoveryPaths);
+        if (_narrationPreview == null)
+        {
+            _narrationPreview = new Services.NarrationPreview(_granularRecoveryPaths);
+            _narrationPreview.Built += ready => _captionReview?.VoiceStatus(ready);
+        }
         CurrentPreviewTimeMapper();
         var timeline = _voiceTimeline;
         _narrationPreview.Want(track, timeline, () => timeline == null ? null

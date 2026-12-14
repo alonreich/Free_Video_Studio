@@ -662,3 +662,21 @@ Owner approved all fixes of the 2026-12-14 captions, voice and timing audit. Lat
 * **Shorter rows:** ◀ ▶ sit beside the start time, − + beside the end time, Move here and Delete under the text; small buttons are at least 28×26 px with spoken names.
 * **Lane look:** handles are 10 px (12 px on wide blocks); the dragged block shows its times live; colours come from `AppWarningBrush` / `AppAccentBrush` / `AppTextPrimaryBrush`.
 * Tests: `AiAudit16Tests` (App).
+
+## 21. Caption Checking Without Lost Work: Close, Undo, Typing, Rewrite, Fit (AIAUDIT_17, owner 2026-12-14)  {#SYS-AIAUDIT17}
+Owner approved all fixes of the second 2026-12-14 captions audit. Later than §18–§20, so it wins where they differ. Tag `AIAUDIT17_01` (`AiCaptionReviewWindow.FixTag`).
+
+* **Closing asks (`CAPTIONCLOSE_01`):** `GranularEditSession.IsDirty` also counts caption changes (`CaptionsChanged`, compared with the track at `MarkOpened`), and the Speed Editor asks before closing while AI captions wait to be kept. The question is "Discard your changes?"; with waiting captions it names them (`DiscardCaptionsOnCloseMessage`).
+* **Ctrl+Z during a check (`CAPTIONUNDO_01`):** while captions are being checked the editor's Undo button and Ctrl+Z go to the list's undo (`UndoFromHost`, opening the list when it is closed); Ctrl+Y says to finish the check first.
+* **Typing is kept:** a timeline edit (`ApplyFromHost`) keeps words typed but not yet entered in the list, unless that line's words were changed by the edit itself (a rewrite); closing the list from the editor (`CloseFromHost`) commits them first.
+* **One KEEP:** the bar's ✔ KEEP runs the list's KEEP (`KeepFromHostAsync`: commit typing, pronunciation check, keep) when the list is open; with no lines it says so instead of keeping an empty set (`NoLinesToKeepNotice`).
+* **Reopened list:** Cancel my changes compares with the kept captions (`baseline`), not with the list's opening state, so edits from an earlier list still ask first.
+* **Undo keeps the voice mix:** list undo keeps the current voice volume, ducking and EQ carving; they are separate settings, not list steps.
+* **Edited row stays:** ⏪ ⏩ − + and Make it fit keep the row in view and the focus on the same button; the list scrolls to the playing line only when that line changes while playing.
+* **Rewrite during a check (`AIREWRITELIST_01`):** each row has **Rewrite** (AI icon). The single-line rewrite now also runs on the captions being checked; the new words go in through `ApplyCaptionEdit` (one list undo step), the line keeps its times.
+* **Voice preview (`NarrationPreview.SpeechChanged` / `Built`):** a change to words, times or voice mutes the old preview voice until the new one is ready; volume, ducking and carving do not. The list then says "Voice ready. ▶ plays it." or that the voice could not be made.
+* **Lane and list linked:** clicking a block shows its row in the open list; double-click or Enter focuses the row's words instead of opening the Edit window (which still opens when the list is closed).
+* **Symbols and limits:** the move buttons are ⏪ ⏩ (▶ only plays). The shortest line is `CaptionReviewEdits.MinLineSec` (0.5 s) in the list, the lane drag and the Edit window; resize limits say "cannot get any shorter/longer".
+* **Make it fit (`FitEnd`):** with Speak on and a "Too many words" warning, **Make it fit** sets the smallest end (0.1 s steps) at which the voice fits, stopping before the next line; if there is no room it says to remove a few words.
+* **Wording:** the Edit window keeps UPPERCASE dialog buttons (UXAUDIT_07) and uses the list's 🗑 icon (🗑 DELETE LINE); the options window no longer repeats its title; Selected block only shows "Select a block on the timeline first." when greyed out. List messages and warnings are announced (polite live region).
+* Tests: `AiAudit17Tests` (App).

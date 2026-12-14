@@ -220,8 +220,8 @@ public sealed class AiAudit16Tests
     public void Rewrite_ExplainsWhyItCannotRunNow()
     {
         string lane = Src("GranularSpeedEditorWindow.CaptionsLane.cs");
-        Assert.Contains("Notify(FinishListFirstNotice)", lane);
         Assert.Contains("Notify(WaitForAiNotice)", lane);
+        Assert.Contains("Notify(FinishListFirstNotice)", Src("GranularSpeedEditorWindow.History.cs"));
     }
 
     [Fact]

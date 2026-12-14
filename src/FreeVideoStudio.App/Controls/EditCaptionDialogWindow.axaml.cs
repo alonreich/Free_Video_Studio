@@ -22,7 +22,7 @@ public readonly record struct CaptionEditValidation(bool IsValid, double StartSe
 
 public partial class EditCaptionDialogWindow : Window
 {
-    internal const double MinimumLineSeconds = 0.1;
+    internal const double MinimumLineSeconds = CaptionReviewEdits.MinLineSec;
     internal const string BoundsTag = "CAPTIONEDIT_02";
     internal const double BoundsToleranceSeconds = 0.01;
 
@@ -128,8 +128,10 @@ public partial class EditCaptionDialogWindow : Window
             return new(false, 0, 0, "Start time is not a time. Type it like 1:05.5.");
         if (!TryParseTime(endText, out double end))
             return new(false, start, 0, "End time is not a time. Type it like 1:07.");
-        if (end < start + MinimumLineSeconds)
+        if (end <= start)
             return new(false, start, end, "End time must be after the start time.");
+        if (end < start + MinimumLineSeconds - 0.001)
+            return new(false, start, end, $"A line must show for at least {MinimumLineSeconds:0.#} s.");
         if (start < minSec - BoundsToleranceSeconds)
             return new(false, start, end, $"Start time is before the video starts ({AiCaptionReviewWindow.ClockText(minSec)}).");
         if (maxSec is double max && end > max + BoundsToleranceSeconds)

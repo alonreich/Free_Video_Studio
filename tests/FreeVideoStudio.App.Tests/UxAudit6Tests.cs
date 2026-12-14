@@ -64,7 +64,7 @@ public sealed class UxAudit6Tests
     [Fact]
     public void SpeedEditorDiscardPromptUsesTheCancelWording()
     {
-        Assert.Equal("Discard your speed changes?", GranularSpeedEditorWindow.DiscardOnCloseTitle);
+        Assert.Equal("Discard your changes?", GranularSpeedEditorWindow.DiscardOnCloseTitle);
         string code = Src("GranularSpeedEditorWindow.axaml.cs");
         Assert.Contains("\"DISCARD CHANGES\", \"KEEP EDITING\", destructive: true", code);
     }

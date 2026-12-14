@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
 using FreeVideoStudio.App.Infrastructure;
@@ -28,6 +29,7 @@ internal interface ICaptionReviewHost
     Task<bool> ReviewConfirmThrowAwayAsync(Window owner, string message);
     Task<(CaptionTrack Track, string Message)> ReviewAskHowToSayAsync(CaptionTrack track, IReadOnlyList<int> lineIds, CancellationToken ct);
     void ReviewFinish(bool accept, CaptionTrack track);
+    void ReviewRewriteLine(int lineId);
 }
 
 internal sealed class AiCaptionReviewWindow : Window
@@ -58,13 +60,21 @@ internal sealed class AiCaptionReviewWindow : Window
     public const string ThrowAwayTitle = "Throw away captions?";
     public const string NewThrowAwayText = "Throw away these AI captions? The AI's lines and your changes are lost.";
     public const string EditedThrowAwayText = "Throw away your changes? Your captions go back to how they were.";
+    public const string FixTag = "AIAUDIT17_01";
+    public const string EarlierLabel = "⏪";
+    public const string LaterLabel = "⏩";
+    public const string RewriteLabel = "Rewrite";
+    public const string FitLabel = "Make it fit";
+    public const string NoRoomToFit = "Not enough room before the next line. Remove a few words.";
+    public const string VoiceReadyText = "Voice ready. ▶ plays it.";
+    public const string VoiceFailedText = "The voice could not be made for this change. The words are kept.";
 
     private readonly ICaptionReviewHost _host;
     private readonly bool _editingKept;
     private readonly Stack<CaptionTrack> _undo = new();
     private readonly StackPanel _rows = new() { Spacing = 6 };
     private readonly Dictionary<int, Border> _rowById = new();
-    private readonly Dictionary<int, (TextBox Box, TextBlock Warn)> _editById = new();
+    private readonly Dictionary<int, (TextBox Box, TextBlock Warn, Button Fit)> _editById = new();
     private readonly Dictionary<(int Id, bool Start), TextBox> _timeBoxes = new();
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _count = new() { FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
@@ -80,9 +90,11 @@ internal sealed class AiCaptionReviewWindow : Window
     private TextBlock? _volumeText;
     private CaptionTrack _track;
     private readonly CaptionTrack _original;
+    private readonly CaptionTrack _baseline;
     private CaptionTrack _checkedForVoice;
     private CancellationTokenSource? _askCts;
     private int? _playingId;
+    private int? _shownId;
     private bool _finished;
     private bool _rebuilding;
     private double? _stopAtSec;
@@ -91,9 +103,11 @@ internal sealed class AiCaptionReviewWindow : Window
 
     public CaptionTrack Track => _track;
 
+    internal string? LastFocusKey { get; private set; }
+
     private bool Speaks => _track.Speaks;
 
-    public AiCaptionReviewWindow(ICaptionReviewHost host, CaptionTrack track, Action? writeNew = null)
+    public AiCaptionReviewWindow(ICaptionReviewHost host, CaptionTrack track, Action? writeNew = null, CaptionTrack? baseline = null)
     {
         _host = host;
         _editingKept = writeNew != null;
@@ -101,6 +115,8 @@ internal sealed class AiCaptionReviewWindow : Window
         if (writeNew == null) _track = WithRememberedSound(_track, SettingsManager.Instance.AiVoiceDuckLast, SettingsManager.Instance.AiVoiceCarveLast);
         _checkedForVoice = _track;
         _original = _track;
+        _baseline = baseline == null ? _track : baseline with { Lines = CaptionReviewEdits.Lines(baseline) };
+        Avalonia.Automation.AutomationProperties.SetLiveSetting(_status, Avalonia.Automation.AutomationLiveSetting.Polite);
         Title = WindowTitle;
         Width = 600;
         Height = 640;
@@ -463,9 +479,10 @@ internal sealed class AiCaptionReviewWindow : Window
             _keepBtn.IsEnabled = lines.Count > 0 && _askCts == null;
             RefreshAsk();
             _playingId = null;
+            _shownId = null;
         }
         finally { _rebuilding = false; }
-        FollowPlayhead();
+        FollowPlayhead(scroll: false);
     }
 
     private Border BuildRow(int number, CaptionLine line, IReadOnlyCollection<int> overlapping)
@@ -476,13 +493,13 @@ internal sealed class AiCaptionReviewWindow : Window
         ToolTip.SetTip(play, "Play this line, then pause.");
         play.Click += (_, _) => PlayLine(id, line);
         var startRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
-        startRow.Children.Add(Small("◀", $"Move this line {NudgeSec} s earlier.", $"Move line {number} earlier", () => Change(t => CaptionReviewEdits.Move(t, id, -NudgeSec, Min, Max), "Moved earlier.")));
+        startRow.Children.Add(Small(EarlierLabel, $"Move this line {NudgeSec} s earlier.", $"Move line {number} earlier", () => Change(t => CaptionReviewEdits.Move(t, id, -NudgeSec, Min, Max), "Moved earlier.", id, "earlier"), $"{id}:earlier"));
         startRow.Children.Add(TimeBox(id, number, true, line.SourceStartSec));
-        startRow.Children.Add(Small("▶", $"Move this line {NudgeSec} s later.", $"Move line {number} later", () => Change(t => CaptionReviewEdits.Move(t, id, NudgeSec, Min, Max), "Moved later.")));
+        startRow.Children.Add(Small(LaterLabel, $"Move this line {NudgeSec} s later.", $"Move line {number} later", () => Change(t => CaptionReviewEdits.Move(t, id, NudgeSec, Min, Max), "Moved later.", id, "later"), $"{id}:later"));
         var endRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
-        endRow.Children.Add(Small("−", $"Show this line {NudgeSec} s less.", $"Make line {number} shorter", () => Change(t => CaptionReviewEdits.Resize(t, id, -NudgeSec, Min, Max), "Made shorter.")));
+        endRow.Children.Add(Small("−", $"Show this line {NudgeSec} s less.", $"Make line {number} shorter", () => Change(t => CaptionReviewEdits.Resize(t, id, -NudgeSec, Min, Max), "Made shorter.", id, "shorter", CannotShorter), $"{id}:shorter"));
         endRow.Children.Add(TimeBox(id, number, false, line.SourceEndSec));
-        endRow.Children.Add(Small("+", $"Show this line {NudgeSec} s more.", $"Make line {number} longer", () => Change(t => CaptionReviewEdits.Resize(t, id, NudgeSec, Min, Max), "Made longer.")));
+        endRow.Children.Add(Small("+", $"Show this line {NudgeSec} s more.", $"Make line {number} longer", () => Change(t => CaptionReviewEdits.Resize(t, id, NudgeSec, Min, Max), "Made longer.", id, "longer", CannotLonger), $"{id}:longer"));
         var left = new StackPanel { Spacing = 2, Margin = new Thickness(0, 0, 8, 0) };
         left.Children.Add(play);
         left.Children.Add(startRow);
@@ -491,8 +508,10 @@ internal sealed class AiCaptionReviewWindow : Window
         var box = new TextBox { Text = line.Text, TextWrapping = TextWrapping.Wrap, AcceptsReturn = false, MinHeight = 34 };
         AutomationPropertiesName(box, $"Words of line {number}");
         var warn = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = ThemeResources.Brush(this, "AppWarningBrush", Brushes.Orange) };
-        SetWarning(warn, line, overlapping);
-        _editById[id] = (box, warn);
+        Avalonia.Automation.AutomationProperties.SetLiveSetting(warn, Avalonia.Automation.AutomationLiveSetting.Polite);
+        var fit = Small(FitLabel, "Makes this line just long enough for the voice to say it.", $"Make line {number} fit the voice", () => MakeItFit(id), $"{id}:fit");
+        SetWarning(warn, fit, line, overlapping);
+        _editById[id] = (box, warn, fit);
         box.LostFocus += (_, _) => { if (!_rebuilding) CommitText(id, box.Text ?? string.Empty, warn); };
         box.AddHandler(KeyDownEvent, (_, e) =>
         {
@@ -500,7 +519,11 @@ internal sealed class AiCaptionReviewWindow : Window
             else if (e.Key == Key.Escape) { box.Text = CaptionReviewEdits.Lines(_track).FirstOrDefault(l => l.Id == id)?.Text ?? box.Text; e.Handled = true; }
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         var lineActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 2, 0, 0) };
-        lineActions.Children.Add(Small("⤓ Move here", "Move this line to where the video is now.", $"Move line {number} to the play position", () => Change(t => CaptionReviewEdits.MoveTo(t, id, _host.ReviewPlayheadSec, Min, Max), "Moved to the play position.")));
+        lineActions.Children.Add(Small("⤓ Move here", "Move this line to where the video is now.", $"Move line {number} to the play position", () => Change(t => CaptionReviewEdits.MoveTo(t, id, _host.ReviewPlayheadSec, Min, Max), "Moved to the play position.", id, "here"), $"{id}:here"));
+        lineActions.Children.Add(fit);
+        var rewrite = Small(RewriteLabel, "The AI writes new words for this line only. Undo brings the old words back.", $"Rewrite line {number} with AI", () => { CommitTyping(); _host.ReviewRewriteLine(id); });
+        rewrite.Classes.Add(AiIcon.ButtonClass);
+        lineActions.Children.Add(rewrite);
         var del = Small("🗑 Delete", "Remove this line. Undo brings it back.", $"Delete line {number}", () => Change(t => CaptionReviewEdits.Delete(t, id), $"Line {number} deleted. Press Undo to bring it back."));
         del.Classes.Add("Danger");
         lineActions.Children.Add(del);
@@ -538,9 +561,12 @@ internal sealed class AiCaptionReviewWindow : Window
     private double Min => _host.ReviewBounds.Min;
     private double Max => _host.ReviewBounds.Max;
 
-    private Button Small(string text, string tip, string name, Action click)
+    private const string CannotShorter = "That line cannot get any shorter.";
+    private const string CannotLonger = "That line cannot get any longer.";
+
+    private Button Small(string text, string tip, string name, Action click, string? key = null)
     {
-        var b = new Button { Content = text, Margin = new Thickness(0, 0, 0, 2), Padding = new Thickness(6, 2), MinWidth = 28, MinHeight = 26, HorizontalContentAlignment = HorizontalAlignment.Center };
+        var b = new Button { Content = text, Margin = new Thickness(0, 0, 0, 2), Padding = new Thickness(6, 2), MinWidth = 28, MinHeight = 26, HorizontalContentAlignment = HorizontalAlignment.Center, Tag = key };
         b.Classes.Add("Secondary");
         ToolTip.SetTip(b, tip);
         AutomationPropertiesName(b, name);
@@ -557,11 +583,12 @@ internal sealed class AiCaptionReviewWindow : Window
 
     private static void AutomationPropertiesName(Control c, string name) => Avalonia.Automation.AutomationProperties.SetName(c, name);
 
-    private void SetWarning(TextBlock warn, CaptionLine line, IReadOnlyCollection<int> overlapping)
+    private void SetWarning(TextBlock warn, Button fit, CaptionLine line, IReadOnlyCollection<int> overlapping)
     {
         string? w = Warning(line, Speaks, overlapping);
         warn.Text = w ?? string.Empty;
         warn.IsVisible = w != null;
+        fit.IsVisible = !overlapping.Contains(line.Id) && VoiceWarning(line.Text, line.SourceStartSec, line.SourceEndSec, Speaks) != null;
     }
 
     private void CommitText(int id, string text, TextBlock warn)
@@ -571,13 +598,79 @@ internal sealed class AiCaptionReviewWindow : Window
         if (text.Trim().Length == 0) { Change(t => CaptionReviewEdits.Delete(t, id), "Empty line deleted. Press Undo to bring it back."); return; }
         _undo.Push(_track);
         _track = CaptionReviewEdits.SetText(_track, id, text);
-        if (CaptionReviewEdits.Lines(_track).FirstOrDefault(l => l.Id == id) is { } after) SetWarning(warn, after, CaptionReviewEdits.Overlapping(_track));
+        if (CaptionReviewEdits.Lines(_track).FirstOrDefault(l => l.Id == id) is { } after && _editById.TryGetValue(id, out var edit)) SetWarning(warn, edit.Fit, after, CaptionReviewEdits.Overlapping(_track));
         _undoBtn.IsEnabled = true;
         _count.Text = CountText(CaptionReviewEdits.Lines(_track).Count, CaptionReviewEdits.ChangedText(_checkedForVoice, _track).Count);
         RefreshAsk();
-        Say(Speaks ? "Words changed. The voice is updating; press ▶ to hear it." : "Words changed.");
+        Say(Speaks ? "Words changed. Updating the voice…" : "Words changed.");
         _host.ReviewPreview(_track);
         RuntimeLog.Info("AiCommentary", $"{ReviewTag}: line #{id} text edited in the review list.");
+    }
+
+    private List<(int Id, string Text)> PendingTyping()
+    {
+        var result = new List<(int, string)>();
+        var lines = CaptionReviewEdits.Lines(_track);
+        foreach (var (id, edit) in _editById)
+        {
+            string text = (edit.Box.Text ?? string.Empty).Trim();
+            var line = lines.FirstOrDefault(l => l.Id == id);
+            if (line != null && text.Length > 0 && !string.Equals(line.Text, text, StringComparison.Ordinal)) result.Add((id, text));
+        }
+        return result;
+    }
+
+    internal async Task KeepFromHostAsync()
+    {
+        if (_finished || _askCts != null) return;
+        CommitTyping();
+        if (CaptionReviewEdits.Lines(_track).Count == 0)
+        {
+            Activate();
+            Say(CountText(0, 0));
+            return;
+        }
+        RuntimeLog.Info("AiCommentary", $"{FixTag}: KEEP on the editor bar went through the caption list.");
+        await AskHowToSayAsync(applyAfter: true);
+    }
+
+    internal void ShowLine(int id, bool focusWords)
+    {
+        if (_finished || !_rowById.TryGetValue(id, out var row)) return;
+        if (_shownId is { } old && old != _playingId && _rowById.TryGetValue(old, out var oldRow))
+            oldRow.BorderBrush = ThemeResources.Brush(this, "AppBorderBrush", Brushes.Gray);
+        _shownId = id;
+        row.BorderBrush = ThemeResources.Brush(this, "AppAccentBrush", Brushes.Gold);
+        row.BringIntoView();
+        if (!focusWords || !_editById.TryGetValue(id, out var edit)) return;
+        Activate();
+        Dispatcher.UIThread.Post(() => { edit.Box.Focus(); edit.Box.CaretIndex = edit.Box.Text?.Length ?? 0; });
+    }
+
+    internal void VoiceStatus(bool ready)
+    {
+        if (_finished || !Speaks) return;
+        Say(ready ? VoiceReadyText : VoiceFailedText);
+    }
+
+    internal static double? FitEnd(CaptionTrack track, int id, double maxSec)
+    {
+        var lines = CaptionReviewEdits.Lines(track);
+        var line = lines.FirstOrDefault(l => l.Id == id);
+        if (line == null) return null;
+        var next = lines.FirstOrDefault(l => l.Id != id && l.SourceStartSec > line.SourceStartSec);
+        double limit = Math.Min(maxSec, next == null ? maxSec : next.SourceStartSec - CaptionReviewEdits.Gap);
+        for (double e = Math.Round(line.SourceEndSec, 1); e <= limit + 1e-6; e = Math.Round(e + FineStepSec, 1))
+            if (!VoiceLineShortener.TooLongToSay(line.Text, e - line.SourceStartSec)) return Math.Max(e, line.SourceEndSec);
+        return null;
+    }
+
+    private void MakeItFit(int id)
+    {
+        if (FitEnd(_track, id, Max) is not { } end) { Say(NoRoomToFit); return; }
+        var line = CaptionReviewEdits.Lines(_track).First(l => l.Id == id);
+        RuntimeLog.Info("AiCommentary", $"{FixTag}: line #{id} made longer to {end:0.0} s so the voice fits.");
+        Change(t => CaptionReviewEdits.SetTimes(t, id, line.SourceStartSec, end, Min, Max), "Line made longer so the voice fits.", id, "fit");
     }
 
     private void CommitTyping()
@@ -586,26 +679,48 @@ internal sealed class AiCaptionReviewWindow : Window
             CommitText(id, edit.Box.Text ?? string.Empty, edit.Warn);
     }
 
-    private void Change(Func<CaptionTrack, CaptionTrack> edit, string message)
+    private void Change(Func<CaptionTrack, CaptionTrack> edit, string message, int? focusId = null, string? focusKey = null, string cannot = "That line cannot move any further.")
     {
         var next = edit(_track);
-        if (next.Equals(_track)) { Say("That line cannot move any further."); return; }
+        if (next.Equals(_track)) { Say(cannot); return; }
         _undo.Push(_track);
         _track = next;
         Rebuild();
         Say(message);
         _host.ReviewPreview(_track);
+        if (focusId is { } id) KeepInView(id, focusKey);
+    }
+
+    private void KeepInView(int id, string? key)
+    {
+        if (!_rowById.TryGetValue(id, out var row)) return;
+        row.BringIntoView();
+        if (key == null) return;
+        string tag = $"{id}:{key}";
+        var target = row.GetLogicalDescendants().OfType<Button>().FirstOrDefault(b => Equals(b.Tag, tag) && b.IsVisible);
+        if (target == null) return;
+        LastFocusKey = tag;
+        Dispatcher.UIThread.Post(() => target.Focus());
     }
 
     internal void ApplyFromHost(CaptionTrack track, string message)
     {
         if (_finished) return;
         var next = track with { Lines = CaptionReviewEdits.Lines(track) };
+        var typed = PendingTyping();
+        foreach (var (id, text) in typed)
+        {
+            var was = CaptionReviewEdits.Lines(_track).FirstOrDefault(l => l.Id == id);
+            var incoming = CaptionReviewEdits.Lines(next).FirstOrDefault(l => l.Id == id);
+            if (was != null && incoming != null && string.Equals(was.Text, incoming.Text, StringComparison.Ordinal))
+                next = CaptionReviewEdits.SetText(next, id, text);
+        }
         if (next.Equals(_track)) return;
         _undo.Push(_track);
         _track = next;
         Rebuild();
         Say(message);
+        if (typed.Count > 0) _host.ReviewPreview(_track);
         RuntimeLog.Info("AiCommentary", $"{EaseTag}: a timeline edit was copied into the open caption list.");
     }
 
@@ -626,7 +741,8 @@ internal sealed class AiCaptionReviewWindow : Window
     private void Undo()
     {
         if (_undo.Count == 0) return;
-        _track = _undo.Pop();
+        var now = _track;
+        _track = _undo.Pop() with { VoiceVolume = now.VoiceVolume, DuckUnderVoice = now.DuckUnderVoice, CarveUnderVoice = now.CarveUnderVoice };
         if (_soundPanel != null) _soundPanel.IsVisible = Speaks;
         if (_volumeSlider != null) _volumeSlider.Value = VolumePercent(_track.VoiceVolume);
         _syncingStyle = true;
@@ -635,6 +751,15 @@ internal sealed class AiCaptionReviewWindow : Window
         Rebuild();
         Say("Undone.");
         _host.ReviewPreview(_track);
+    }
+
+    internal void UndoFromHost()
+    {
+        if (_finished) return;
+        CommitTyping();
+        Activate();
+        if (_undo.Count == 0) { Say("Nothing to undo in this list."); return; }
+        Undo();
     }
 
     private void RefreshAsk()
@@ -650,7 +775,7 @@ internal sealed class AiCaptionReviewWindow : Window
     {
         if (_finished || _askCts != null) return false;
         CommitTyping();
-        string? ask = ThrowAwayQuestion(_editingKept, _undo.Count > 0 || !_track.Equals(_original));
+        string? ask = ThrowAwayQuestion(_editingKept, _undo.Count > 0 || !_track.Equals(_baseline));
         if (ask != null && !await _host.ReviewConfirmThrowAwayAsync(this, ask))
         {
             RuntimeLog.Info("AiCommentary", $"{EaseTag}: throw away cancelled; the list stays open.");
@@ -709,13 +834,14 @@ internal sealed class AiCaptionReviewWindow : Window
 
     internal void CloseFromHost()
     {
+        if (!_finished) CommitTyping();
         _finished = true;
         Close();
     }
 
     private void Say(string text) => _status.Text = text;
 
-    private void FollowPlayhead()
+    private void FollowPlayhead(bool scroll = true)
     {
         double sec = _host.ReviewPlayheadSec;
         if (_stopAtSec is { } stop)
@@ -733,7 +859,7 @@ internal sealed class AiCaptionReviewWindow : Window
         if (now is { } id && _rowById.TryGetValue(id, out var row))
         {
             row.BorderBrush = ThemeResources.Brush(this, "AppAccentBrush", Brushes.Gold);
-            if (FocusManager?.GetFocusedElement() is not TextBox) row.BringIntoView();
+            if (scroll && FocusManager?.GetFocusedElement() is not TextBox) row.BringIntoView();
         }
     }
 

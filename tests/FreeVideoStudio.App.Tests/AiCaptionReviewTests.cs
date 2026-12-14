@@ -141,6 +141,8 @@ public sealed class AiCaptionReviewTests
             return Task.FromResult((CaptionReviewEdits.ApplyPronunciations(track, hints), "checked"));
         }
         public void ReviewFinish(bool accept, CaptionTrack track) => Finished = (accept, track);
+        public readonly List<int> Rewrites = new();
+        public void ReviewRewriteLine(int lineId) => Rewrites.Add(lineId);
     }
 
     private static Button Btn(Window w, string startsWith)

@@ -59,7 +59,7 @@
             </StackPanel>
 
             <Grid Grid.Row="3" ColumnDefinitions="Auto,Auto,*,Auto,Auto" Margin="20,16,20,20">
-                <Button Grid.Column="0" Name="DeleteBtn" Content="🗑️ DELETE LINE"
+                <Button Grid.Column="0" Name="DeleteBtn" Content="🗑 DELETE LINE"
                         Classes="Danger" Margin="0,0,8,0"
                         ToolTip.Tip="Remove this caption line. Ctrl+Z brings it back."/>
                 <Button Grid.Column="1" Name="RegenerateBtn" Content="REWRITE THIS LINE"

@@ -21,7 +21,8 @@ public partial class GranularSpeedEditorWindow : ICaptionReviewHost
     {
         if (!_isAiCommentaryPreviewing || _aiCommentaryCandidateTrack is not { } candidate) return;
         if (_captionReview != null) { _captionReview.Activate(); return; }
-        var review = new AiCaptionReviewWindow(this, candidate, _editingKeptCaptions ? WriteNewCaptionsWithAi : null);
+        var review = new AiCaptionReviewWindow(this, candidate, _editingKeptCaptions ? WriteNewCaptionsWithAi : null,
+            _editingKeptCaptions ? _aiCommentaryOriginalTrack ?? new CaptionTrack(Lines: Array.Empty<CaptionLine>()) : null);
         review.Closed += (_, _) => { if (ReferenceEquals(_captionReview, review)) _captionReview = null; };
         _captionReview = review;
         RuntimeLog.Info("AiCommentary", $"{CaptionReviewTag}: opened the caption review list with {candidate.Lines?.Count ?? 0} line(s).");
@@ -102,6 +103,22 @@ public partial class GranularSpeedEditorWindow : ICaptionReviewHost
             RuntimeLog.Warn("LocalVoice", $"{VoicePronunciationHints.Tag}: {ex.Message}");
             return (track, $"Could not reach the AI ({UserFacingError.Describe(ex)}). Your words are kept; the voice guesses how to say them.");
         }
+    }
+
+    internal const string NoLinesToKeepNotice = "There are no caption lines to keep. Add a line or throw them away.";
+
+    private async Task KeepFromBarAsync()
+    {
+        if (!_isAiCommentaryPreviewing) return;
+        if (_captionReview is { } review) { await review.KeepFromHostAsync(); return; }
+        if (_aiCommentaryCandidateTrack?.Lines is not { Count: > 0 }) { Notify(NoLinesToKeepNotice); return; }
+        EndAiCommentaryPreview(accept: true);
+    }
+
+    void ICaptionReviewHost.ReviewRewriteLine(int lineId)
+    {
+        if (SpeakingTrack?.Lines?.FirstOrDefault(l => l.Id == lineId) is not { } line) return;
+        RegenerateCaptionLineAsync(lineId, line.SourceStartSec, line.SourceEndSec).Forget();
     }
 
     void ICaptionReviewHost.ReviewFinish(bool accept, CaptionTrack track)
