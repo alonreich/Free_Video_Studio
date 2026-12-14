@@ -143,6 +143,10 @@ public sealed class AiCaptionReviewTests
         public void ReviewFinish(bool accept, CaptionTrack track) => Finished = (accept, track);
         public readonly List<int> Rewrites = new();
         public void ReviewRewriteLine(int lineId) => Rewrites.Add(lineId);
+        public Func<double, double> ToShown = x => x;
+        public Func<double, double> FromShown = x => x;
+        public double ToShownSec(double sourceSec) => ToShown(sourceSec);
+        public double FromShownSec(double shownSec) => FromShown(shownSec);
     }
 
     private static Button Btn(Window w, string startsWith)
@@ -162,7 +166,6 @@ public sealed class AiCaptionReviewTests
         var w = new AiCaptionReviewWindow(host, Track());
         Assert.Equal(3, Words(w).Length);
         Assert.Equal(3, Boxes(w, "Start time of line").Length);
-        Assert.Equal(3, Boxes(w, "End time of line").Length);
         Click(Btn(w, "▶ 2"));
         Assert.Equal(6, host.PlayedFrom);
         Click(w.GetLogicalDescendants().OfType<Button>().First(b => (b.Content as string) == "🗑 Delete"));
@@ -175,15 +178,13 @@ public sealed class AiCaptionReviewTests
         Click(w.GetLogicalDescendants().OfType<Button>().First(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Move line 1 later"));
         Assert.Equal(2.5, host.Previews[^1].Lines!.Single(l => l.Id == 1).SourceStartSec, 3);
         var start = Boxes(w, "Start time of line").Last();
-        start.Text = "0:10.0";
+        start.Text = "0:11.5";
         start.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
         var typed = host.Previews[^1].Lines!.Single(l => l.Id == 3);
-        Assert.Equal(10, typed.SourceStartSec, 3);
-        Assert.Equal(12, typed.SourceEndSec, 3);
-        var end = Boxes(w, "End time of line").Last();
-        end.Text = "0:13.0";
-        end.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
-        Assert.Equal(13, host.Previews[^1].Lines!.Single(l => l.Id == 3).SourceEndSec, 3);
+        Assert.Equal(11.5, typed.SourceStartSec, 3);
+        Assert.Equal(13.5, typed.SourceEndSec, 3);
+        Click(w.GetLogicalDescendants().OfType<Button>().First(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Make line 4 longer"));
+        Assert.Equal(14, host.Previews[^1].Lines!.Single(l => l.Id == 3).SourceEndSec, 3);
     }
 
     [AvaloniaFact]

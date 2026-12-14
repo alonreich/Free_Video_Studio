@@ -606,6 +606,9 @@ public class AppSettings : FreezableSettings
 
     public bool AiVoiceCarveLast { get => _aiVoiceCarveLastField; set => Set(ref _aiVoiceCarveLastField, value); }
     private bool _aiVoiceCarveLastField = false;
+
+    public bool AiCaptionPlayAfterEdit { get => _aiCaptionPlayAfterEditField; set => Set(ref _aiCaptionPlayAfterEditField, value); }
+    private bool _aiCaptionPlayAfterEditField = true;
 }
 
 public enum AudioFixPrompt

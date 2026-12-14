@@ -25,9 +25,33 @@ public partial class GranularSpeedEditorWindow : ICaptionReviewHost
             _editingKeptCaptions ? _aiCommentaryOriginalTrack ?? new CaptionTrack(Lines: Array.Empty<CaptionLine>()) : null);
         review.Closed += (_, _) => { if (ReferenceEquals(_captionReview, review)) _captionReview = null; };
         _captionReview = review;
+        review.Closed += (_, _) => SetBarKeepVisible(true);
+        SetBarKeepVisible(false);
         RuntimeLog.Info("AiCommentary", $"{CaptionReviewTag}: opened the caption review list with {candidate.Lines?.Count ?? 0} line(s).");
         review.Show(this);
     }
+
+    private void SetBarKeepVisible(bool visible)
+    {
+        if (AiCommentaryAcceptBtnCtl is { } keep) keep.IsVisible = visible;
+        if (AiCommentaryDiscardBtnCtl is { } discard) discard.IsVisible = visible;
+    }
+
+    internal const string ShownClockTag = "CAPTIONCLOCK_01";
+
+    double ICaptionReviewHost.ToShownSec(double sourceSec) => ShownSec(sourceSec);
+
+    double ICaptionReviewHost.FromShownSec(double shownSec) => SourceSecFromShown(shownSec);
+
+    internal static double ShownSecFor(OutputTimeline timeline, double trimStartSec, double sourceSec)
+        => timeline.SourceToOutput(Math.Max(0, sourceSec - trimStartSec));
+
+    internal static double SourceSecFor(OutputTimeline timeline, double trimStartSec, double shownSec)
+        => trimStartSec + timeline.OutputToSourceRelative(Math.Clamp(shownSec, 0, Math.Max(0.001, timeline.TotalOutputSeconds)));
+
+    private double ShownSec(double sourceSec) => ShownSecFor(OutTimeline(), _edit.TrimStartMs / 1000.0, sourceSec);
+
+    private double SourceSecFromShown(double shownSec) => SourceSecFor(OutTimeline(), _edit.TrimStartMs / 1000.0, shownSec);
 
     private void CloseCaptionReview()
     {

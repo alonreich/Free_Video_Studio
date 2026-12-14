@@ -432,7 +432,7 @@ Governs automated first-person commentary narration, syllable-weighted timing, a
     * Center move dragging adjusts both start and end synchronously, clamped within clip boundaries $[0, D_{\text{src}}]$ and strictly forbidden from overlapping adjacent caption cues.
     * Left handle resize modifies $t_{\text{start}}$, clamped such that $t_{\text{start}} \le t_{\text{end}} - 0.2\,\text{s}$ (minimum cue duration $200\,\text{ms}$) and $t_{\text{start}} \ge t_{\text{prev,end}}$.
     * Right handle resize modifies $t_{\text{end}}$, clamped such that $t_{\text{end}} \ge t_{\text{start}} + 0.2\,\text{s}$ and $t_{\text{end}} \le t_{\text{next,start}}$.
-  * **Modal Editing & Regeneration (`EditCaptionDialogWindow`):** Double-clicking an individual cue block opens `EditCaptionDialogWindow` enabling direct text editing, start/end timing adjustment, single-line AI regeneration via `CommentaryService`, and deletion.
+  * **Editing (10 SYS-AIAUDIT18):** double-clicking a cue opens the Check captions list on that line (the edit modal is gone). Lane x = `OutputTimeline.SourceToOutput(source − trim start) / output length × width` for each edge separately, so a cue spanning speed blocks is drawn and dragged accurately; a right-edge drag measures from the cue's end (`DragDeltaSec`, `CAPTIONDRAGEDGE_01`). The list shows and parses timeline (output) seconds and converts back with `OutputToSourceRelative` (`ShownSecFor` / `SourceSecFor`, `CAPTIONCLOCK_01`).
   * **Keyboard Deletion:** Selecting a cue and pressing `Delete` or `Backspace` removes the caption cue, registering a full undo checkpoint.
 * **Document Persistence & Recovery (`CAPTIONS_01`, `CaptionTrackJson`):**
   Full persistence across `.fvsproj` project documents and crash recovery envelopes:

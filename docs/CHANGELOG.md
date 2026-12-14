@@ -12,7 +12,7 @@ What people who use Free Video Studio read: plain-English notes about what chang
 
 - **Safer Projects:** Opening another video or cancelling after export keeps your saved project safe. Projects remember your cover, fades, sound track and trim marks, protect recent edits on exit and keep your cuts after a crash.
 
-- **AI Captions Talk You Through:** Captions walk through the video. The check list opens at once: play, retype or rewrite one line, step times, make a line fit its voice, change voice and look for free. Closing, Undo and timeline edits no longer lose captions or typing, and both KEEP buttons work the same.
+- **AI Captions Talk You Through:** Captions walk through the video. Fixing them is easy: type words and they save, the length follows the words, set just a start time (same clock as the timeline) or press Start here, and lines make room. Double-click the timeline to add a line. Closing or Undo never loses captions.
 
 - **Preview Before Opening:** Pick videos in a window whose preview starts two thirds in (Settings, Files & Folders). Ctrl+O opens it everywhere; Space pauses. Picking the video already open keeps your work. Delete asks first for several videos and is greyed out on USB drives. Slow folders say they are loading.
 
