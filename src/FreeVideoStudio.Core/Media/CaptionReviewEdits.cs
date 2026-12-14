@@ -82,6 +82,28 @@ public static class CaptionReviewEdits
     public static int? LineAt(CaptionTrack? track, double sec)
         => Lines(track).FirstOrDefault(l => sec >= l.SourceStartSec && sec < l.SourceEndSec)?.Id;
 
+    public const string MakeRoomTag = "CAPTIONROOM_01";
+
+    public static CaptionTrack MakeRoom(CaptionTrack track, double maxSec)
+    {
+        var lines = Lines(track).ToList();
+        bool changed = false;
+        for (int i = 1; i < lines.Count; i++)
+        {
+            var prev = lines[i - 1];
+            var cur = lines[i];
+            double need = prev.SourceEndSec + Gap - cur.SourceStartSec;
+            if (need <= 0.0005) continue;
+            double len = cur.SourceEndSec - cur.SourceStartSec;
+            double s = cur.SourceStartSec + need;
+            double e = Math.Min(maxSec, s + len);
+            if (e - s < MinLineSec) continue;
+            lines[i] = cur with { SourceStartSec = s, SourceEndSec = e, Words = CaptionTimeline.DistributeWords(cur.Text, s, e) };
+            changed = true;
+        }
+        return changed ? track with { Lines = lines } : track;
+    }
+
     public static IReadOnlyList<int> ChangedText(CaptionTrack? before, CaptionTrack? after)
     {
         var old = Lines(before).ToDictionary(l => l.Id, l => l.Text);

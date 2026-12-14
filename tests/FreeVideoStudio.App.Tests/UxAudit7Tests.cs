@@ -97,7 +97,6 @@ public class UxAudit7Tests
     [InlineData("GranularSpeedEditorWindow.axaml", "Name=\"AiTrackingAcceptBtn\" Classes=\"Success\" Content=\"KEEP\"")]
     [InlineData("Controls/ErrorDialogWindow.axaml", "Content=\"OK\"")]
     [InlineData("Controls/AiSubjectPickerWindow.axaml", "Content=\"CANCEL\"")]
-    [InlineData("Controls/EditCaptionDialogWindow.axaml", "Name=\"SaveBtn\" Content=\"✓ SAVE\"")]
     [InlineData("Controls/SettingsWindow.axaml.cs", "SetButtonText(\"Save changes\", \"Back to editing\", \"Discard changes\")")]
     public void ButtonsUseOneCaseAndOneWord(string file, string expected)
     {

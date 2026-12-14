@@ -73,7 +73,7 @@ public sealed class AiAudit15Tests
         Assert.Equal("1:05.5", AiCaptionReviewWindow.ClockText(65.5));
         Assert.Equal("0:00.0", AiCaptionReviewWindow.ClockText(-2));
         Assert.Equal("1:00.0", AiCaptionReviewWindow.ClockText(59.97));
-        Assert.True(EditCaptionDialogWindow.TryParseTime(AiCaptionReviewWindow.ClockText(83.2), out double back));
+        Assert.True(AiCaptionReviewWindow.TryParseTime(AiCaptionReviewWindow.ClockText(83.2), out double back));
         Assert.Equal(83.2, back, 3);
     }
 

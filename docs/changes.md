@@ -11,6 +11,8 @@ What ENGINEERS and AI agents read: every change, in technical terms, as it happe
 
 ## Unreleased
 
+- 2026-12-14 · AIAUDIT_18 · Captions ease: timeline-clock times (ShownSecFor/SourceSecFor) + right-edge drag measured from the end (DragDeltaSec); start-only rows, AutoEnd from words, TryParseTime "1 05", Start here, 900 ms typing save, MakeRoom, calm rows, EditCaptionDialogWindow deleted (list opens from lane), empty add, play after edit, bar KEEP hidden (10 SYS-AIAUDIT18)
+
 - 2026-12-14 · AIAUDIT_17 · Captions audit 2: IsDirty counts captions + close asks with unkept captions; editor Ctrl+Z routes to list; typing kept on host edits/close; bar KEEP = list KEEP; baseline for Cancel my changes; undo keeps voice mix; no scroll jump; row Rewrite; stale voice muted + ready note; lane→list; ⏪⏩; one 0.5 s minimum; Make it fit (10 SYS-AIAUDIT17)
 
 - 2026-12-14 · AIAUDIT_16 · Captions audit: lane edits during a check go to the candidate and list (`ApplyCaptionEdit`/`ApplyFromHost`); Throw away asks; editor voice volume syncs, undoable, saved; pronunciation Stop; Voice and look in list; KEEP/Throw away and Check captions names; m:ss.s in Edit; lane keys, handles, live time, theme colours. (AiCaptionReviewWindow.cs, EditCaptionDialog*, GranularSpeedEditorWindow.*)

@@ -95,7 +95,7 @@ public sealed class WindowPlacementTests
         string[] dialogs =
         {
             "AiCommentaryDialogWindow.axaml.cs", "AiSubjectPickerWindow.axaml.cs", "AudioFixPromptWindow.axaml.cs",
-            "CloudSyncProgressWindow.axaml.cs", "ConfirmDialogWindow.axaml.cs", "EditCaptionDialogWindow.axaml.cs",
+            "CloudSyncProgressWindow.axaml.cs", "ConfirmDialogWindow.axaml.cs",
             "ErrorDialogWindow.axaml.cs", "FinishedDialogWindow.axaml.cs", "MemePickerWindow.axaml.cs",
             "MusicAttributionDialogWindow.axaml.cs", "UpdateFinishedWindow.axaml.cs", "AiModeWindow.cs",
             "AiMultiBlockZoomWindow.cs", "AiZoomPreviewModalWindow.cs", "AiZoomStartWindow.cs",

@@ -197,9 +197,6 @@ public sealed class AiAudit17Tests
     [AvaloniaFact]
     public void OneShortestLength_AndClearResizeMessages()
     {
-        Assert.Equal(CaptionReviewEdits.MinLineSec, EditCaptionDialogWindow.MinimumLineSeconds);
-        Assert.Contains("at least 0.5", EditCaptionDialogWindow.Validate("0:01", "0:01.2", "hi").Problem);
-        Assert.Null(EditCaptionDialogWindow.Validate("0:01", "0:01.5", "hi").Problem);
         string lane = Src("GranularSpeedEditorWindow.CaptionsLane.cs");
         Assert.DoesNotContain("- 0.2)", lane);
         Assert.DoesNotContain("+ 0.2,", lane);
@@ -225,12 +222,12 @@ public sealed class AiAudit17Tests
     }
 
     [Fact]
-    public void EditWindow_UsesTheListWording()
+    public void LaneMenu_UsesTheListWording()
     {
-        string xaml = Src("Controls", "EditCaptionDialogWindow.axaml");
-        Assert.Contains("Content=\"🗑 DELETE LINE\"", xaml);
-        Assert.False(xaml.Contains("\uFE0F", StringComparison.Ordinal));
-        Assert.Contains("Content=\"REWRITE THIS LINE\"", xaml);
+        string lane = Src("GranularSpeedEditorWindow.CaptionsLane.cs");
+        Assert.Contains("Header = \"🗑 Delete\"", lane);
+        Assert.False(lane.Contains("\uFE0F", StringComparison.Ordinal));
+        Assert.Contains("Header = \"✨ Rewrite this line\"", lane);
     }
 
     [AvaloniaFact]

@@ -84,9 +84,11 @@ public sealed class UiAuditFixTests
     [InlineData(" 3 ", 3)]
     [InlineData("0:12.5", 12.5)]
     [InlineData("1:05", 65)]
+    [InlineData("1 05", 65)]
+    [InlineData("65", 65)]
     public void CaptionTimesAcceptCommonFormats(string text, double expected)
     {
-        Assert.True(EditCaptionDialogWindow.TryParseTime(text, out double seconds));
+        Assert.True(AiCaptionReviewWindow.TryParseTime(text, out double seconds));
         Assert.Equal(expected, seconds, 6);
     }
 
@@ -97,22 +99,23 @@ public sealed class UiAuditFixTests
     [InlineData("1:75")]
     [InlineData("1:2:3")]
     public void CaptionTimesRejectNonsense(string text) =>
-        Assert.False(EditCaptionDialogWindow.TryParseTime(text, out _));
+        Assert.False(AiCaptionReviewWindow.TryParseTime(text, out _));
 
-    [Fact]
+    [AvaloniaFact]
     public void CaptionEditIsRejectedWithAReasonInsteadOfSilentlyChanged()
     {
-        Assert.Contains("Start time", EditCaptionDialogWindow.Validate("abc", "2", "hi").Problem);
-        Assert.Contains("End time is not", EditCaptionDialogWindow.Validate("1", "x", "hi").Problem);
-        Assert.Contains("after the start", EditCaptionDialogWindow.Validate("5", "4", "hi").Problem);
-        Assert.Contains("empty", EditCaptionDialogWindow.Validate("1", "2", "   ").Problem);
-        Assert.True(EditCaptionDialogWindow.Validate("1", "2", "   ", requireText: false).IsValid);
-
-        var ok = EditCaptionDialogWindow.Validate("1,5", "0:03", "nice shot");
-        Assert.True(ok.IsValid);
-        Assert.Equal(1.5, ok.StartSec, 6);
-        Assert.Equal(3, ok.EndSec, 6);
-        Assert.Null(ok.Problem);
+        var host = new AiCaptionReviewTests.FakeHost();
+        var w = new AiCaptionReviewWindow(host, new FreeVideoStudio.Core.Media.CaptionTrack(Lines: new[] { new FreeVideoStudio.Core.Media.CaptionLine(1, 2, 4, "hi") }));
+        var start = Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(w).OfType<Avalonia.Controls.TextBox>()
+            .First(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Start time of line 1");
+        start.Text = "abc";
+        start.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Avalonia.Input.Key.Enter });
+        Assert.Equal("abc", start.Text);
+        Assert.Empty(host.Previews);
+        Assert.Contains(Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(w).OfType<Avalonia.Controls.TextBlock>(), t => t.Text == AiCaptionReviewWindow.TimeHint);
+        start.Text = "1,5";
+        start.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Avalonia.Input.Key.Enter });
+        Assert.Equal(1.5, host.Previews[^1].Lines![0].SourceStartSec, 6);
     }
 
     [Fact]
@@ -216,13 +219,17 @@ public sealed class UiAuditFixTests
         Assert.Equal(Color.Parse("#facc15"), Assert.IsAssignableFrom<ISolidColorBrush>(themeless).Color);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void CaptionTimesMustStayInsideTheVideo()
     {
-        Assert.Contains("past the end", EditCaptionDialogWindow.Validate("50", "70", "hi", minSec: 0, maxSec: 60).Problem);
-        Assert.Contains("past the end", EditCaptionDialogWindow.Validate("5000", "5001", "hi", minSec: 0, maxSec: 60).Problem);
-        Assert.Contains("before the video starts", EditCaptionDialogWindow.Validate("1", "3", "hi", minSec: 2, maxSec: 60).Problem);
-        Assert.True(EditCaptionDialogWindow.Validate("58", "60.00", "hi", minSec: 0, maxSec: 59.996).IsValid);
-        Assert.True(EditCaptionDialogWindow.Validate("5000", "5001", "hi").IsValid);
+        var host = new AiCaptionReviewTests.FakeHost();
+        var w = new AiCaptionReviewWindow(host, new FreeVideoStudio.Core.Media.CaptionTrack(Lines: new[] { new FreeVideoStudio.Core.Media.CaptionLine(1, 2, 4, "hi") }));
+        var start = Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(w).OfType<Avalonia.Controls.TextBox>()
+            .First(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Start time of line 1");
+        start.Text = "5000";
+        start.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Avalonia.Input.Key.Enter });
+        var line = host.Previews[^1].Lines![0];
+        Assert.True(line.SourceEndSec <= host.ReviewBounds.Max + 1e-6);
+        Assert.Equal(2, line.SourceEndSec - line.SourceStartSec, 3);
     }
 }

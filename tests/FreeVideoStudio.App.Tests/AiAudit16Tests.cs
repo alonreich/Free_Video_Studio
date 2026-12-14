@@ -96,8 +96,9 @@ public sealed class AiAudit16Tests
         var moved = host.Previews[^1].Lines!.Single(l => l.Id == 2);
         Assert.Equal(6.1, moved.SourceStartSec, 3);
         Assert.Equal(8.1, moved.SourceEndSec, 3);
-        var end = Named<TextBox>(w, "End time of line 2");
-        end.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Down, KeyModifiers = KeyModifiers.Shift });
+        start = Named<TextBox>(w, "Start time of line 2");
+        start.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Down, KeyModifiers = KeyModifiers.Shift });
+        Assert.Equal(5.6, host.Previews[^1].Lines!.Single(l => l.Id == 2).SourceStartSec, 3);
         Assert.Equal(7.6, host.Previews[^1].Lines!.Single(l => l.Id == 2).SourceEndSec, 3);
     }
 
@@ -105,7 +106,7 @@ public sealed class AiAudit16Tests
     public void Rows_GroupMoveButtonsByTheTimeTheyChange_AndNameThem()
     {
         var w = new AiCaptionReviewWindow(new AiCaptionReviewTests.FakeHost(), Track());
-        foreach (string name in new[] { "Move line 1 earlier", "Move line 1 later", "Make line 1 shorter", "Make line 1 longer", "Delete line 1", "Move line 1 to the play position" })
+        foreach (string name in new[] { "Move line 1 earlier", "Move line 1 later", "Make line 1 shorter", "Make line 1 longer", "Delete line 1", "Start line 1 here" })
         {
             var b = Named<Button>(w, name);
             Assert.True(b.MinWidth >= 24 && b.MinHeight >= 24, name);
@@ -168,20 +169,16 @@ public sealed class AiAudit16Tests
     }
 
     [AvaloniaFact]
-    public void EditDialog_UsesClockTimes_LineNumbers_AndWarnsAboutLongLines()
+    public void List_UsesClockTimes_LineNumbers_AndWarnsAboutLongLines()
     {
         var line = Line(9, 65.5, 66.5, "one two three four five six seven eight nine ten");
-        var dlg = new EditCaptionDialogWindow(line, 0, 120, number: 2, speaks: true);
-        var boxes = dlg.GetLogicalDescendants().OfType<TextBox>().ToList();
-        Assert.Equal("1:05.5", boxes.First(b => b.Name == "StartTimeBox").Text);
-        Assert.Equal("1:06.5", boxes.First(b => b.Name == "EndTimeBox").Text);
-        Assert.Equal("Edit caption line 2", dlg.GetLogicalDescendants().OfType<TextBlock>().First(t => t.Name == "DialogTitleText").Text);
-        var note = dlg.GetLogicalDescendants().OfType<TextBlock>().First(t => t.Name == "VoiceNoteText");
-        Assert.True(note.IsVisible);
-        Assert.Contains("Too many words", note.Text);
-        var silent = new EditCaptionDialogWindow(line, 0, 120, number: 2, speaks: false);
-        Assert.False(silent.GetLogicalDescendants().OfType<TextBlock>().First(t => t.Name == "VoiceNoteText").IsVisible);
-        Assert.Contains("0:02.0", EditCaptionDialogWindow.Validate("1", "3", "hi", minSec: 2, maxSec: 60).Problem);
+        var host = new AiCaptionReviewTests.FakeHost();
+        var talking = new AiCaptionReviewWindow(host, new CaptionTrack(Lines: new[] { Line(1, 60, 61, "Hi"), line }, Voice: CaptionVoice.Female));
+        Assert.Equal("1:05.5", Named<TextBox>(talking, "Start time of line 2").Text);
+        Assert.Contains(talking.GetLogicalDescendants().OfType<TextBlock>(), t => t.IsVisible && (t.Text ?? "").Contains("Too many words"));
+        var silent = new AiCaptionReviewWindow(host, new CaptionTrack(Lines: new[] { line }));
+        Assert.DoesNotContain(silent.GetLogicalDescendants().OfType<TextBlock>(), t => t.IsVisible && (t.Text ?? "").Contains("Too many words"));
+        Assert.False(File.Exists(RepoRoot.SourcePath("src", "FreeVideoStudio.App", "Controls", "EditCaptionDialogWindow.axaml")));
     }
 
     [Fact]
@@ -252,8 +249,6 @@ public sealed class AiAudit16Tests
             Assert.DoesNotContain(old, ai);
         foreach (string old in new[] { "regenerate with AI", "Regeneration Failed", "Cross-Clip Caption", "Caption #", "line #{lineId} deleted", "for this block" })
             Assert.DoesNotContain(old, lane);
-        Assert.DoesNotContain("Commentary", Src("Controls", "EditCaptionDialogWindow.axaml"));
-        Assert.DoesNotContain("(seconds)", Src("Controls", "EditCaptionDialogWindow.axaml"));
         Assert.DoesNotContain("generating commentary", Src("Controls", "AiCommentaryDialogWindow.axaml"));
     }
 
