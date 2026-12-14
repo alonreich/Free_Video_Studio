@@ -20,7 +20,6 @@
                 </Border>
 
                 <StackPanel Grid.Row="1" Margin="24,14,24,10" Spacing="6">
-                    <TextBlock Text="Generate AI Captions" FontSize="{DynamicResource AppFontSize18}" FontWeight="Bold" Foreground="{DynamicResource AppTextPrimaryBrush}"/>
                     <TextBlock Text="{Binding IntroText}"
                                Foreground="{DynamicResource AppTextMutedBrush}" FontSize="{DynamicResource AppFontSize12}" TextWrapping="Wrap"/>
                     <Border Background="{DynamicResource AppSurfaceSubtleBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,7">
@@ -139,7 +138,7 @@
                                 <StackPanel Orientation="Horizontal" Spacing="20">
                                     <RadioButton GroupName="CommentaryScope" Content="Whole video" IsChecked="{Binding IsEntireTimeline}"/>
                                     <RadioButton GroupName="CommentaryScope" Content="Selected block only" IsChecked="{Binding IsSelectedBlock}"
-                                                 IsEnabled="{Binding HasSelectedSegment}" ToolTip.Tip="{Binding SelectedSegmentTip}"/>
+                                                 IsEnabled="{Binding HasSelectedSegment}" ToolTip.Tip="{Binding SelectedSegmentTip}" ToolTip.ShowOnDisabled="True"/>
                                 </StackPanel>
                             </StackPanel>
                         </Border>

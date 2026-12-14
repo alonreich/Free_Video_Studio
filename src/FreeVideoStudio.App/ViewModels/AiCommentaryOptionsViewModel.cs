@@ -99,7 +99,7 @@ public sealed class AiCommentaryOptionsViewModel : ViewModelBase
 
     public string SelectedSegmentTip => HasSelectedSegment
         ? "Caption only the speed block selected on the timeline."
-        : "No speed block currently selected on the timeline.";
+        : "Select a block on the timeline first.";
 
     public bool IsAdvancedOpen { get => _isAdvancedOpen; set => SetProperty(ref _isAdvancedOpen, value); }
 

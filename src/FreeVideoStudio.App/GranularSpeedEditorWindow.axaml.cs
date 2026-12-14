@@ -5442,8 +5442,10 @@ public partial class GranularSpeedEditorWindow : Window
         return _granularRecoveryWriter.FinishAsync();
     }
 
-    internal const string DiscardOnCloseTitle = "Discard your speed changes?";
-    internal const string DiscardOnCloseMessage = "Closing now throws away the speed changes made here.";
+    internal const string DiscardOnCloseTitle = "Discard your changes?";
+    internal const string DiscardOnCloseMessage = "Closing now throws away the changes made here.";
+    internal const string DiscardCaptionsOnCloseMessage = "Closing now throws away the changes made here, and the AI captions you have not kept yet.";
+    internal const string CloseGuardTag = "CAPTIONCLOSE_01";
     private bool _discardConfirmed;
     private bool _askingDiscard;
     internal System.Func<Task<bool>>? DiscardOnCloseDecisionSeam { get; set; }
@@ -5456,7 +5458,7 @@ public partial class GranularSpeedEditorWindow : Window
         {
             discard = DiscardOnCloseDecisionSeam != null
                 ? await DiscardOnCloseDecisionSeam()
-                : await Controls.ConfirmDialogWindow.AskAsync(this, DiscardOnCloseMessage, DiscardOnCloseTitle, "DISCARD CHANGES", "KEEP EDITING", destructive: true);
+                : await Controls.ConfirmDialogWindow.AskAsync(this, _isAiCommentaryPreviewing ? DiscardCaptionsOnCloseMessage : DiscardOnCloseMessage, DiscardOnCloseTitle, "DISCARD CHANGES", "KEEP EDITING", destructive: true);
         }
         finally { _askingDiscard = false; }
         if (!discard) return;
@@ -5469,8 +5471,9 @@ public partial class GranularSpeedEditorWindow : Window
         if (_isSafeToClose) { base.OnClosing(e); return; }
         e.Cancel = true;
         if (_editorClosing) return;
-        if (!Accepted && !_discardConfirmed && _edit.IsDirty)
+        if (!Accepted && !_discardConfirmed && (_edit.IsDirty || _isAiCommentaryPreviewing))
         {
+            RuntimeLog.Info("Granular close", $"{CloseGuardTag}: asking before close (captions changed: {_edit.CaptionsChanged}, unkept AI captions: {_isAiCommentaryPreviewing}).");
             if (!_askingDiscard) AskDiscardThenCloseAsync().Forget();
             return;
         }

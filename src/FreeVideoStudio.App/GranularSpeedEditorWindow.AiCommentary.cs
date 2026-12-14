@@ -42,7 +42,7 @@ public partial class GranularSpeedEditorWindow
             this.Activated += (_, _) => ApplyCaptionsButtonLook(btn);
         }
         if (AiCommentaryCancelBtnCtl is { } cancelBtn) cancelBtn.Click += (_, _) => CancelAiCommentary();
-        if (AiCommentaryAcceptBtnCtl is { } acceptBtn) acceptBtn.Click += (_, _) => EndAiCommentaryPreview(accept: true);
+        if (AiCommentaryAcceptBtnCtl is { } acceptBtn) acceptBtn.Click += async (_, _) => await KeepFromBarAsync();
         if (AiCommentaryDiscardBtnCtl is { } discardBtn) discardBtn.Click += async (_, _) => await ThrowAwayPreviewAsync();
         if (AiCommentaryEditLinesBtnCtl is { } editLinesBtn) editLinesBtn.Click += (_, _) => OpenCaptionReview();
 
