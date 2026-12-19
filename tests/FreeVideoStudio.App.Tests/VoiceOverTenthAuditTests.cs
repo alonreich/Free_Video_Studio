@@ -20,7 +20,7 @@ public sealed class VoiceOverTenthAuditTests
     public void StaleManagerMustNotResurrectCommittedTake()
     {
         var store = new MemoryStore();
-        string root = @"C:\FreeVideoStudio\audit-memory-" + Guid.NewGuid().ToString("N");
+        string root = Path.Combine(Path.GetTempPath(), "audit-memory-" + Guid.NewGuid().ToString("N"));
         VoiceOverRecoveryManager Manager() => new(() => @"C:\clips\same.mp4", () => root, store);
         var original = Manager();
         original.RegisterFailedTake(new VoiceOverWindow.VoiceOverSession { WavPath = "memory.wav", StartSec = 1, EndSec = 2 }, null, "failure");
@@ -38,7 +38,7 @@ public sealed class VoiceOverTenthAuditTests
     public async Task RecordingMustNotStartWhileRecoveryOwnsSession()
     {
         var store = new MemoryStore { BlockValidation = true };
-        string root = @"C:\FreeVideoStudio\audit-memory-" + Guid.NewGuid().ToString("N");
+        string root = Path.Combine(Path.GetTempPath(), "audit-memory-" + Guid.NewGuid().ToString("N"));
         VoiceOverWindow.RecoveryStoreSeam = store;
         VoiceOverWindow.RecoveryDirectorySeam = () => root;
         using var capture = Capture();

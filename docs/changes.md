@@ -11,6 +11,8 @@ What ENGINEERS and AI agents read: every change, in technical terms, as it happe
 
 ## Unreleased
 
+- 2026-12-19 · Repository moved from `C:\FreeVideoStudio` to `C:\Software_Development\FreeVideoStudio`: 05 storage table now uses repository-relative dev paths, `New-Release.md` uses repository-relative paths and `VoiceOverTenthAuditTests` uses a temp root, so no doc or test depends on where the repository lives; scripts and CI were already location-independent (`%~dp0`); `Sanitize_Check.cmd` now finds `..\..\Sanitization\Compiled` directly
+
 - 2026-12-14 · AIAUDIT_18 · Captions ease: timeline-clock times (ShownSecFor/SourceSecFor) + right-edge drag measured from the end (DragDeltaSec); start-only rows, AutoEnd from words, TryParseTime "1 05", Start here, 900 ms typing save, MakeRoom, calm rows, EditCaptionDialogWindow deleted (list opens from lane), empty add, play after edit, bar KEEP hidden (10 SYS-AIAUDIT18)
 
 - 2026-12-14 · AIAUDIT_17 · Captions audit 2: IsDirty counts captions + close asks with unkept captions; editor Ctrl+Z routes to list; typing kept on host edits/close; bar KEEP = list KEEP; baseline for Cancel my changes; undo keeps voice mix; no scroll jump; row Rewrite; stale voice muted + ready note; lane→list; ⏪⏩; one 0.5 s minimum; Make it fit (10 SYS-AIAUDIT17)

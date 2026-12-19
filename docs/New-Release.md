@@ -1,4 +1,4 @@
-﻿# NEW RELEASE — WHAT TO DO NOW (about 10 minutes, free)
+# NEW RELEASE — WHAT TO DO NOW (about 10 minutes, free)
 
 **Why:** every new release is a brand-new file, and Windows has never seen it before.
 Microsoft Defender's AI may call it a virus for the first few days. Telling Microsoft
@@ -9,14 +9,14 @@ Two tabs just opened in Notepad++:
 - **this checklist**
 - **submission-text.txt**: every answer for Microsoft's form, ready to copy
 
-Your files are ready in `C:\FreeVideoStudio\obj\ReleaseSubmit\`.
+Your files are ready in `.\obj\ReleaseSubmit\`.
 
 ---
 
 ## STEP 1 — Scan the new file at VirusTotal (2 min)
 
 1. Open **https://www.virustotal.com**
-2. Drag in `C:\FreeVideoStudio\compiled\FreeVideoStudio.exe` (it takes files up to 650 MB).
+2. Drag in `.\compiled\FreeVideoStudio.exe` (it takes files up to 650 MB).
    VirusTotal unpacks the Inno Setup package and scans every file inside it separately (NODROPPER_01).
 3. Wait for the result. Find the row named **Microsoft**.
 4. Write down every antivirus name that shows a red warning. You'll need them in Step 3.
@@ -29,7 +29,7 @@ Your files are ready in `C:\FreeVideoStudio\obj\ReleaseSubmit\`.
 1. Open **https://www.microsoft.com/en-us/wdsi/filesubmission**
 2. Choose **Software developer**, then **Continue**.
 3. Fill in the form by copying from the **submission-text.txt** tab, field by field.
-4. **Select the file:** `C:\FreeVideoStudio\obj\ReleaseSubmit\FreeVideoStudio-program-<version>.zip`
+4. **Select the file:** `.\obj\ReleaseSubmit\FreeVideoStudio-program-<version>.zip`
    - Microsoft only accepts files up to 50 MB. The installer is too big, so this zip holds the program file from inside it.
 5. Optional: paste the VirusTotal link from Step 1 at the end of **Additional information**.
 6. Tick the "I'm not a robot" check, then **Submit**.
