@@ -194,22 +194,14 @@ internal static class GitHubReleasePublisher
             int pruned = 0;
             foreach (string oldTag in doomed)
             {
-                if (!Cli.TryCapture("gh", ["release", "view", oldTag, "--repo", repo, "--json", "assets", "--jq", ".assets[].name"], out var names))
-                {
-                    log.Warn($"[PUBLISH] Could not list the files of {oldTag}; left as it is.");
-                    continue;
-                }
-                if (names.Count == 0) continue;
-                log.Info($"[PUBLISH] Removing the {names.Count} downloadable file(s) of {oldTag} (its page, notes and tag are kept).");
+                log.Info($"[PUBLISH] Deleting {oldTag} and its tag (older than the newest {StableReleasesKept} releases).");
+                int exit = Cli.RunQuiet("gh", ["release", "delete", oldTag, "--repo", repo, "--yes", "--cleanup-tag"]);
+                if (exit != 0) { log.Warn($"[PUBLISH] Could not delete {oldTag} (exit code {exit}); the next release tries again."); continue; }
+                Cli.RunQuiet("git", ["tag", "-d", oldTag]);
                 pruned++;
-                foreach (string name in names)
-                {
-                    int exit = Cli.RunQuiet("gh", ["release", "delete-asset", oldTag, name, "--repo", repo, "--yes"]);
-                    if (exit != 0) log.Warn($"[PUBLISH] Could not remove {name} from {oldTag} (exit code {exit}).");
-                }
             }
             if (pruned == 0)
-                log.Info($"[PUBLISH] Retention policy: files of the newest {StableReleasesKept} releases kept. Nothing to remove.");
+                log.Info($"[PUBLISH] Retention policy: the newest {StableReleasesKept} releases are kept. Nothing to delete.");
         }
         catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException or IOException)
         {

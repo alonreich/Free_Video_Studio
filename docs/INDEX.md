@@ -1452,7 +1452,7 @@ DELTABASE_01                                 09 DIST-SMART   (patch bases = veri
 ASSETHASH_01                                 09 DIST-SMART | 09 SYS-AUTOUPDATE   (asset SHA-256 before use, capped decompression, patch header check)
 RELGATE_01                                   09 DIST-RELEASEGATE   (release transaction: preflight, version commit + tag, undo, push)
 RELTAG_01                                    09 DIST-RELEASEGATE | DIST-SPLIT   (release created from the pushed tag, --verify-tag)
-RETAIN_01                                    09 DIST-RETENTION   (10 stable + newer betas kept; tags never deleted)
+RETAIN_01                                    09 DIST-RETENTION   (newest 10 stable releases kept; older ones deleted with their tags)
 RETAIN_02                                    09 DIST-RETENTION   (retention removes old FILES only; release pages + notes kept)
 RELQA_01                                     09 DIST-RELEASEGATE   (green CI on the commit + local sentinels/tests before stamping)
 RELNOPROMPT_01                               09 DIST-RELEASEGATE   (no PUBLISH prompt; RELQA_02 retired)
