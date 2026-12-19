@@ -31,7 +31,7 @@
   production files carry no `[SPEC CONTRACT]` headers. Engineering tags (`ABC_01`) route requirements: they live in
   `build/sentinels.txt` (`TAG=path#Symbol`) and `docs/CODE_NOTES_*.md`, never as text in a `.cs` file.
 * **No comments in code (NOCOMMENTS_01–04, user decisions 2026-11-13/15/16/22):** code files, tests and the data lists `build/sentinels.txt` / `build/revoked-signers.txt` carry no comments and no extra blank lines; documentation is never touched. Explanations go in the owning spec; removed text is in `docs/CODE_NOTES_*.md` (grep-only). Scope, kept-line exceptions, the `TAG=path#Symbol` sentinel form, split fake test keys and the remover `.\developer_tools\Find_and_Remove_Comments.cmd`: [`05` SYS-VERIFYTOOL](05_SYSTEM_LIFECYCLE_STORAGE.md#SYS-VERIFYTOOL).
-* **All developer tools live in `developer_tools/` (DEVTOOLS_01, user decision 2026-11-16):** every developer-only script, console app or helper (never shipped) goes in `developer_tools/` — one file per script, or one sub-folder per C# project (`developer_tools/<Name>/<Name>.csproj`). There is no `tools/` folder; do not create one or put tools anywhere else. The comment and blank-line remover is run by `developer_tools/Find_and_Remove_Comments.cmd`, which starts `developer_tools/CommentRemover/CommentRemover.csproj` (a launcher may sit next to its project under a different name, so tab completion finds the launcher first). The list of tools is in [`REPO_MAP.md`](REPO_MAP.md).
+* **All developer tools live in `developer_tools/` (DEVTOOLS_01, user decision 2026-11-16):** every developer-only script, console app or helper (never shipped) goes in `developer_tools/` — one file per script, or one sub-folder per C# project (`developer_tools/<Name>/<Name>.csproj`). There is no `tools/` folder; do not create one or put tools anywhere else. The comment and blank-line remover is the shared one: `developer_tools/Find_and_Remove_Comments.cmd` runs `..\Sanitization\Compiled\remove-comments.exe`.
 * **Land the sentinel with the fix:** a guarded fix adds its `TAG=path` (tag in non-comment code) or `TAG=path#Symbol` line to `build/sentinels.txt` in the
   same change (checked by `build/FvsVerify` via `dev.cmd`, DEVVERIFY_01, and by
   `ArchitectureRuleTests.EveryFixSentinelStillResolves` in CI). Sentinels fail verification when their
@@ -75,7 +75,7 @@ structure without all of these ([`09` DIST-RELEASENOTES](09_DISTRIBUTION_AND_REL
    for an internal-only app change).
 6. **Leak check before every commit:** run `.\developer_tools\Sanitize_Check.cmd` (read-only `ai-sanitize check`;
    it must end with `leaks=0` and "safe to commit and push"). A false alarm goes in
-   `developer_tools/Sanitize/allowlist.txt`. Never run `Sanitize.cmd` without the owner: it changes files (`05` SANITIZE_01).
+   `build/sanitize-allowlist.txt` (`05` SANITIZE_01).
 
 ### 0.3a The A/V regression gate — NOT DONE UNTIL IT PASSES (AVREG_01)  {#GOV-AVGATE}
 

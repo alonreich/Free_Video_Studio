@@ -12,12 +12,12 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
     <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.12.0" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" PrivateAssets="all" />
     <PackageReference Include="Avalonia.Headless.XUnit" Version="11.3.22" />
     <ProjectReference Include="..\..\src\FreeVideoStudio.App\FreeVideoStudio.App.csproj" />
     <ProjectReference Include="..\..\src\FreeVideoStudio.Core\FreeVideoStudio.Core.csproj" />
     <ProjectReference Include="..\..\build\FvsVerify\FvsVerify.csproj" />
-    <ProjectReference Include="..\..\developer_tools\CommentRemover\CommentRemover.csproj" />
     <ProjectReference Include="..\..\build\FvsBuild\FvsBuild.csproj" />
   </ItemGroup>
   <ItemGroup>

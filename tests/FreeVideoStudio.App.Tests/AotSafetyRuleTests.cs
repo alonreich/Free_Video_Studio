@@ -101,7 +101,7 @@ public sealed class AotSafetyRuleTests
     public void EveryFirstPartyProjectTargetsStableDotNet11WithTheDefaultLanguage()
     {
         var projects = FirstPartyProjects().ToList();
-        Assert.True(projects.Count >= 14, $"Expected the 14 first-party projects, found {projects.Count}.");
+        Assert.True(projects.Count >= 13, $"Expected the 13 first-party projects, found {projects.Count}.");
         foreach (string project in projects)
         {
             var doc = XDocument.Load(project);

@@ -70,7 +70,6 @@ try {
         $all += Invoke-Suite 'App' 'tests/FreeVideoStudio.App.Tests/FreeVideoStudio.App.Tests.csproj' $appFilter
         $all += Invoke-Suite 'Verifier' 'tests/FvsVerify.Tests/FvsVerify.Tests.csproj' ''
         $all += Invoke-Check 'Sentinels' 'dotnet' @('run', '--project', 'build/FvsVerify/FvsVerify.csproj', '-c', 'Release', '--no-build')
-        $all += Invoke-Check 'Python' 'python' @('-B', '-m', 'unittest', 'discover', '-s', 'tests/DeveloperTools.Tests', '-v')
         $all += Invoke-Check 'DevSandbox' 'powershell' @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'tests/DevHarness.Tests/DevSandbox.Tests.ps1')
     }
     if ($Mode -eq 'all') {

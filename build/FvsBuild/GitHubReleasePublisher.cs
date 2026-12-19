@@ -7,7 +7,7 @@ namespace FvsBuild;
 
 internal static class GitHubReleasePublisher
 {
-    internal const int StableReleasesKept = 5;
+    internal const int StableReleasesKept = 10;
 
     internal const string UpgradeSmokeWorkflow = "upgrade-smoke.yml";
 

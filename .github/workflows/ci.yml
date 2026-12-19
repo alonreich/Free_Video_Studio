@@ -32,13 +32,6 @@ jobs:
       - name: Test the checker itself
         run: dotnet test tests/FvsVerify.Tests/FvsVerify.Tests.csproj -c Release --logger "trx;LogFileName=fvsverify.trx"
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
-      - name: Test AI code exporter
-        run: python -B -m unittest discover -s tests/DeveloperTools.Tests -v
-
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4

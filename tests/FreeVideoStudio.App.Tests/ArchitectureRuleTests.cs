@@ -389,6 +389,14 @@ public sealed class ArchitectureRuleTests
           + Environment.NewLine + string.Join(Environment.NewLine, sites));
     }
 
+    private static int CountComments(string text) =>
+        Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(text).GetRoot().DescendantTrivia(descendIntoTrivia: true)
+            .Count(t => Microsoft.CodeAnalysis.CSharp.CSharpExtensions.Kind(t)
+                is Microsoft.CodeAnalysis.CSharp.SyntaxKind.SingleLineCommentTrivia
+                or Microsoft.CodeAnalysis.CSharp.SyntaxKind.MultiLineCommentTrivia
+                or Microsoft.CodeAnalysis.CSharp.SyntaxKind.SingleLineDocumentationCommentTrivia
+                or Microsoft.CodeAnalysis.CSharp.SyntaxKind.MultiLineDocumentationCommentTrivia);
+
     [Fact]
     public void NoCSharpFileContainsAComment()
     {
@@ -399,7 +407,7 @@ public sealed class ArchitectureRuleTests
             .SelectMany(d => Directory.EnumerateFiles(d, "*.cs", SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{sep}bin{sep}", StringComparison.OrdinalIgnoreCase)
                         && !f.Contains($"{sep}obj{sep}", StringComparison.OrdinalIgnoreCase))
-            .Select(f => (File: RepoRoot.Relative(f), Count: FvsComments.CommentScanner.CountComments(File.ReadAllText(f))))
+            .Select(f => (File: RepoRoot.Relative(f), Count: CountComments(File.ReadAllText(f))))
             .Where(x => x.Count > 0)
             .Select(x => $"{x.File}: {x.Count} comment(s)")
             .ToList();

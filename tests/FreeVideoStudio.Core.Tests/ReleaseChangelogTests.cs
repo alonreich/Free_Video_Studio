@@ -119,10 +119,15 @@ public sealed class ReleaseChangelogTests : IDisposable
     }
 
     [Fact]
-    public void Retain01_KeepsFiveReleases_AndNeverTouchesPreReleasesDraftsOrNonVersions()
+    public void Retain01_KeepsTenReleases_AndNeverTouchesPreReleasesDraftsOrNonVersions()
     {
         string json = """
             [
+              {"tagName":"v2026.10.22.0900","isDraft":false,"isPrerelease":false},
+              {"tagName":"v2026.10.21.0900","isDraft":false,"isPrerelease":false},
+              {"tagName":"v2026.10.20.0900","isDraft":false,"isPrerelease":false},
+              {"tagName":"v2026.10.19.0900","isDraft":false,"isPrerelease":false},
+              {"tagName":"v2026.10.18.0900","isDraft":false,"isPrerelease":false},
               {"tagName":"v2026.10.17.0900","isDraft":false,"isPrerelease":true},
               {"tagName":"v2026.10.16.0900","isDraft":false,"isPrerelease":false},
               {"tagName":"v2026.10.15.0900","isDraft":false,"isPrerelease":true},

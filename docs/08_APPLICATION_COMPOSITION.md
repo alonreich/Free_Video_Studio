@@ -284,7 +284,7 @@ printed. `AotSafetyRuleTests.ReleaseAndCiNativeAotPublishesFailOnAnyWarning` pin
 SDK version.
 
 `CICOVER_01` (2026-12-12): `build-and-test` also builds every tracked `*.csproj` that is NOT in
-`FreeVideoStudio.sln` (FvsBuild, AiBakeOff, CommentRemover, VoiceSamples, DesktopPreviewSmoke,
+`FreeVideoStudio.sln` (FvsBuild, AiBakeOff, VoiceSamples, DesktopPreviewSmoke,
 MediaPipelineChecks, VoiceOverNativeSmoke), found with `git ls-files` minus `dotnet sln list`, so a new
 project is covered without editing the workflow; fewer than 7 on either side fails the step. `aot-publish`
 then LAUNCHES the program it just published: it copies `FreeVideoStudio.exe` to `obj/ci-aot/` (NativeSmoke

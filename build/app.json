@@ -1,6 +1,9 @@
 {
   "name": "Free Video Studio",
   "orchestrator": "build/FvsBuild/FvsBuild.csproj",
+  "checks": [
+    { "title": "Every test (tests/run-av-tests.cmd)", "run": ["cmd", "/c", "tests\\run-av-tests.cmd"] }
+  ],
   "dev": [
     { "run": ["dotnet", "run", "--project", "build/FvsVerify/FvsVerify.csproj", "-v", "q", "--", "{repo}"] },
     { "run": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "build/DevRun.ps1"] }

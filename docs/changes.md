@@ -11,6 +11,8 @@ What ENGINEERS and AI agents read: every change, in technical terms, as it happe
 
 ## Unreleased
 
+- 2026-12-19 · SANITIZE_01, RETAIN_01, NOCOMMENTS_02 · Unified workflow: the release gate uses the shared `ai-sanitize.exe` (`build/FvsBuild/LeakScan.cs`, allow list moved to `build/sanitize-allowlist.txt`); `developer_tools/Find_and_Remove_Comments.cmd` runs the shared `remove-comments.exe` (own `CommentRemover`, `FvsCommentsToolTests`, `Sanitize.cmd` and `Sanitize\` removed; `NoCSharpFileContainsAComment` counts with Roslyn); retention keeps 10 stable releases; `Pull_Code_files.py` and its tests removed (CODEEXPORT_01/02 retired); tests through `developer_tools\Run_Tests.cmd`; shared `.github/workflows/leak-check.yml`.
+
 - 2026-12-19 · Repository moved from `C:\FreeVideoStudio` to `C:\Software_Development\FreeVideoStudio`: 05 storage table now uses repository-relative dev paths, `New-Release.md` uses repository-relative paths and `VoiceOverTenthAuditTests` uses a temp root, so no doc or test depends on where the repository lives; scripts and CI were already location-independent (`%~dp0`); `Sanitize_Check.cmd` now finds `..\..\Sanitization\Compiled` directly
 
 - 2026-12-14 · AIAUDIT_18 · Captions ease: timeline-clock times (ShownSecFor/SourceSecFor) + right-edge drag measured from the end (DragDeltaSec); start-only rows, AutoEnd from words, TryParseTime "1 05", Start here, 900 ms typing save, MakeRoom, calm rows, EditCaptionDialogWindow deleted (list opens from lane), empty add, play after edit, bar KEEP hidden (10 SYS-AIAUDIT18)

@@ -774,8 +774,8 @@ ROOTKEY_01=build/FvsBuild/Program.cs
 RELQA_01=build/FvsBuild/ReleaseGate.cs
 RELQA_01=build.cmd#ERRORLEVEL
 RELNOPROMPT_01=build/FvsBuild/ReleaseGate.cs#NoPromptTag
-SANITIZE_01=build/FvsBuild/ReleaseGate.cs
-SANITIZE_01=developer_tools/Sanitize/Sanitize.ps1#remoteOnly
+SANITIZE_01=build/FvsBuild/LeakScan.cs
+SANITIZE_01=build/FvsBuild/LeakScan.cs#SensitiveNames
 RELRECORD_01=build/FvsBuild/ReleaseGate.cs#RequireChangelogMatchesTags
 RELRECORD_01=src/FreeVideoStudio.Core/Infrastructure/ReleaseChangelog.cs#Archive
 RELRECORD_01=.github/workflows/ci.yml
@@ -792,9 +792,6 @@ PAUSESTICK_01=src/FreeVideoStudio.App/Services/UpdateService.Background.cs#_paus
 WHATSNEW_01=src/FreeVideoStudio.App/Services/UpdateService.Background.cs#PendingNotesFile
 WHATSNEW_01=src/FreeVideoStudio.App/Controls/UpdateFinishedWindow.axaml#HasWhatsNew
 UPGRADESMOKE_01=.github/workflows/upgrade-smoke.yml#Upgrade
-CODEEXPORT_01=developer_tools/Pull_Code_files.py#argparse
-CODEEXPORT_01=tests/DeveloperTools.Tests/test_pull_code_files.py#dont_write_bytecode
-CODEEXPORT_01=.github/workflows/ci.yml#DeveloperTools
 
 VOLEVEL_01=src/FreeVideoStudio.Core/Media/VoiceOverLevel.cs#VoiceOverLevel
 VOLEVEL_01=src/FreeVideoStudio.App/Controls/VoiceOverGainSlider.cs#VoiceOverGainSlider
@@ -1013,8 +1010,6 @@ PREVIEWSPEED_03=src/FreeVideoStudio.App/MpvVideoView.cs#CreateNativePlayer
 PREVIEWSPEED_03=src/FreeVideoStudio.Core/Media/PreviewSpeedGovernor.cs#DefaultSwitchLeadSec
 PREVIEWSPEED_03=tests/FreeVideoStudio.AvRegression.Tests/Infrastructure/PlayerRig.cs#SelectedAudioOutput
 VOPEAKSDISPATCH_01=src/FreeVideoStudio.App/VoiceOverWindow.axaml.cs#EnsureTakePeaksAsync
-CODEEXPORT_02=developer_tools/Pull_Code_files.py#looks_like_secret_literal
-NOCOMMENTS_03=developer_tools/CommentRemover/Runner.cs#Commit
 AIFIXFLOW_01=src/FreeVideoStudio.App/Services/AiAccountFix.cs
 AINOCHARGE_01=src/FreeVideoStudio.App/Services/AiUsageMeter.cs
 AISTATUSLINE_01=src/FreeVideoStudio.App/Services/AiStatusLine.cs
@@ -1546,3 +1541,6 @@ CAPTIONCLOCK_01=src/FreeVideoStudio.App/GranularSpeedEditorWindow.CaptionReview.
 CAPTIONDRAGEDGE_01=src/FreeVideoStudio.App/GranularSpeedEditorWindow.CaptionsLane.cs#DragDeltaSec
 CAPTIONROOM_01=src/FreeVideoStudio.Core/Media/CaptionReviewEdits.cs#MakeRoom
 CAPTIONONEEDITOR_01=src/FreeVideoStudio.App/GranularSpeedEditorWindow.CaptionsLane.cs#OneEditorTag
+# RETIRED CODEEXPORT_01 — developer_tools/Pull_Code_files.py was removed on 2026-12-19 (owner decision); nothing replaces it.
+# RETIRED CODEEXPORT_02 — see CODEEXPORT_01.
+# RETIRED NOCOMMENTS_03 — the project's own CommentRemover was replaced by the shared Sanitization remove-comments.exe on 2026-12-19.

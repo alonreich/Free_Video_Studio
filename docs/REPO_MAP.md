@@ -68,34 +68,17 @@ Local packaging:      .\dev_build.cmd
 CI:                   .\.github\workflows\ci.yml (COMP-CI, Release records), lfs-guard.yml (DIST-REPOWEIGHT),
                       upgrade-smoke.yml (UPGRADESMOKE_01). Specs: docs/08 COMP-CI, docs/09 DIST-CIWATCH.
 Root config:          .\version.txt, .\Directory.Build.props
-Comment removal:      .\developer_tools\CommentRemover\CommentRemover.csproj (folder name differs from the launcher
-                      so tab completion of Fin... finds the .cmd)
-                      (NOCOMMENTS_02/03; run: .\developer_tools\Find_and_Remove_Comments.cmd from anywhere or double-click it
-                      (launcher: cd to the repo root, dotnet run -c Release, pauses only when opened from Explorer,
-                      returns the tool's exit code); no arguments; lists every comment (full path, line, text) and asks Y/N
-                      before writing; exits 0 done or nothing to do / 1 refused / 2 answered N;
-                      all code languages + extra blank lines; Program.cs, Runner.cs, TextRewriter.cs, Languages.cs,
-                      CommentScanner.cs (C#), YamlLanguage.cs, ExternalTokenizers.cs (PowerShell/Python);
-                      not in the solution, not shipped; removed text in .\docs\CODE_NOTES_App.md, CODE_NOTES_Core.md,
-                      CODE_NOTES_Tests.md, CODE_NOTES_Tools.md; tests ArchitectureRuleTests.NoCSharpFileContainsAComment,
-                      .\tests\FreeVideoStudio.App.Tests\FvsCommentsToolTests.cs)
+Comment removal:      .\developer_tools\Find_and_Remove_Comments.cmd runs the shared ..\Sanitization\Compiled\remove-comments.exe
+                      (NOCOMMENTS_02; `preview` only shows what would go).
 Developer helpers:    .\developer_tools\ holds EVERY developer-only tool (DEVTOOLS_01; there is no tools\ folder):
                       BuildLog.ps1, Manual_UnInstall.bat, Redundant_Code_Finder.py, SetConsoleFont.ps1,
-                      Pull_Code_files.py, AiBakeOff\, VoiceSamples\, Find_and_Remove_Comments.cmd -> CommentRemover\, local_ai_pack\,
+                      AiBakeOff\, VoiceSamples\, Find_and_Remove_Comments.cmd, local_ai_pack\,
                       ui_sounds\make_ui_sounds.py (regenerates the UI cue WAVs in App/Assets/Sounds, soft\ and crisp\;
                       UISOUNDCUES_01 docs/02 mini-map; pure Python, no ffmpeg),
-                      Sanitize.cmd -> Sanitize\ (Sanitize.ps1 + allowlist.txt around a git-ignored copy of
-                      ai-sanitize.exe; SANITIZE_01 docs/05 SYS-SETTINGSSCHEMA; also run by the release gate),
                       Sanitize_Check.cmd (read-only leak check run before every commit; README §0.3 rule 6)
                       (developer-only; not shipped; no spec unless named)
 Verification tool:    .\build\FvsVerify\FvsVerify.csproj; dotnet run --project build\FvsVerify checks without launching (DEVVERIFY_01)
 Sentinel registry:     .\build\sentinels.txt
-AI source exporter:   .\developer_tools\Pull_Code_files.py (CODEEXPORT_01; docs/05 SYS-CODEEXPORT).
-                      At most ten attachments in a new dated Downloads\free_video_studio subfolder;
-                      full text/index, installer and tests, explicit omissions and secret filtering;
-                      binary placeholder blocks, git-ignored paths skipped, CODE_NOTES opt-in (CODEEXPORT_02).
-                      Known legacy song attribution decoded with its declared encoding; other errors reported.
-                      Tests: .\tests\DeveloperTools.Tests\test_pull_code_files.py (Python unittest; CI).
 Codec binaries:       .\binaries\ (ffmpeg/ffprobe/mpv, libmpv-2 + av* DLLs; LFS; search order 03 FFM-BINPATH;
                       staged by .\build\FvsBuild\Staging.cs)
 Dev signing:          .\ssl-certificate\ (dev root/leaf scripts only; keys and passwords never tracked,

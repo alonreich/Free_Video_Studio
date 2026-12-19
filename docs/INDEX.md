@@ -19,9 +19,8 @@ Section NUMBERS shift as specs grow. The `{#ANCHOR}` ids are STABLE — quote an
 
 ```
   AVREG_01 · tests/run-av-tests.cmd · tests/FreeVideoStudio.AvRegression.Tests/ (PlayerRig, PlaybackProbe, ExportRig, Verify, MergerRig, MainEdit, TestMedia, Budget)  ->  README.md GOV-AVGATE (§0.3a)
-  developer_tools/Find_and_Remove_Comments.cmd, developer_tools/CommentRemover/ (CommentRemover.csproj, Runner, TextRewriter, Languages, CommentScanner, YamlLanguage, ExternalTokenizers), docs/CODE_NOTES_*.md, NOCOMMENTS_01, NOCOMMENTS_02, NOCOMMENTS_03, NOCOMMENTS_04, DataFilesWithHashComments, NoCSharpFileContainsAComment, tests/FreeVideoStudio.App.Tests/FvsCommentsToolTests.cs  ->  README.md GOV-START; 05 SYS-VERIFYTOOL (TAG=path#Symbol)
-  developer_tools/Sanitize.cmd, developer_tools/Sanitize/ (Sanitize.ps1, allowlist.txt; ai-sanitize.exe git-ignored), SANITIZE_01, ReleaseGate.RequireNoLeaks  ->  05 SYS-SETTINGSSCHEMA (SANITIZE_01); 09 DIST-RELEASEGATE
-  developer_tools/Pull_Code_files.py, tests/DeveloperTools.Tests/test_pull_code_files.py, CODEEXPORT_01, CODEEXPORT_02  ->  05 SYS-CODEEXPORT; offline ten-attachment AI export, coverage, secrets, encoding, snapshot/index and preservation
+  developer_tools/Find_and_Remove_Comments.cmd (shared remove-comments.exe), NOCOMMENTS_01, NOCOMMENTS_02, NOCOMMENTS_04, NoCSharpFileContainsAComment  ->  README.md GOV-START; 05 SYS-VERIFYTOOL
+  developer_tools/Sanitize_Check.cmd, build/sanitize-allowlist.txt, build/FvsBuild/LeakScan.cs, SANITIZE_01  ->  05 SYS-SETTINGSSCHEMA (SANITIZE_01); 09 DIST-RELEASEGATE
   Core/Media/VoiceOverPlaybackPlan.cs  ->  01 TL-OUTPUTTIMELINE; 03 FFM-TEMPO; VOCLOCK_01; 02 AUD-FREEZESFX (FREEZEPARITY_01, FreezeVideoLufs)
   Core/Media/VoiceCaptureBudget.cs, VOSAMPLE_01  ->  01 TL-OUTPUTTIMELINE; 02 AUD-VOICEOVER; sample-frame endpoint and immutable opening anchor
   VOWRITE_01, VoiceCaptureBudgetTests  ->  02 AUD-VOICEOVER; terminal WAV-write faults and acknowledged PCM prefix
@@ -1081,7 +1080,7 @@ AiFrameSequenceExtractor                     10 SYS-AISETTINGS
 AiUsageConfig                                10 SYS-AISETTINGS
 KEYPROTECT_01                                10 SYS-AISETTINGS
 SECRETSCAN_01                                05 SYS-SETTINGSSCHEMA
-SANITIZE_01                                  05 SYS-SETTINGSSCHEMA | 09 DIST-RELEASEGATE   (developer_tools\Sanitize.cmd; release refuses a leak)
+SANITIZE_01                                  05 SYS-SETTINGSSCHEMA | 09 DIST-RELEASEGATE   (shared ai-sanitize; release refuses a leak)
 WANDPROGRESSIVE_01                           01 TL-AIHUD | 04 UI-AIHUDWAND
 WANDCOLOR_01                                 04 UI-AIHUDWAND
 AiGameProfile                                01 TL-AITRACKING
@@ -1453,7 +1452,7 @@ DELTABASE_01                                 09 DIST-SMART   (patch bases = veri
 ASSETHASH_01                                 09 DIST-SMART | 09 SYS-AUTOUPDATE   (asset SHA-256 before use, capped decompression, patch header check)
 RELGATE_01                                   09 DIST-RELEASEGATE   (release transaction: preflight, version commit + tag, undo, push)
 RELTAG_01                                    09 DIST-RELEASEGATE | DIST-SPLIT   (release created from the pushed tag, --verify-tag)
-RETAIN_01                                    09 DIST-RETENTION   (5 stable + newer betas kept; tags never deleted)
+RETAIN_01                                    09 DIST-RETENTION   (10 stable + newer betas kept; tags never deleted)
 RETAIN_02                                    09 DIST-RETENTION   (retention removes old FILES only; release pages + notes kept)
 RELQA_01                                     09 DIST-RELEASEGATE   (green CI on the commit + local sentinels/tests before stamping)
 RELNOPROMPT_01                               09 DIST-RELEASEGATE   (no PUBLISH prompt; RELQA_02 retired)
