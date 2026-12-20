@@ -10,6 +10,7 @@ What ENGINEERS and AI agents read: every change, in technical terms, as it happe
 ---
 
 ## Unreleased
+- 2026-12-20 · BUILDENGINE_01 · Release gate: the test window's per-project settings file `developer_tools/test-window.json` (tracked in git) is left out of every clean-tree check, so moving the window never blocks a build or release.
 - 2026-12-20 · CAPTIONDRAGEDGE_01 · Fixed the NativeAOT build break (CS8604 x3, warnings are errors) in `UpdateCaptionDrag`: it reads the drag element once and returns when there is none, like `ShowCaptionDragTime` (`GranularSpeedEditorWindow.CaptionsLane.cs`).
 - 2026-12-20 · BUILDENGINE_01 · `build.cmd`, `dev_build.cmd` now run the shared RepoBuild (`build/app.json`, calver `yyyy.MM.dd.N`, keep 10). FvsBuild became its steps: `--release-gate <version>`, `--build-only <version>|--dev`, `--publish-only` (the RELRESUME_02 path). `ReleaseGate.Preflight` skips local checks and the prompt when RepoBuild calls it. `AotSafetyRuleTests` leaves out `build/RepoBuild` (shared net9.0 tool owned by Sanitization). Not yet proven with a real release.
 

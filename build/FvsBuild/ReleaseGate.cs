@@ -32,7 +32,7 @@ internal static partial class ReleaseGate
             return null;
         }
 
-        if (!Git(out List<string> status, "status", "--porcelain", "--untracked-files=normal"))
+        if (!Git(out List<string> status, "status", "--porcelain", "--untracked-files=normal", "--", ".", ":(exclude)developer_tools/test-window.json"))
             problems.Add("`git status` failed - is this a git checkout?");
         else if (status.Count > 0)
             problems.Add("The working tree has uncommitted or untracked files. Commit (or remove) them first:"
@@ -126,7 +126,7 @@ internal static partial class ReleaseGate
         string tag = "v" + version;
         if (!Version.TryParse(version, out _)) problems.Add("version.txt does not hold a release version.");
 
-        if (!Git(out List<string> status, "status", "--porcelain", "--untracked-files=normal") || status.Count > 0)
+        if (!Git(out List<string> status, "status", "--porcelain", "--untracked-files=normal", "--", ".", ":(exclude)developer_tools/test-window.json") || status.Count > 0)
             problems.Add("The working tree has uncommitted or untracked files. Commit (or remove) them first.");
         string branch = Git(out List<string> head, "symbolic-ref", "--short", "HEAD") && head.Count == 1 ? head[0] : string.Empty;
         if (branch.Length == 0) problems.Add("HEAD is detached. Check out the branch the release was made from.");
@@ -261,7 +261,7 @@ internal static partial class ReleaseGate
 
     public static bool TreeStillClean(BuildLog log)
     {
-        if (Git(out List<string> status, "status", "--porcelain", "--untracked-files=normal") && status.Count == 0) return true;
+        if (Git(out List<string> status, "status", "--porcelain", "--untracked-files=normal", "--", ".", ":(exclude)developer_tools/test-window.json") && status.Count == 0) return true;
         log.Error("ERROR: [RELEASE] The build changed files that git tracks, so the binary would not match the tagged source:");
         foreach (string line in status.Take(20)) log.Error("    " + line);
         return false;
