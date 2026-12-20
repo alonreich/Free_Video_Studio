@@ -24,4 +24,4 @@ to OpenAI on your ChatGPT plan, and deletes the tokens when you press Sign out.
 
 **Uninstalling** removes the program, its shortcuts and its settings (Windows › Settings › Apps › Free Video Studio › Uninstall).
 
-Questions: open an issue at https://github.com/alonreich/Free_Video_Studio/issues
+Questions: e-mail Alon.Reich@GMail.com or open an issue at https://github.com/alonreich/Free_Video_Studio/issues

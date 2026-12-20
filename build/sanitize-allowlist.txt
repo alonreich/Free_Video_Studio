@@ -1,4 +1,4 @@
-value=dev@example.com
+value=Alon.Reich@GMail.com
 value=/home/claude
 category=Public IP address;path=developer_tools/generate_proof.py
 category=Public IP address;path=dev_log_snapshot.txt

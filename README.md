@@ -115,6 +115,7 @@ cd Free_Video_Studio
 ## 🛡️ License & Maintainer
 
 Engineered with passion and precision by **[alonreich](https://github.com/alonreich)**.  
+Contact: **[Alon.Reich@GMail.com](mailto:Alon.Reich@GMail.com)**.  
 Released under the **[GNU General Public License v3.0](LICENSE)**. Bundled third-party components and their licences: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## 🔏 Code signing policy
