@@ -283,6 +283,7 @@ public partial class GranularSpeedEditorWindow
 
     private void UpdateCaptionDrag(double dx, double deltaSec, double minStart, double maxEnd, double w)
     {
+        if (_captionDragElement is not { } element) return;
         switch (_captionDragTarget)
         {
             case CaptionDragTarget.LeftEdge:
@@ -293,8 +294,8 @@ public partial class GranularSpeedEditorWindow
                 double eRelMs = Math.Max(0, (_captionDragOriginalEndSec * 1000.0) - _edit.TrimStartMs);
                 double x1 = SrcMsToX(sRelMs, w);
                 double x2 = SrcMsToX(eRelMs, w);
-                Canvas.SetLeft(_captionDragElement, x1);
-                _captionDragElement.Width = Math.Max(28.0, x2 - x1);
+                Canvas.SetLeft(element, x1);
+                element.Width = Math.Max(28.0, x2 - x1);
                 break;
             }
             case CaptionDragTarget.RightEdge:
@@ -305,8 +306,8 @@ public partial class GranularSpeedEditorWindow
                 double eRelMs = Math.Max(0, (candidateEnd * 1000.0) - _edit.TrimStartMs);
                 double x1 = SrcMsToX(sRelMs, w);
                 double x2 = SrcMsToX(eRelMs, w);
-                Canvas.SetLeft(_captionDragElement, x1);
-                _captionDragElement.Width = Math.Max(28.0, x2 - x1);
+                Canvas.SetLeft(element, x1);
+                element.Width = Math.Max(28.0, x2 - x1);
                 break;
             }
             case CaptionDragTarget.Move:
@@ -320,8 +321,8 @@ public partial class GranularSpeedEditorWindow
                 double eRelMs = Math.Max(0, (candidateEnd * 1000.0) - _edit.TrimStartMs);
                 double x1 = SrcMsToX(sRelMs, w);
                 double x2 = SrcMsToX(eRelMs, w);
-                Canvas.SetLeft(_captionDragElement, x1);
-                _captionDragElement.Width = Math.Max(28.0, x2 - x1);
+                Canvas.SetLeft(element, x1);
+                element.Width = Math.Max(28.0, x2 - x1);
                 break;
             }
         }

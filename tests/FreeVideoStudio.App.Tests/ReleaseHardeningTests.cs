@@ -210,4 +210,22 @@ public sealed class ReleaseHardeningTests
         Assert.False(vm.HasWhatsNew);
         Assert.Contains("HasWhatsNew", Source("src", "FreeVideoStudio.App", "Controls", "UpdateToastWindow.axaml"), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Build_RunsOnTheSharedRepoBuild_WithFvsBuildAsItsSteps()
+    {
+        string app = Source("build", "app.json");
+        Assert.Contains("\"orchestrator\": \"build/RepoBuild/RepoBuild.csproj\"", app, StringComparison.Ordinal);
+        Assert.Contains("\"scheme\": \"calver\"", app, StringComparison.Ordinal);
+        Assert.Contains("\"keep\": 10", app, StringComparison.Ordinal);
+        Assert.Contains("\"pending\": \"Upcoming\", \"promote\": false", app, StringComparison.Ordinal);
+        string program = Source("build", "FvsBuild", "Program.cs");
+        foreach (string step in new[] { "--release-gate", "--build-only", "--publish-only" })
+        {
+            Assert.Contains(step, app, StringComparison.Ordinal);
+            Assert.Contains("\"" + step + "\"", program, StringComparison.Ordinal);
+        }
+        Assert.Contains("calledByRepoBuild", Source("build", "FvsBuild", "ReleaseGate.cs"), StringComparison.Ordinal);
+        Assert.True(File.Exists(RepoRoot.SourcePath("build", "RepoBuild", "RepoBuild.csproj")));
+    }
 }

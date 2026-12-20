@@ -20,7 +20,7 @@ internal static partial class ReleaseGate
         "src/FreeVideoStudio.App/app.manifest",
     ];
 
-    public static ReleasePlan? Preflight(string version, BuildLog log)
+    public static ReleasePlan? Preflight(string version, BuildLog log, bool calledByRepoBuild = false)
     {
         string tag = "v" + version;
         var problems = new List<string>();
@@ -87,7 +87,7 @@ internal static partial class ReleaseGate
 
         if (baseSha.Length > 0) RequireGreenCi(baseSha, problems);
         LeakScan.Check(problems, log);
-        if (problems.Count == 0) RunLocalChecks(problems, log, requireCleanTree: true);
+        if (problems.Count == 0 && !calledByRepoBuild) RunLocalChecks(problems, log, requireCleanTree: true);
 
         if (problems.Count > 0)
         {
@@ -101,7 +101,7 @@ internal static partial class ReleaseGate
         log.Banner($"From '{branch}' at {baseSha[..Math.Min(12, baseSha.Length)]}. Release notes:");
         foreach (string line in notes.Split('\n').Take(20)) log.Info("    " + line.TrimEnd('\r'));
         log.Banner("###########################################################");
-        if (!Confirm(log))
+        if (!calledByRepoBuild && !Confirm(log))
         {
             log.Warn("[RELEASE] Cancelled. Nothing was changed.");
             return null;

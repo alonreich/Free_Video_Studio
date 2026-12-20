@@ -5,6 +5,7 @@
 - **Read first:** `docs/README.md` §0, then only the spec your task touches. `docs/INDEX.md` is very long: search it.
 - **Changelog:** users: `docs/CHANGELOG.md`, `## Upcoming`. Developers: `docs/changes.md`, `## Unreleased`. Keep `docs/INDEX.md` and `docs/REPO_MAP.md` in step (CHANGELOG_01).
 - **Test:** `.\developer_tools\Run_Tests.cmd` (it runs `tests\run-av-tests.cmd`, which must print PASS).
+- **Build:** `build.cmd` / `dev_build.cmd` run the shared `build\RepoBuild` (set up in `build\app.json`); `build\FvsBuild` is only its steps. See `docs/README.md` "BUILD ENGINE".
 - **Private data:** `..\Projects_Sensitive_Data\FreeVideoStudio\`
 
 <!-- shared:start (same text in every project; edit it only in Sanitization/docs/agents/AGENTS.shared.md) -->

@@ -89,7 +89,7 @@ public sealed class AotSafetyRuleTests
         Assert.Single(versions.Distinct());
     }
 
-    private static readonly string[] SkippedFolders = ["bin", "obj", ".git", ".claude", ".dev-run", "logs", "compiled"];
+    private static readonly string[] SkippedFolders = ["bin", "obj", ".git", ".claude", ".dev-run", "logs", "compiled", "RepoBuild"];
 
     private static System.Collections.Generic.IEnumerable<string> FirstPartyProjects()
         => Directory.EnumerateFiles(RepoRoot.Path, "*.csproj", SearchOption.AllDirectories)

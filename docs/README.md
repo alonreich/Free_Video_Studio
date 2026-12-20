@@ -10,6 +10,12 @@
 
 ### 0.1 Non-negotiable mandates
 
+> ### BUILD ENGINE (2026-12-20): the shared RepoBuild runs every build
+> `build.cmd`, `dev_build.cmd` and `dev.cmd` → `build\Bootstrap.ps1` → **`build\RepoBuild`** (shared copy from the Sanitization project, configured by `build\app.json`; never edit it here, edit the master in Sanitization and sync).
+> RepoBuild runs the checks, picks the version (calver `yyyy.MM.dd.N`, N = next free number of the day), stamps the version files, commits, tags, pushes and keeps the newest 10 releases.
+> `build\FvsBuild` is now only its steps: `--release-gate <version>` (FVS-only gates: root key, notes, leak scan), `--build-only <version>|--dev` (NativeAOT, signing, smart update, installer), `--publish-only` (GitHub release, upgrade smoke test, notes promotion = the RELRESUME_02 path). Its own full pipeline (no arguments) still exists but nothing calls it.
+> Where an older line below says "build.cmd runs FvsBuild" or "version = UTC minute `yyyy.MM.dd.HHmm`", read it as the above. Owner decision 2026-12-20: not yet proven with a real release.
+
 > ### 🛑 AI AGENTS RUN `build.cmd` ONLY WHEN THE OWNER ASKS FOR A RELEASE (AGENTBUILD_01, owner decision 2026-12-01)
 > `build.cmd` triggers `build/FvsBuild` in production release mode, which creates git release tags and **OFFICIALLY PUBLISHES A NEW VERSION DIRECTLY TO GITHUB CLOUD** for public download worldwide.
 > An agent runs it when the owner explicitly asks for an official release, and never on its own initiative (not as a check, not to "verify" a change).

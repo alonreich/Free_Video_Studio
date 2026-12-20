@@ -30,8 +30,8 @@
 | `.github/workflows/ci.yml` | CI | `COMP-CI`, `aot-publish`, `records` (`RELRECORD_01`, `CHANGELOG_02`) | Runs the ratchets; checks the release records and the change-log duty; reports the app publish size. **⚠ CO-GOVERNED BY: 08** |
 | `.github/workflows/lfs-guard.yml` | LFS guard | `DIST-REPOWEIGHT` | Proves LFS is real and stops new large files. |
 | `.gitattributes` | EOL + LFS policy | `EOL_01`, `DIST-REPOWEIGHT` | What is stored where. |
-| `build.cmd` | Production Release Script | `build\Bootstrap.ps1` → `dotnet run build\FvsBuild`, no arguments (ONECMD_01), `RELGATE_01`, `RELQA_01`, `RELRESUME_01` | **AGENTS ONLY ON REQUEST (AGENTBUILD_01)**: Deploys release assets and publishes publicly to GitHub Cloud, behind the release gate. Agents run it only when the owner asks for a release, never on their own. **⚠ CO-GOVERNED BY: 05** |
-| `dev_build.cmd` | Local Dev Build Harness | `dotnet run build\FvsBuild -- --dev` | Local compilation check and NativeAOT publish verification. Zero git tags, zero GitHub Cloud publishing. **⚠ CO-GOVERNED BY: 05** |
+| `build.cmd` | Production Release Script | `build\Bootstrap.ps1` → shared `build\RepoBuild` (`build\app.json`), which calls `FvsBuild --release-gate/--build-only/--publish-only`; no arguments (ONECMD_01), `RELGATE_01`, `RELQA_01`, `RELRESUME_01` | **AGENTS ONLY ON REQUEST (AGENTBUILD_01)**: Deploys release assets and publishes publicly to GitHub Cloud, behind the release gate. Agents run it only when the owner asks for a release, never on their own. **⚠ CO-GOVERNED BY: 05** |
+| `dev_build.cmd` | Local Dev Build Harness | shared `build\RepoBuild` → checks, then `FvsBuild --build-only --dev` | Local compilation check and NativeAOT publish verification. Zero git tags, zero GitHub Cloud publishing. **⚠ CO-GOVERNED BY: 05** |
 | `src/FreeVideoStudio.Core/Infrastructure/ControlledFolderAccess.cs` | `ControlledFolderAccess` | `Mode`, `IsBlocking`, `ProtectedRoots`, `IsProtectedPath`, `MayBlock`, `IsUnder`, `CFASAFE_01` | Read-only view of Windows "Controlled folder access" (SYS-CFASAFE). |
 | `src/FreeVideoStudio.App/Infrastructure/ProtectedFolderGate.cs` | `ProtectedFolderGate` | `CanWrite`, `CanWriteNow`, `FfmpegCanWrite`, `DenialIsFresh`, `ForgetDenial`, `TakePendingNotice`, `ShowNoticeAsync`, `CFASAFE_01`, `CFAFFMPEG_01` | One write attempt per protected folder, remembered refusal, the one notice (SYS-CFASAFE). |
 | `src/FreeVideoStudio.App/Services/UpdateDownloader.cs` | `UpdateDownloader` | `DownloadAsync`, `DLRESUME_01` | Resumable, retried, hash-checked downloads. |
@@ -327,6 +327,8 @@ installer, upgrade path, signing story.
 
 ## 3e. The Release Gate  {#DIST-RELEASEGATE}
 
+> Since 2026-12-20 the shared RepoBuild owns the order (checks → `FvsBuild --release-gate` → version stamp, commit, tag → `FvsBuild --build-only` → push → `FvsBuild --publish-only` → keep 10). The FVS-only gates below run inside `--release-gate`; RepoBuild itself checks clean tree, branch, pushed, free tag, gh and green CI. See docs/README.md "BUILD ENGINE".
+
 * **RELGATE_01 — WHY.** `build.cmd` used to publish whatever was on disk: it never checked that the
   working tree was committed or pushed; it rewrote five version files before building and left them
   uncommitted (a failed build left them changed too); and `gh release create <tag>` without a target
@@ -413,7 +415,7 @@ installer, upgrade path, signing story.
   never mistaken for one (an installer older than the installed release may be refused as a downgrade). Internal only:
   `--stage-only` (CI), `--dev-runtime` (`dev.cmd`), `FvsBuild --protect-root-key` (ROOTKEY_01, `09` SYS-SIGNING).
   **RELBLOCKED_01:** every refusal prints one red `RELEASE BLOCKED` banner with numbered reasons and the fix (`BuildLog.Blocked`).
-* **Versioning.** Calendar version `yyyy.MM.dd.HHmm` (UTC). Why not SemVer: 09 SYS-AUTOUPDATE.
+* **Versioning.** Calendar version `yyyy.MM.dd.N` (local date, N = next free number that day, picked by RepoBuild; tags made before 2026-12-20 used `yyyy.MM.dd.HHmm` UTC, so after `…0954` the next is `…955`). Why not SemVer: 09 SYS-AUTOUPDATE.
 * Tests: `ReleaseChangelogTests` (promotion, retention, lint, `ReleasesToPrune`, `NewVersion`),
   `ReleaseIntegrityTests` (CI verdicts incl. reruns, the gate's job names exist in the workflows, headings
   without tags, notes comparison, archive, revocation list, root-key protection). The git and GitHub steps

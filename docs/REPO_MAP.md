@@ -94,6 +94,7 @@ AV hardening:         NODROPPER_01, NOTEMPEXEC_01, PEIDENTITY_01, UPDATECONSENT_
 Licence & policies:   .\LICENSE (GPL-3.0), .\PRIVACY.md, .\CODE_SIGNING_POLICY.md, .\THIRD_PARTY_NOTICES.md (SIGNPATH_01)
 Controlled folders:   .\src\FreeVideoStudio.Core\Infrastructure\ControlledFolderAccess.cs (read-only) +
                       .\src\FreeVideoStudio.App\Infrastructure\ProtectedFolderGate.cs (CFASAFE_01, docs/09 SYS-CFASAFE)
+Build engine:         .\build\RepoBuild (shared, from Sanitization; build\app.json) calls FvsBuild --release-gate / --build-only / --publish-only
 Release gate:         .\build\FvsBuild\ReleaseGate.cs (RELGATE_01: clean + pushed + linted notes + green CI + local
                       tests (RELQA_01) + protected root key (ROOTKEY_01) + no PUBLISH prompt (RELNOPROMPT_01), version commit + tag, undo
                       on failure; the next build.cmd finishes a failed publish, RELRESUME_02) -> GitHubReleasePublisher.cs

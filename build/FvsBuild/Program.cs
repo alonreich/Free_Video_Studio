@@ -25,10 +25,13 @@ internal static class Program
             Console.WriteLine("dev_build.cmd  local build (--dev): sentinels + tests, NativeAOT, installer; git and GitHub untouched.");
             Console.WriteLine("Neither command takes arguments (ONECMD_01). Internal: --stage-only (CI), --dev-runtime (dev.cmd),");
             Console.WriteLine("--protect-root-key (ROOTKEY_01 maintenance).");
+            Console.WriteLine("Steps called by the shared RepoBuild (build/app.json): --release-gate <version>, --build-only <version>|--dev, --publish-only.");
             return ExitOk;
         }
 
         Environment.CurrentDirectory = FindRepoRoot();
+        if (args.Length > 0 && args[0] is "--release-gate" or "--build-only" or "--publish-only")
+            return RunRepoBuildStep(args);
         if (args.Length == 1 && args[0] == "--dev-runtime")
         {
             string destination = Path.GetFullPath(".dev-run/app");
@@ -55,6 +58,43 @@ internal static class Program
         }
         int exitCode = RunPipeline(log, publish, devMode, stageOnly, started);
         return exitCode;
+    }
+
+    private static int RunRepoBuildStep(string[] args)
+    {
+        try { Console.OutputEncoding = System.Text.Encoding.UTF8; } catch (IOException) { }
+        DateTimeOffset started = DateTimeOffset.Now;
+        using BuildLog log = new("obj/fvsbuild-step.log");
+        switch (args[0])
+        {
+            case "--release-gate" when args.Length == 2:
+                return ReleaseGate.Preflight(args[1], log, calledByRepoBuild: true) is null ? ExitBuildFailed : ExitOk;
+            case "--build-only" when args.Length == 2:
+            {
+                bool dev = args[1] == "--dev";
+                string version = dev ? ReleaseGate.NewDevVersion(DateTime.UtcNow) : args[1];
+                SmartUpdateBuilder.IsDevBuild = dev;
+                CodeSigning.DevBuild = dev;
+                log.Info($"Build version: {version}  ({(dev ? "Local Dev" : "NativeAOT win-x64")})");
+                Staging.TerminateProcesses(log);
+                Staging.PrepareCompiledDir(log, dev);
+                Staging.CleanAll(log);
+                bool built = Cli.EnsureMsvcToolchain(log) && RunNativeAotStages(log, version);
+                if (built && !dev && CodeSigning.SignedWithLocalDevCertificate)
+                    log.Warn("[PUBLISH] Signed with the repository publisher certificate (SIGNLOCAL_02). New downloaders see SmartScreen's 'unknown publisher' once.");
+                return built ? ExitOk : ExitBuildFailed;
+            }
+            case "--publish-only" when args.Length == 1:
+                if (!ReleaseGate.HasUnfinishedRelease(log))
+                {
+                    log.Error("ERROR: --publish-only needs HEAD to be a pushed release commit whose tag has no published release yet.");
+                    return ExitBuildFailed;
+                }
+                return RunResume(log, started);
+            default:
+                Console.Error.WriteLine("Usage: --release-gate <version> | --build-only <version>|--dev | --publish-only");
+                return ExitBuildFailed;
+        }
     }
 
     private static string FindRepoRoot()

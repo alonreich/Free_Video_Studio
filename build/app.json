@@ -1,9 +1,33 @@
 {
+  "sharedCi": false,
   "name": "Free Video Studio",
-  "orchestrator": "build/FvsBuild/FvsBuild.csproj",
+  "orchestrator": "build/RepoBuild/RepoBuild.csproj",
+  "version": {
+    "scheme": "calver",
+    "files": [
+      { "path": "version.txt" },
+      { "path": "Directory.Build.props", "xml": ["Version", "AssemblyVersion", "FileVersion", "InformationalVersion", "ProductVersion"] },
+      { "path": "src/FreeVideoStudio.App/FreeVideoStudio.App.csproj", "xml": ["Version", "AssemblyVersion", "FileVersion", "InformationalVersion"] },
+      { "path": "src/FreeVideoStudio.Core/FreeVideoStudio.Core.csproj", "xml": ["Version", "AssemblyVersion", "FileVersion", "InformationalVersion"] },
+      { "path": "src/FreeVideoStudio.App/app.manifest", "manifest": true }
+    ]
+  },
+  "changelog": { "path": "docs/CHANGELOG.md", "pending": "Upcoming", "promote": false },
+  "notes": { "check": { "title": "FVS release gate (signing root key, notes, leak scan)", "run": ["dotnet", "run", "--project", "build/FvsBuild/FvsBuild.csproj", "-c", "Release", "--", "--release-gate", "{version}"] } },
   "checks": [
     { "title": "Every test (tests/run-av-tests.cmd)", "run": ["cmd", "/c", "tests\\run-av-tests.cmd"] }
   ],
+  "outputDir": "compiled",
+  "build": [
+    { "when": "dev", "title": "FvsBuild: NativeAOT, signing, smart update, installer (dev)", "run": ["dotnet", "run", "--project", "build/FvsBuild/FvsBuild.csproj", "-c", "Release", "--", "--build-only", "--dev"] },
+    { "when": "release", "title": "FvsBuild: NativeAOT, signing, smart update, installer {version}", "run": ["dotnet", "run", "--project", "build/FvsBuild/FvsBuild.csproj", "-c", "Release", "--", "--build-only", "{version}"] }
+  ],
+  "outputs": ["compiled/FreeVideoStudio.exe"],
+  "release": {
+    "publish": "script",
+    "script": ["dotnet", "run", "--project", "build/FvsBuild/FvsBuild.csproj", "-c", "Release", "--", "--publish-only"],
+    "keep": 10
+  },
   "dev": [
     { "run": ["dotnet", "run", "--project", "build/FvsVerify/FvsVerify.csproj", "-v", "q", "--", "{repo}"] },
     { "run": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "build/DevRun.ps1"] }
