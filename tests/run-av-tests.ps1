@@ -26,14 +26,20 @@ function Invoke-Suite([string]$name, [string]$project, [string]$filter, [string[
     $dargs = @('test', (Join-Path $root $project), '-c', 'Release', '--nologo', '-v', 'q',
         '--logger', "trx;LogFileName=$name.trx", '--results-directory', $suiteDir)
     if ($filter) { $dargs += @('--filter', $filter) }
+    $dargs += @(Get-ProgressArguments)
+    Show-TestProgress "SUITE $name"
     $ErrorActionPreference = 'Continue'
-    & dotnet @dargs 2>&1 | ForEach-Object { [FreeVideoStudio.Core.Infrastructure.BoundedLogFile]::Append($runLog, $_.ToString() + [Environment]::NewLine) }
+    & dotnet @dargs 2>&1 | ForEach-Object {
+        [FreeVideoStudio.Core.Infrastructure.BoundedLogFile]::Append($runLog, $_.ToString() + [Environment]::NewLine)
+        Show-TestProgress $_.ToString()
+    }
     $code = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
     Read-TestResults $trx $name $code $required
 }
 function Invoke-Check([string]$name, [string]$exe, [string[]]$arguments) {
     $runLog = Join-Path (Enter-Suite $name) 'console.log'
+    Show-TestProgress "CHECK $name"
     $ErrorActionPreference = 'Continue'
     & $exe @arguments 2>&1 | ForEach-Object { [FreeVideoStudio.Core.Infrastructure.BoundedLogFile]::Append($runLog, $_.ToString() + [Environment]::NewLine) }
     $code = $LASTEXITCODE

@@ -69,4 +69,18 @@ finally { $handle.Dispose() }
 Remove-TestOutput $fixture $owned
 Put (Join-Path $owned 'current.txt')
 Check (Test-Path -LiteralPath (Join-Path $owned 'current.txt')) 'Current results were not writable after cleanup.'
+$gate = $env:TESTGATE
+$console = [Console]::Out
+try {
+    foreach ($case in @(@('1', $true), @('', $false))) {
+        $env:TESTGATE = $case[0]
+        $shown = [IO.StringWriter]::new()
+        [Console]::SetOut($shown)
+        $returned = @(Show-TestProgress '  Passed Suite.S01_Example [1 ms]')
+        [Console]::SetOut($console)
+        Check ($returned.Count -eq 0) 'Live progress leaked into the test results.'
+        Check ($shown.ToString().Contains('Passed Suite.S01_Example') -eq $case[1]) 'Live progress must show behind the test overlay only.'
+        Check ((@(Get-ProgressArguments) -contains 'console;verbosity=normal') -eq $case[1]) 'Each test must be named behind the test overlay only.'
+    }
+} finally { [Console]::SetOut($console); $env:TESTGATE = $gate }
 Write-Output "Harness: PASS ($checks result-validation and cleanup checks)."

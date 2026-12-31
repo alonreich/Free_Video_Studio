@@ -64,6 +64,14 @@ function Enter-SuiteOutput([string]$RepositoryRoot, [string]$Suite) {
     return $work
 }
 
+function Get-ProgressArguments {
+    if ($env:TESTGATE -eq '1') { @('--logger', 'console;verbosity=normal') }
+}
+
+function Show-TestProgress([string]$Line) {
+    if ($env:TESTGATE -eq '1') { [Console]::Out.WriteLine($Line) }
+}
+
 function New-TestFailure([string]$Suite, [string]$Message) {
     [pscustomobject]@{ Suite = $Suite; Name = '(runner)'; Outcome = 'Failed'; Message = $Message; Where = '' }
 }
