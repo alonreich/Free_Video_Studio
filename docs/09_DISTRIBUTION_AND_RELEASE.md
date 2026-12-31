@@ -349,7 +349,9 @@ installer, upgrade path, signing story.
      **RELQA_01 — required checks before publication:** the GitHub check runs of the starting commit must be green —
      the latest run of each of `Fix sentinels`, `Release records`, `Build + test (Windows)`,
      `LFS pointers resolve` and `NativeAOT publish` (`RequiredChecks`, `AotCheck`,
-     `CiProblems`; read with `gh api repos/{owner}/{repo}/commits/<sha>/check-runs`). Then the fix
+     `CiProblems`; read with `gh api repos/{owner}/{repo}/commits/<sha>/check-runs`). The shared `build\RepoBuild` asks first, from `requiredChecks` in
+     `build\app.json`; after a commit that changed only texts (which starts no `ci.yml` run) it uses the checks of the
+     last code change. Then the fix
      sentinels and both test suites run on this machine (`RunLocalChecks`) and must pass without touching
      tracked files. It used to compile, sign and publish without running a single test.
      **RELAVGATE_01 (2026-12-12):** for a release `RunLocalChecks` also runs the full A/V regression gate
@@ -524,7 +526,7 @@ The SmolVLM2 commentary trial in 10 SYS-AICOMMREUSE §16.6 uses a separate tempo
 
 `COMP-CI`'s `aot-publish` job prints the fifteen largest files in the publish output and the total
 size on every push to `main`. Its `records` job (`Release records`) checks RELRECORD_01 and CHANGELOG_02 on
-every push and pull request; the release gate requires it green (RELQA_01).
+every push and pull request that changes more than texts (`paths-ignore`: `*.md`, `docs/**/*.md`, the test window file); the release gate requires it green (RELQA_01).
 
 ⚠️ **It measures only the app's `dotnet publish` folder, NOT the user download.** CI never runs
 `FvsBuild` (and since NODROPPER_01 nothing is embedded in the program at all). The printed total is the app alone — roughly what an app-only

@@ -85,7 +85,7 @@ internal static partial class ReleaseGate
         RequireChangelogMatchesTags(problems);
         RequireNotesNotAlreadyPublished(notes, problems);
 
-        if (baseSha.Length > 0) RequireGreenCi(baseSha, problems);
+        if (baseSha.Length > 0 && !calledByRepoBuild) RequireGreenCi(baseSha, problems);
         LeakScan.Check(problems, log);
         if (problems.Count == 0 && !calledByRepoBuild) RunLocalChecks(problems, log, requireCleanTree: true);
 

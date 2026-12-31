@@ -57,6 +57,9 @@ public sealed class ReleaseIntegrityTests
                          + File.ReadAllText(Path.Combine(root, ".github", "workflows", "lfs-guard.yml"));
         foreach (string job in ReleaseGate.RequiredChecks.Append(ReleaseGate.AotCheck))
             Assert.Contains("name: " + job, workflows, StringComparison.Ordinal);
+        string appJson = File.ReadAllText(Path.Combine(root, "build", "app.json"));
+        foreach (string job in ReleaseGate.RequiredChecks.Append(ReleaseGate.AotCheck))
+            Assert.Contains("\"" + job + "\"", appJson, StringComparison.Ordinal);
     }
 
     [Fact]

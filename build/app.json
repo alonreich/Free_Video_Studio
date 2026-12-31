@@ -25,6 +25,7 @@
   "outputs": ["compiled/FreeVideoStudio.exe"],
   "release": {
     "publish": "script",
+    "requiredChecks": ["Fix sentinels", "Release records", "Build + test (Windows)", "NativeAOT publish", "LFS pointers resolve", "Nothing private in what this push adds"],
     "script": ["dotnet", "run", "--project", "build/FvsBuild/FvsBuild.csproj", "-c", "Release", "--", "--publish-only"],
     "keep": 10
   },

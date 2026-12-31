@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json.Nodes;
+using System.Threading;
 using System.Threading.Tasks;
 using FreeVideoStudio.Core.Infrastructure;
 using FreeVideoStudio.Core.Ipc;
@@ -138,10 +139,15 @@ public sealed class QaPersistenceChaosTests
         try
         {
             Task<JsonObject?> work = Task.Run(action);
-            var clock = Stopwatch.StartNew();
-            while (!work.IsCompleted && clock.ElapsedMilliseconds < holdMs && Directory.GetFiles(directory, replacement).Length == 0)
-                await Task.Delay(2);
-            hold.Dispose();
+            var release = new Thread(() =>
+            {
+                var clock = Stopwatch.StartNew();
+                while (!work.IsCompleted && clock.ElapsedMilliseconds < holdMs && Directory.GetFiles(directory, replacement).Length == 0)
+                    Thread.Sleep(2);
+                hold.Dispose();
+            })
+            { IsBackground = true, Priority = ThreadPriority.Highest };
+            release.Start();
             try { return await work; }
             catch (IOException) { return null; }
         }

@@ -88,7 +88,7 @@ public sealed class GracefulProcessTerminatorTests
             {
                 FileName = PowerShellPath,
                 Arguments =
-                    "-NoProfile -NonInteractive -Command \"[Console]::In.Read() | " +
+                    "-NoProfile -NonInteractive -Command \"[Console]::Out.WriteLine('ready'); [Console]::In.Read() | " +
                     "Set-Content -Path '" + marker + "'; Start-Sleep -Milliseconds 200\"",
                 UseShellExecute = false,
                 CreateNoWindow = true,
@@ -97,6 +97,7 @@ public sealed class GracefulProcessTerminatorTests
                 RedirectStandardError = true,
             };
             using var proc = Process.Start(psi)!;
+            Assert.Equal("ready", await proc.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(60)));
 
             await GracefulProcessTerminator.TerminateAsync(
                 proc, "test", attemptQuitCommand: true, cooperativeGraceMs: 8000, hardKillConfirmMs: 3000);
