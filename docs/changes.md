@@ -10,6 +10,7 @@ What ENGINEERS and AI agents read: every change, in technical terms, as it happe
 ---
 
 ## Unreleased
+- 2026-12-31 · BUILDENGINE_01 · Shared test gate: exit 6 means tests that open windows wait while a game is open. `build/RepoBuild` warns about it in a dev build and stops a release; `AGENTS.md` says what agents do then.
 - 2026-12-31 · TESTGATE_01 · Behind the shared test overlay (`TESTGATE=1`) `run-av-tests.ps1` passes every line of the suites on as it comes (`Show-TestProgress`, `console;verbosity=normal`). Before, the 9-minute run was silent, so on a busy PC the overlay stopped it as hung after 10 minutes, and it counted 0 tests. A direct run prints only the summary, as before. Checks in `TestHarness.Tests.ps1`.
 - 2026-12-31 · RELGATE_01 · `ReleaseGate.Undo` no longer uses `git reset --hard`: it takes back only its own release commit with `git reset --keep`, or restores only the version files when nothing was committed, so edits and commits made during the build survive. `PushRelease` checks `git ls-remote` after an error and continues when the tag arrived. `ReleaseUndoTests`.
 - 2026-12-31 · BUILDENGINE_01 · Shared RepoBuild updated from Sanitization (`LeakScan.cs`, `Program.cs`, `Release.cs`, `TestGate.cs`): a failed release keeps newer work, a push that arrived counts as done, shared tools are checked first. `Bootstrap.ps1` pins the exact SDK only when `global.json` has `rollForward: disable`; new `build/Folder-Access.ps1`.
