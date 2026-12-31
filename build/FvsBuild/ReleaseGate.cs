@@ -250,14 +250,28 @@ internal static partial class ReleaseGate
         return true;
     }
 
-    public static void Undo(ReleasePlan plan, BuildLog log)
+    public static void Undo(ReleasePlan plan, BuildLog log, string root = ".")
     {
-        Git(out _, "tag", "-d", plan.Tag);
-        if (plan.BaseSha.Length > 0 && Git(out _, "reset", "--hard", "--quiet", plan.BaseSha))
+        Git(out _, "-C", root, "tag", "-d", plan.Tag);
+        bool undone = false;
+        if (plan.BaseSha.Length > 0 && FirstLine(root, "rev-parse", "HEAD") is { Length: > 0 } head)
+        {
+            if (head == plan.BaseSha)
+            {
+                string[] files = VersionFiles.Where(f => File.Exists(Path.Combine(root, f))).ToArray();
+                undone = Git(out _, ["-C", root, "restore", "--staged", "--worktree", "--source=" + plan.BaseSha, "--", .. files]);
+            }
+            else if (FirstLine(root, "rev-parse", "HEAD^") == plan.BaseSha && FirstLine(root, "log", "-1", "--format=%s") == "release: " + plan.Tag)
+                undone = Git(out _, "-C", root, "reset", "--keep", "--quiet", plan.BaseSha);
+        }
+        if (undone)
             log.Info($"[RELEASE] Undone: the checkout is back at {plan.BaseSha[..Math.Min(12, plan.BaseSha.Length)]} and the tag was removed.");
         else
-            log.Warn("[RELEASE] Could not return the checkout to its starting commit; check `git status` and `git tag`.");
+            log.Warn("[RELEASE] Could not return to the starting commit without losing newer work, so the files were left as they are. Check `git status` and `git log`.");
     }
+
+    private static string FirstLine(string root, params string[] args) =>
+        Git(out List<string> lines, ["-C", root, .. args]) && lines.Count > 0 ? lines[0].Trim() : string.Empty;
 
     public static bool TreeStillClean(BuildLog log)
     {
@@ -267,11 +281,17 @@ internal static partial class ReleaseGate
         return false;
     }
 
-    public static bool PushRelease(ReleasePlan plan, BuildLog log)
+    public static bool PushRelease(ReleasePlan plan, BuildLog log, string root = ".")
     {
-        if (Git(out _, "push", "--atomic", "--quiet", "origin", "HEAD:refs/heads/" + plan.Branch, "refs/tags/" + plan.Tag))
+        if (Git(out _, "-C", root, "push", "--atomic", "--quiet", "origin", "HEAD:refs/heads/" + plan.Branch, "refs/tags/" + plan.Tag))
         {
             log.Info($"[RELEASE] Pushed the release commit and tag {plan.Tag}.");
+            return true;
+        }
+        if (FirstLine(root, "rev-parse", "HEAD") is { Length: > 0 } head &&
+            FirstLine(root, "ls-remote", "origin", $"refs/tags/{plan.Tag}^{{}}").StartsWith(head + "\t", StringComparison.Ordinal))
+        {
+            log.Warn("[RELEASE] The push reported an error, but GitHub has the release commit and tag. Continuing.");
             return true;
         }
         log.Error("ERROR: [RELEASE] The release commit and tag could not be pushed (someone else pushed meanwhile, or no network).");

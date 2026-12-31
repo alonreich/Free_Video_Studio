@@ -10,6 +10,7 @@ What ENGINEERS and AI agents read: every change, in technical terms, as it happe
 ---
 
 ## Unreleased
+- 2026-12-31 · RELGATE_01 · `ReleaseGate.Undo` no longer uses `git reset --hard`: it takes back only its own release commit with `git reset --keep`, or restores only the version files when nothing was committed, so edits and commits made during the build survive. `PushRelease` checks `git ls-remote` after an error and continues when the tag arrived. `ReleaseUndoTests`.
 - 2026-12-31 · BUILDENGINE_01 · Shared RepoBuild updated from Sanitization (`LeakScan.cs`, `Program.cs`, `Release.cs`, `TestGate.cs`): a failed release keeps newer work, a push that arrived counts as done, shared tools are checked first. `Bootstrap.ps1` pins the exact SDK only when `global.json` has `rollForward: disable`; new `build/Folder-Access.ps1`.
 - 2026-12-20 · BUILDENGINE_01 · Release gate: the test window's per-project settings file `developer_tools/test-window.json` (tracked in git) is left out of every clean-tree check, so moving the window never blocks a build or release.
 - 2026-12-20 · CAPTIONDRAGEDGE_01 · Fixed the NativeAOT build break (CS8604 x3, warnings are errors) in `UpdateCaptionDrag`: it reads the drag element once and returns when there is none, like `ShowCaptionDragTime` (`GranularSpeedEditorWindow.CaptionsLane.cs`).

@@ -363,12 +363,13 @@ installer, upgrade path, signing story.
      notes again (`SameNotes`) — that is the "publish worked, promotion failed" state, finished by the next `build.cmd` run (RELRESUME_02).
   2. `CommitVersion` — stamps the five version files (`SynchronizeVersionFiles`), commits ONLY them as
      `release: v<version>` and creates the annotated tag on that commit. The build compiles that commit.
-  3. Build. Any failure → `Undo`: `git reset --hard <starting commit>` + tag deleted. Safe by construction:
-     step 1 proved the tree was clean, so only the stamp is discarded.
+  3. Build. Any failure → `Undo`: tag deleted, then `git reset --keep <starting commit>`, only when the last
+     commit is this release's own stamp (no commit yet: only the version files are restored). Files edited or
+     commits made while the build ran are never discarded; if they are in the way, everything stays and a warning says so.
   4. `TreeStillClean` — the build must not have changed a tracked file (else the binary would not be the
      tagged source) → `Undo`.
-  5. `PushRelease` — `git push --atomic origin HEAD:<branch> refs/tags/<tag>`. Failure (someone pushed
-     meanwhile, no network) → `Undo`, exit 2, nothing published.
+  5. `PushRelease` — `git push --atomic origin HEAD:<branch> refs/tags/<tag>`. A push that
+     reports an error but reached GitHub counts as done. Failure (someone pushed meanwhile, no network) → `Undo`, exit 2, nothing published.
   6. `GitHubReleasePublisher.Publish` — draft from the pushed tag (`--verify-tag`, RELTAG_01), verify every
      asset by SHA-256, run the upgrade test (UPGRADESMOKE_01), publish with `--latest`, confirm it is latest
      (PRUNEAFTERLATEST_01), prune (RETAIN_01) and count the downloadable versions (RETAINCOUNT_01).
