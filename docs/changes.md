@@ -10,6 +10,7 @@ What ENGINEERS and AI agents read: every change, in technical terms, as it happe
 ---
 
 ## Unreleased
+- 2027-01-01 · SANITIZE_01 · `leak-check.yml` (shared) builds the leak checker from the newest Sanitization source on GitHub and turns red when it cannot check. Before, it looked for a release in a repository that did not exist, skipped the check and stayed green.
 - 2027-01-01 · CITEST_01 · Two tests no longer depend on how fast the GitHub machine is: `TerminateAsync_InteractiveChild_QuitCommandCausesVoluntaryExit` waits until its child is ready before it sends the quit command, and `QaPersistenceChaosTests.WhileLockedAsync` releases the file lock on its own thread.
 - 2027-01-01 · BUILDENGINE_01 · GitHub: a push that changes only `*.md`, `docs/**/*.md` or `developer_tools/test-window.json` no longer starts the tests (`paths-ignore`). `release.requiredChecks` in `build/app.json` names the checks a release needs; after such a push the shared `build/RepoBuild` uses the checks of the last code change. `Run_Tests.cmd github` waits for the checks after a push (`AGENTS.md` step 9).
 - 2026-12-31 · BUILDENGINE_01 · Shared test gate: exit 6 means tests that open windows wait while a game is open. `build/RepoBuild` warns about it in a dev build and stops a release; `AGENTS.md` says what agents do then.
